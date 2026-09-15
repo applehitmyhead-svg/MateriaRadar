@@ -1,0 +1,48 @@
+[
+  {
+    "fixture": "cpc_lpg_news.html",
+    "kind": "verbatim selected official table rows; site navigation omitted",
+    "fixture_sha256": "5b8ed4ed878c08c154f14b97e9b2a1e2933e2bed9c4a16f600cf21706d44a64e",
+    "sources": [
+      {
+        "url": "https://www.cpc.com.tw/News.aspx?n=28&sms=8920&page=1&PageSize=200",
+        "sha256": "1c12b1c1146b04778d3dda251763edd77b68011aa132b28dff9a59c53acce960",
+        "fetched_at": "2026-09-08T10:29:18.287502+00:00"
+      }
+    ]
+  },
+  {
+    "fixture": "cpc_lpg_news_legacy.html",
+    "kind": "verbatim selected official table rows; site navigation omitted",
+    "fixture_sha256": "c1016c7f975298ae727380d8a86e105205a49b1be7b87f5dc3e6b4e86153dc22",
+    "sources": [
+      {
+        "url": "https://www.cpc.com.tw/News.aspx?n=28&sms=8920&page=2&PageSize=200",
+        "sha256": "fc9c1da7fb1480fbe6fac3b5013fbf18f42ded91e735036d7bc58a0c17dc1b68",
+        "fetched_at": "2026-09-08T10:31:13.111631+00:00"
+      },
+      {
+        "url": "https://www.cpc.com.tw/News.aspx?n=28&sms=8920&page=3&PageSize=200",
+        "sha256": "cf36588232cfeaf3b4e53ad9c6f4f734c75712f568eb7c87227b5ac27b4cd9b5",
+        "fetched_at": "2026-09-08T10:31:15.318965+00:00"
+      },
+      {
+        "url": "https://www.cpc.com.tw/News.aspx?n=28&sms=8920&page=4&PageSize=200",
+        "sha256": "4a932be371477ffe31f91a3d3dd1b0d2469443216b05f84ce73026cca4c84c4d",
+        "fetched_at": "2026-09-08T10:31:17.507600+00:00"
+      }
+    ]
+  },
+  {
+    "fixture": "cpc_lpg_history.html",
+    "kind": "verbatim header and 2020/2025/2026 price-history rows",
+    "fixture_sha256": "f364db739c7a421db43c9df378c06928d88dba20ec316d328eeb4ed2fe7be2c8",
+    "sources": [
+      {
+        "url": "https://vipmbr.cpc.com.tw/mbwebs/showhistoryprice_r1.aspx",
+        "sha256": "fb8ece41bf029c9411a362de88b694d0de7c492a6ff2f1a8ec291adb4a507c69",
+        "fetched_at": "2026-09-08T10:31:28.741102+00:00"
+      }
+    ]
+  }
+]

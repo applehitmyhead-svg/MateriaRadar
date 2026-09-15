@@ -1,0 +1,170 @@
+name: Desktop build (branch validation / manual)
+
+on:
+  push:
+    branches:
+      - main
+      - codex/desktop-app
+    paths:
+      - 'src/**'
+      - 'tests/**'
+      - 'packaging/**'
+      - '.github/workflows/desktop-build.yml'
+      - 'scripts/inject_oilchem_export.py'
+      - 'pyproject.toml'
+      - 'uv.lock'
+      - 'feedstock*.toml'
+      - 'migrations/**'
+  workflow_dispatch:
+    inputs:
+      require_seed:
+        description: "Build installers with the complete seed (false = TEST ZIPs only)"
+        required: true
+        type: boolean
+        default: false
+      seed_release:
+        description: "Versioned seed Release tag; required for seeded builds"
+        required: false
+        type: string
+      seed_release_id:
+        description: "Optional numeric seed Release ID; avoids draft tag lookup"
+        required: false
+        type: string
+      seed_manifest_sha256:
+        description: "Expected SHA-256 of manifest.json; required for seeded builds"
+        required: false
+        type: string
+      live_https:
+        description: "Also check the live HTTPS FX source"
+        required: true
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: desktop-build-${{ github.ref }}-${{ github.event_name }}
+  cancel-in-progress: false
+
+jobs:
+  seed:
+    name: Verify pinned build seed
+    if: inputs.require_seed
+    # GitHub requires push access to read draft Releases. Limit that permission to
+    # this GET-only seed job; native builds use the workflow's contents: read.
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      PYTHONUTF8: "1"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14.2"
+      - name: Download and verify the pinned seed once
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SEED_RELEASE: ${{ inputs.seed_release }}
+          SEED_RELEASE_ID: ${{ inputs.seed_release_id }}
+          SEED_MANIFEST_SHA256: ${{ inputs.seed_manifest_sha256 }}
+        run: python packaging/fetch_seed.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: desktop-build-seed-${{ github.run_id }}
+          path: build/seed/*
+          if-no-files-found: error
+          retention-days: 1
+          compression-level: 0
+
+  build:
+    name: ${{ matrix.label }}
+    needs: seed
+    if: ${{ !cancelled() && (needs.seed.result == 'success' || needs.seed.result == 'skipped') }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            python_arch: x64
+            target_arch: x64
+            label: windows-x64
+          - os: macos-15
+            python_arch: arm64
+            target_arch: arm64
+            label: macos-arm64
+          - os: macos-15-intel
+            python_arch: x64
+            target_arch: x86_64
+            label: macos-x86_64
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash
+    env:
+      PYTHONUTF8: "1"
+      FEEDSTOCK_TARGET_ARCH: ${{ matrix.target_arch }}
+      REQUIRE_SEED: ${{ inputs.require_seed || false }}
+      LIVE_HTTPS: ${{ inputs.live_https || false }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14.2"
+          architecture: ${{ matrix.python_arch }}
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: "0.11.32"
+          enable-cache: true
+      - name: Install locked dependencies into the selected native Python
+        run: |
+          python -c "import platform, sqlite3, tkinter, lzma; print(platform.platform(), platform.machine(), tkinter.TkVersion, sqlite3.sqlite_version)"
+          uv sync --frozen --python "$(python -c 'import sys; print(sys.executable)')" --extra app --group build
+          uv run --frozen --no-sync python -c "import certifi, opencc, tkinter, zoneinfo; assert opencc.OpenCC('s2t').convert('价格') == '價格'; print(tkinter.TkVersion, zoneinfo.ZoneInfo('Asia/Taipei'), certifi.where())"
+      - name: Lint source and build scripts
+        run: uv run --frozen --no-sync ruff check src tests packaging --exclude '*.spec'
+      - name: Run complete Windows test suite
+        if: runner.os == 'Windows'
+        run: uv run --frozen --no-sync pytest
+      - name: Run cross-platform desktop tests
+        if: runner.os == 'macOS'
+        run: |
+          uv run --frozen --no-sync python packaging/run_portable_tests.py
+      - name: Retrieve the verified seed from this workflow run
+        if: inputs.require_seed
+        uses: actions/download-artifact@v4
+        with:
+          name: desktop-build-seed-${{ github.run_id }}
+          path: build/seed
+      - name: Install Inno Setup compiler
+        if: runner.os == 'Windows' && inputs.require_seed
+        shell: pwsh
+        run: ./packaging/install_inno.ps1
+      - name: Build native bundle and verify it in an isolated directory
+        run: |
+          build_args=(--no-seed)
+          if [[ "$REQUIRE_SEED" == "true" ]]; then build_args=(--require-seed --installer); fi
+          if [[ "$REQUIRE_SEED" == "true" && "$RUNNER_OS" == "Windows" ]]; then build_args+=(--iscc "$ISCC_PATH"); fi
+          if [[ "$LIVE_HTTPS" == "true" ]]; then build_args+=(--https); fi
+          uv run --frozen --no-sync python packaging/build.py "${build_args[@]}"
+      - name: Verify Windows installer language reaches the application
+        if: runner.os == 'Windows' && inputs.require_seed
+        run: uv run --frozen --no-sync python packaging/verify_installer_language.py
+      - name: Verify native macOS scheduler with an isolated harmless job
+        if: runner.os == 'macOS'
+        run: uv run --frozen --no-sync python packaging/verify_native_scheduler.py --bundle dist/MateriaRadar.app --report dist/artifacts/MateriaRadar-macos-scheduler-smoke.json
+      - name: Upload private build artifacts (no Release is created)
+        uses: actions/upload-artifact@v4
+        with:
+          name: MateriaRadar-${{ matrix.label }}-${{ inputs.require_seed && 'full-seed' || 'TEST-no-seed' }}
+          path: dist/artifacts/*
+          if-no-files-found: error
+          retention-days: 14
+          compression-level: 0

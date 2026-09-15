@@ -1,0 +1,1560 @@
+# 油脂化工模組（oleochemicals）— 獨立於主線價格feed，使用者 2026-08-28 指示。
+#
+# 範圍：使用者指定的 15 品 + 油脂鏈免費順帶品。參考 oilchem 油脂頻道分類
+# （chem.oilchem.net/chemical/Grease.shtml），但所有數據走免費可靠源，不碰付費 PRA。
+#
+# 三層來源（與主線相同的 adapter，驗證 2026-08-28）：
+#   grease.intl.*  World Bank Pink Sheet 月度 XLSX（大宗油脂，官方 USD/MT，1960/1996 起）
+#   grease.kr.*    韓國關稅廳 HSK-10（脂肪衍生品，月度 USD/MT，2000 起，多數 product-specific）
+#   grease.cn.*    生意社 100ppi（中國域內 CNY/MT，棕榈油/棕榈酸/油酸/AES/環氧大豆油）
+#
+# 免費天花板（無可靠免費源，維持缺口）：月桂酸、單甘酯、二聚酸、工業級混合油——
+# HS6 被籃子污染、生意社無板、國際指數無。油酸酰胺韓碼籃子污染嚴重，僅列 RISKY 備參。
+
+# ============================================ 大宗油脂：World Bank Pink Sheet
+# 一個 578KB XLSX 多欄月度，官方 USD/MT，~1 個月落後。doc-hash 每年輪換（後綴含年份），
+# 404 時從 worldbank.org/en/research/commodity-markets 重取連結更新此 url。純 stdlib 解析，
+# 四序列共用一次下載（引擎 run 內 memo）。棕榈仁油是唯一免費深史源（1996 起）。
+
+[[series]]
+key = "grease.intl.palm_oil"
+source = "worldbank_pinksheet"
+display_name = "棕榈油 Palm Oil (World Bank 月度, USD/MT)"
+url = "https://thedocs.worldbank.org/en/doc/74e8be41ceb20fa0da750cda2f6b9e4e-0050012026/related/CMO-Historical-Data-Monthly.xlsx"
+column = "Palm oil"
+unit = "USD/MT"
+currency = "USD"
+tz = "UTC"
+frequency = "M"
+decimals = 2
+lookback_days = 70
+
+[[series]]
+key = "grease.intl.palm_kernel_oil"
+source = "worldbank_pinksheet"
+display_name = "棕榈仁油 Palm Kernel Oil (World Bank 月度, USD/MT, 唯一免費深史)"
+url = "https://thedocs.worldbank.org/en/doc/74e8be41ceb20fa0da750cda2f6b9e4e-0050012026/related/CMO-Historical-Data-Monthly.xlsx"
+column = "Palm kernel oil"
+unit = "USD/MT"
+currency = "USD"
+tz = "UTC"
+frequency = "M"
+decimals = 2
+lookback_days = 70
+
+[[series]]
+key = "grease.intl.coconut_oil"
+source = "worldbank_pinksheet"
+display_name = "椰子油 Coconut Oil (World Bank 月度, USD/MT, 月桂鏈原料)"
+url = "https://thedocs.worldbank.org/en/doc/74e8be41ceb20fa0da750cda2f6b9e4e-0050012026/related/CMO-Historical-Data-Monthly.xlsx"
+column = "Coconut oil"
+unit = "USD/MT"
+currency = "USD"
+tz = "UTC"
+frequency = "M"
+decimals = 2
+lookback_days = 70
+
+[[series]]
+key = "grease.intl.soybean_oil"
+source = "worldbank_pinksheet"
+display_name = "大豆油 Soybean Oil (World Bank 月度, USD/MT)"
+url = "https://thedocs.worldbank.org/en/doc/74e8be41ceb20fa0da750cda2f6b9e4e-0050012026/related/CMO-Historical-Data-Monthly.xlsx"
+column = "Soybean oil"
+unit = "USD/MT"
+currency = "USD"
+tz = "UTC"
+frequency = "M"
+decimals = 2
+lookback_days = 70
+
+# ============================================ 脂肪衍生品：韓國關稅廳 HSK-10
+# 匿名 JSON、月度 2000 起、USD/MT。多數為 product-specific 專屬碼（2024 單價已與行情核對）。
+
+# 硬脂酸（工業級專屬碼；2024 進口 74,511 噸 @ $1,089）
+[[series]]
+key = "grease.kr.stearic_acid"
+source = "krcustoms"
+display_name = "硬脂酸 Stearic Acid 韓國海關單價 (HSK 月度·CIF)"
+hsk = "3823110000"
+flow = "import"
+min_month_mt = 200
+unit = "USD/MT"
+currency = "USD"
+tz = "Asia/Seoul"
+frequency = "M"
+decimals = 2
+lookback_days = 200
+
+# 精甘油（2905.45 專屬碼；2024 進口 53,487 噸 @ $671）
+[[series]]
+key = "grease.kr.glycerin_refined"
+source = "krcustoms"
+display_name = "精甘油 Refined Glycerin 韓國海關單價 (HSK 月度·CIF)"
+hsk = "2905450000"
+flow = "import"
+min_month_mt = 200
+unit = "USD/MT"
+currency = "USD"
+tz = "Asia/Seoul"
+frequency = "M"
+decimals = 2
+lookback_days = 200
+
+# 粗甘油（1520.00 專屬碼；出口側活躍，2024 出口 36,330 噸 @ $237）
+[[series]]
+key = "grease.kr.glycerin_crude"
+source = "krcustoms"
+display_name = "粗甘油 Crude Glycerin 韓國海關單價 (HSK 月度·FOB)"
+hsk = "1520000000"
+flow = "auto"
+min_month_mt = 200
+unit = "USD/MT"
+currency = "USD"
+tz = "Asia/Seoul"
+frequency = "M"
+decimals = 2
+lookback_days = 200
+
+# 脂肪醇·月桂醇 C12（3823.70.40 專屬 cut；2024 進口 28,912 噸 @ $1,629）
+[[series]]
+key = "grease.kr.fatty_alcohol_c12"
+source = "krcustoms"
+display_name = "脂肪醇·月桂醇C12 Fatty Alcohol (Lauryl) 韓國海關單價 (HSK 月度·CIF)"
+hsk = "3823704000"
+flow = "import"
+min_month_mt = 100
+unit = "USD/MT"
+currency = "USD"
+tz = "Asia/Seoul"
+frequency = "M"
+decimals = 2
+lookback_days = 200
+
+# 油酸（3823.12 專屬碼；2024 進口 35,716 噸 @ $1,316）
+[[series]]
+key = "grease.kr.oleic_acid"
+source = "krcustoms"
+display_name = "油酸 Oleic Acid 韓國海關單價 (HSK 月度·CIF)"
+hsk = "3823120000"
+flow = "import"
+min_month_mt = 200
+unit = "USD/MT"
+currency = "USD"
+tz = "Asia/Seoul"
+frequency = "M"
+decimals = 2
+lookback_days = 200
+
+# 酸化油（3823.19.20 專屬碼「acid oils from refining」；副產品廉價，量薄，門檻 50t）
+[[series]]
+key = "grease.kr.acidified_oil"
+source = "krcustoms"
+display_name = "酸化油 Acidified Oil 韓國海關單價 (HSK 月度·出口/進口自動取大邊)"
+hsk = "3823192000"
+flow = "auto"
+min_month_mt = 50
+unit = "USD/MT"
+currency = "USD"
+tz = "Asia/Seoul"
+frequency = "M"
+decimals = 2
+lookback_days = 200
+
+# 皂粒（3401.20 soap in other forms；2024 進口 22,367 噸 @ $1,180，取進口側）
+[[series]]
+key = "grease.kr.soap_noodles"
+source = "krcustoms"
+display_name = "皂粒 Soap Noodles 韓國海關單價 (HSK 月度·CIF)"
+hsk = "3401200000"
+flow = "import"
+min_month_mt = 200
+unit = "USD/MT"
+currency = "USD"
+tz = "Asia/Seoul"
+frequency = "M"
+decimals = 2
+lookback_days = 200
+
+# 陰離子表面活性劑·LAS/LABSA（3402.31 專屬碼；2024 出口 100,135 噸 @ $1,330，取出口側）
+[[series]]
+key = "grease.kr.las_surfactant"
+source = "krcustoms"
+display_name = "陰離子表面活性劑·LAS Anionic Surfactant 韓國海關單價 (HSK 月度·FOB)"
+hsk = "3402310000"
+flow = "export"
+min_month_mt = 500
+unit = "USD/MT"
+currency = "USD"
+tz = "Asia/Seoul"
+frequency = "M"
+decimals = 2
+lookback_days = 200
+
+# 棕榈硬脂（1511.90.20；大流量 190,589 噸 @ $942，棕榈油分提物、油脂化工重要原料）
+[[series]]
+key = "grease.kr.palm_stearin"
+source = "krcustoms"
+display_name = "棕榈硬脂 Palm Stearin 韓國海關單價 (HSK 月度·CIF)"
+hsk = "1511902000"
+flow = "import"
+min_month_mt = 1000
+unit = "USD/MT"
+currency = "USD"
+tz = "Asia/Seoul"
+frequency = "M"
+decimals = 2
+lookback_days = 200
+
+# 棕榈仁油·精煉（韓 1513.19.10；作 World Bank 月度的近月海關交叉驗證）
+[[series]]
+key = "grease.kr.pko_refined"
+source = "krcustoms"
+display_name = "棕榈仁油·精煉 Refined PKO 韓國海關單價 (HSK 月度·CIF)"
+hsk = "1513191000"
+flow = "import"
+min_month_mt = 500
+unit = "USD/MT"
+currency = "USD"
+tz = "Asia/Seoul"
+frequency = "M"
+decimals = 2
+lookback_days = 200
+
+# 氫化棕榈油/硬化油（1516.20.20.20 hydrogenated palm；乾淨進口流）
+[[series]]
+key = "grease.kr.hydrogenated_palm"
+source = "krcustoms"
+display_name = "硬化油·氫化棕榈 Hydrogenated Palm 韓國海關單價 (HSK 月度·CIF)"
+hsk = "1516202020"
+flow = "import"
+min_month_mt = 50
+unit = "USD/MT"
+currency = "USD"
+tz = "Asia/Seoul"
+frequency = "M"
+decimals = 2
+lookback_days = 200
+
+# 脂肪胺·二甲基月桂胺（2921.19.90.10 專屬碼；tight $3.0-3.6k 帶）
+[[series]]
+key = "grease.kr.fatty_amine"
+source = "krcustoms"
+display_name = "脂肪胺·二甲基月桂胺 Fatty Amine 韓國海關單價 (HSK 月度·CIF)"
+hsk = "2921199010"
+flow = "import"
+min_month_mt = 50
+unit = "USD/MT"
+currency = "USD"
+tz = "Asia/Seoul"
+frequency = "M"
+decimals = 2
+lookback_days = 200
+
+# 硬脂酸鋅（金屬硬脂酸鹽，per-cation 專屬碼 2915.70.20.40 Zn）
+[[series]]
+key = "grease.kr.zinc_stearate"
+source = "krcustoms"
+display_name = "硬脂酸鋅 Zinc Stearate 韓國海關單價 (HSK 月度·出口/進口自動取大邊)"
+hsk = "2915702040"
+flow = "auto"
+min_month_mt = 50
+unit = "USD/MT"
+currency = "USD"
+tz = "Asia/Seoul"
+frequency = "M"
+decimals = 2
+lookback_days = 200
+
+# ============================================ 中國域內：生意社 100ppi（CNY/MT）
+# 棕榈油在農副板(18)、DCE 期貨→現期表深史 2016 起；其餘在化工板(14) graph 92天板。
+
+# 棕榈油·中國（農副板 18，ppid 820，現期表 sf 2016 起深史）
+[[series]]
+key = "grease.cn.palm_oil"
+source = "ppi_board"
+display_name = "棕榈油 Palm Oil 生意社基准价 (中國域內, CNY/MT)"
+board = 18
+commodity = "棕榈油"
+sf_name = "棕榈油"
+ppid = 820
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+lookback_days = 3
+
+# 大豆油·中國（農副板 18，ppid 403，現期表 row 名為「豆油」別名）
+[[series]]
+key = "grease.cn.soybean_oil"
+source = "ppi_board"
+display_name = "大豆油 Soybean Oil 生意社基准价 (中國域內, CNY/MT)"
+board = 18
+commodity = "大豆油"
+sf_name = "豆油"
+ppid = 403
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+lookback_days = 3
+
+# 棕榈酸·十六酸（化工板 14，ppid 1740）
+[[series]]
+key = "grease.cn.palmitic_acid"
+source = "ppi_board"
+display_name = "棕榈酸·十六酸 Palmitic Acid 生意社基准价 (中國域內, CNY/MT)"
+board = 14
+commodity = "十六酸(棕榈酸)"
+ppid = 1740
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+lookback_days = 3
+
+# 油酸·中國（化工板 14，ppid 1558）
+[[series]]
+key = "grease.cn.oleic_acid"
+source = "ppi_board"
+display_name = "油酸 Oleic Acid 生意社基准价 (中國域內, CNY/MT)"
+board = 14
+commodity = "油酸"
+ppid = 1558
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+lookback_days = 3
+
+# AES 脂肪醇聚氧乙烯醚硫酸鈉·陰離子表面活性劑中國價（化工板 14，ppid 1544）
+[[series]]
+key = "grease.cn.aes_surfactant"
+source = "ppi_board"
+display_name = "AES 脂肪醇醚硫酸鈉 Anionic Surfactant 生意社基准价 (中國域內, CNY/MT)"
+board = 14
+# 日板 row 名帶空格（'AES 脂肪醇…'），月板無空格；aliases 容納兩種寫法。
+commodity = "AES 脂肪醇聚氧乙烯醚硫酸钠"
+aliases = ["AES脂肪醇聚氧乙烯醚硫酸钠"]
+ppid = 1544
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+lookback_days = 3
+
+# 環氧大豆油（化工板 14，ppid 1722；油脂衍生增塑劑）
+[[series]]
+key = "grease.cn.epoxidized_soybean_oil"
+source = "ppi_board"
+display_name = "環氧大豆油 Epoxidized Soybean Oil 生意社基准价 (中國域內, CNY/MT)"
+board = 14
+commodity = "环氧大豆油"
+ppid = 1722
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+lookback_days = 3
+
+# ============================================ 東南亞產地 FOB（使用者 2026-08-28 深查指示）
+# 馬/印尼/泰是全球棕榈油 85%+ 產地——它們自己申報的海關出口 = 產地 FOB，位在現有所有源
+# （World Bank NW-Europe CIF、韓國進口 CIF、中國域內）的上游。全 UN Comtrade 月度出口
+# （既有 comtrade adapter，reporter+flow=export+freq=M，USD 原生，零新 FX）。深度：印尼/馬來
+# 2013 起、泰國 2010 起。已逐一實測（MY 151110 2024-01 = $826.9/MT 與 partner-sum 一致）。
+
+# 印尼（360）= 全球 #1 產地，用戶清單核心 8 品
+[[series]]
+key = "grease.id.cpo_fob"
+source = "comtrade"
+display_name = "棕榈油 CPO 印尼出口單價 (海關月度·產地FOB)"
+reporter = 360
+hs = "151110"
+flow = "export"
+freq = "M"
+min_shipment_kg = 100000
+unit = "USD/MT"
+currency = "USD"
+tz = "Asia/Jakarta"
+frequency = "M"
+decimals = 2
+lookback_days = 200
+
+[[series]]
+key = "grease.id.rbd_palm_fob"
+source = "comtrade"
+display_name = "精煉棕榈油/軟脂/硬脂 印尼出口單價 (海關月度·產地FOB)"
+reporter = 360
+hs = "151190"
+flow = "export"
+freq = "M"
+min_shipment_kg = 100000
+unit = "USD/MT"
+currency = "USD"
+tz = "Asia/Jakarta"
+frequency = "M"
+decimals = 2
+lookback_days = 200
+
+[[series]]
+key = "grease.id.pko_fob"
+source = "comtrade"
+display_name = "棕榈仁油 PKO 印尼出口單價 (海關月度·產地FOB)"
+reporter = 360
+hs = "151329"
+flow = "export"
+freq = "M"
+min_shipment_kg = 20000
+unit = "USD/MT"
+currency = "USD"
+tz = "Asia/Jakarta"
+frequency = "M"
+decimals = 2
+lookback_days = 200
+
+[[series]]
+key = "grease.id.pfad_fob"
+source = "comtrade"
+display_name = "棕榈脂肪酸餾出物/脂肪酸 PFAD 印尼出口單價 (海關月度·產地FOB)"
+reporter = 360
+hs = "382319"
+flow = "export"
+freq = "M"
+min_shipment_kg = 100000
+unit = "USD/MT"
+currency = "USD"
+tz = "Asia/Jakarta"
+frequency = "M"
+decimals = 2
+lookback_days = 200
+
+[[series]]
+key = "grease.id.stearic_acid_fob"
+source = "comtrade"
+display_name = "硬脂酸 印尼出口單價 (海關月度·產地FOB)"
+reporter = 360
+hs = "382311"
+flow = "export"
+freq = "M"
+min_shipment_kg = 50000
+unit = "USD/MT"
+currency = "USD"
+tz = "Asia/Jakarta"
+frequency = "M"
+decimals = 2
+lookback_days = 200
+
+[[series]]
+key = "grease.id.oleic_acid_fob"
+source = "comtrade"
+display_name = "油酸 印尼出口單價 (海關月度·產地FOB)"
+reporter = 360
+hs = "382312"
+flow = "export"
+freq = "M"
+min_shipment_kg = 20000
+unit = "USD/MT"
+currency = "USD"
+tz = "Asia/Jakarta"
+frequency = "M"
+decimals = 2
+lookback_days = 200
+
+[[series]]
+key = "grease.id.fatty_alcohol_fob"
+source = "comtrade"
+display_name = "脂肪醇 印尼出口單價 (海關月度·產地FOB)"
+reporter = 360
+hs = "382370"
+flow = "export"
+freq = "M"
+min_shipment_kg = 50000
+unit = "USD/MT"
+currency = "USD"
+tz = "Asia/Jakarta"
+frequency = "M"
+decimals = 2
+lookback_days = 200
+
+[[series]]
+key = "grease.id.glycerin_refined_fob"
+source = "comtrade"
+display_name = "精甘油 印尼出口單價 (海關月度·產地FOB)"
+reporter = 360
+hs = "290545"
+flow = "export"
+freq = "M"
+min_shipment_kg = 50000
+unit = "USD/MT"
+currency = "USD"
+tz = "Asia/Jakarta"
+frequency = "M"
+decimals = 2
+lookback_days = 200
+
+# 馬來（458）補 3 品：油脂化工強國，脂肪醇/皂/棕榈仁油更具代表
+[[series]]
+key = "grease.my.pko_fob"
+source = "comtrade"
+display_name = "棕榈仁油 PKO 馬來出口單價 (海關月度·產地FOB)"
+reporter = 458
+hs = "151329"
+flow = "export"
+freq = "M"
+min_shipment_kg = 20000
+unit = "USD/MT"
+currency = "USD"
+tz = "Asia/Kuala_Lumpur"
+frequency = "M"
+decimals = 2
+lookback_days = 200
+
+[[series]]
+key = "grease.my.fatty_alcohol_fob"
+source = "comtrade"
+display_name = "脂肪醇 馬來出口單價 (海關月度·產地FOB)"
+reporter = 458
+hs = "382370"
+flow = "export"
+freq = "M"
+min_shipment_kg = 50000
+unit = "USD/MT"
+currency = "USD"
+tz = "Asia/Kuala_Lumpur"
+frequency = "M"
+decimals = 2
+lookback_days = 200
+
+[[series]]
+key = "grease.my.soap_noodles_fob"
+source = "comtrade"
+display_name = "皂粒 馬來出口單價 (海關月度·產地FOB)"
+reporter = 458
+hs = "340120"
+flow = "export"
+freq = "M"
+min_shipment_kg = 20000
+unit = "USD/MT"
+currency = "USD"
+tz = "Asia/Kuala_Lumpur"
+frequency = "M"
+decimals = 2
+lookback_days = 200
+
+# 泰國（764）= 第三產地代表：CPO（量薄年份多、RISKY，但補齊三國產地圖）
+[[series]]
+key = "grease.th.cpo_fob"
+source = "comtrade"
+display_name = "棕榈油 CPO 泰國出口單價 (海關月度·產地FOB, 量薄)"
+reporter = 764
+hs = "151110"
+flow = "export"
+freq = "M"
+min_shipment_kg = 20000
+unit = "USD/MT"
+currency = "USD"
+tz = "Asia/Bangkok"
+frequency = "M"
+decimals = 2
+lookback_days = 200
+
+# ---- 印尼官方 CPO 參考價（Kemendag Harga Referensi，設出口稅用；GIMNI CC-BY JSON 鏡像）
+# 官方月度 FOB 參考，2022-01 起 USD/MT。比海關出口單價更權威的單一官方數字。
+[[series]]
+key = "grease.id.cpo_reference"
+source = "gimni_json"
+display_name = "棕榈油 CPO 印尼官方參考價 (Kemendag Harga Referensi, 月度·FOB)"
+url = "https://gimni.org/harga-cpo/data.json"
+slug = "cpo-hr"
+monthly = true
+unit = "USD/MT"
+currency = "USD"
+tz = "Asia/Jakarta"
+frequency = "M"
+decimals = 2
+lookback_days = 70
+
+# ---- 馬來 MPOB 官方棕榈油 physical 日度價（產地實體現貨，非海關申報）
+# bepi.mpob.gov.my/admin2 公開面（非登入牆）：官方 CPO Local Delivered 日度 RM/MT，2008 起，
+# 當日更新。每年一個矩陣 request（~18 個/全史，秒級）。RM/MT→USD 用 intl.fx.usdmyr 換算。
+# 這是最接近產地的實體現貨（比海關出口 FOB 更即時、日度）。
+[[series]]
+key = "grease.my.cpo_local"
+source = "mpob_daily"
+display_name = "棕榈油 CPO 馬來官方日度價 (MPOB Local Delivered, RM/MT)"
+page = "cpo"
+start_year = 2008
+unit = "MYR/MT"
+currency = "MYR"
+tz = "Asia/Kuala_Lumpur"
+frequency = "B"
+decimals = 2
+lookback_days = 40
+
+# ---- 甘油產地 FOB 補齊（使用者 2026-08-28）：粗甘油(152000)+馬來精甘油(290545)
+# 印尼精甘油已建（grease.id.glycerin_refined_fob）；補粗甘油與馬來端，成甘油完整基差階梯：
+# 粗甘油(生質柴油副產)< 精甘油 < 進口CIF。實測 2026-03 印尼粗 $688 / 精 $1,008；馬來粗 $658 / 精 $1,142。
+[[series]]
+key = "grease.id.glycerin_crude_fob"
+source = "comtrade"
+display_name = "粗甘油 印尼出口單價 (海關月度·產地FOB)"
+reporter = 360
+hs = "152000"
+flow = "export"
+freq = "M"
+min_shipment_kg = 50000
+unit = "USD/MT"
+currency = "USD"
+tz = "Asia/Jakarta"
+frequency = "M"
+decimals = 2
+lookback_days = 200
+
+[[series]]
+key = "grease.my.glycerin_refined_fob"
+source = "comtrade"
+display_name = "精甘油 馬來出口單價 (海關月度·產地FOB)"
+reporter = 458
+hs = "290545"
+flow = "export"
+freq = "M"
+min_shipment_kg = 50000
+unit = "USD/MT"
+currency = "USD"
+tz = "Asia/Kuala_Lumpur"
+frequency = "M"
+decimals = 2
+lookback_days = 200
+
+[[series]]
+key = "grease.my.glycerin_crude_fob"
+source = "comtrade"
+display_name = "粗甘油 馬來出口單價 (海關月度·產地FOB)"
+reporter = 458
+hs = "152000"
+flow = "export"
+freq = "M"
+min_shipment_kg = 20000
+unit = "USD/MT"
+currency = "USD"
+tz = "Asia/Kuala_Lumpur"
+frequency = "M"
+decimals = 2
+lookback_days = 200
+
+# ---- 硬化棕榈產地 FOB（使用者 2026-08-28：韓國進口斷續、近月薄流被門檻濾掉，補產地）
+# 馬來 151620（氫化/酯交換植物脂）出口 = 14 萬噸/月穩定大流量，馬來幾乎全棕榈基，$1,617/MT。
+# 補韓國進口 CIF（grease.kr.hydrogenated_palm，旺季 300t、淡季 17t 斷續）的近月空缺。
+[[series]]
+key = "grease.my.hydrogenated_palm_fob"
+source = "comtrade"
+display_name = "硬化棕榈 Hydrogenated Palm 馬來出口單價 (海關月度·產地FOB)"
+reporter = 458
+hs = "151620"
+flow = "export"
+freq = "M"
+min_shipment_kg = 100000
+unit = "USD/MT"
+currency = "USD"
+tz = "Asia/Kuala_Lumpur"
+frequency = "M"
+decimals = 2
+lookback_days = 200
+
+# ============================================================ 日頻補強（2026-09-02）
+# 油脂目錄「更新當日價格」原本只有 7 個日頻序列；以下三層補上原料鏈的日頻基準：
+#   生意社（中國現貨）：十二烷基苯磺酸鈉 LAS、菜籽油
+#   新浪期貨 JSON（大商所被反爬，新浪免費轉發全史）：棕榈油 p、豆油 y、菜籽油 OI 主力連續結算價
+#   MPOB 新站 price.mpob.gov.my（官方日度，需 Referer）：PK、CPKO、RBD 軟脂/硬脂（本地 RM）、
+#     RBD 軟脂/硬脂/PFAD/RBD PKO/PKE（出口 FOB USD）
+# 脂肪酸／脂肪醇／甘油仍無免費日頻（隆众/卓创付費），以 CPKO、PFAD、硬脂為領先指標。
+
+# ---- 生意社
+[[series]]
+key = "grease.cn.las_surfactant"
+# 2026-09-03 停用：生意社化工榜這列長期停在 1492.5 元/吨，與卓創 LAS（~16,750）及韓國海關（~18,000）差 11 倍，
+# 不是可比基準；LAS 參考欄改由 grease.cn.las_surfactant_sci 承擔（可逆：翻回 true 即恢復）。
+active = false
+source = "ppi_board"
+display_name = "十二烷基苯磺酸鈉 LAS Linear Alkylbenzene Sulfonate 生意社基准价 (中國域內, CNY/MT)"
+board = 14
+commodity = "十二烷基苯磺酸钠"
+ppid = 1670
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+lookback_days = 3
+
+[[series]]
+key = "grease.cn.rapeseed_oil"
+source = "ppi_board"
+display_name = "菜籽油 Rapeseed Oil 生意社基准价 (中國域內, CNY/MT)"
+board = 18
+commodity = "菜籽油"
+ppid = 810
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+lookback_days = 3
+
+# ---- 新浪期貨日 K 線（主力連續結算價，2007 起全史；initial_days 拉滿一次抓齊）
+[[series]]
+key = "grease.cn.fut.palm_oil"
+source = "sina_futures"
+display_name = "棕榈油期货 Palm Oil Futures 大商所 p 主力結算價 (新浪, CNY/MT)"
+symbol = "p0"
+field = "settle"
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+lookback_days = 5
+initial_days = 7000
+
+[[series]]
+key = "grease.cn.fut.soybean_oil"
+source = "sina_futures"
+display_name = "豆油期货 Soybean Oil Futures 大商所 y 主力結算價 (新浪, CNY/MT)"
+symbol = "y0"
+field = "settle"
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+lookback_days = 5
+initial_days = 7000
+
+[[series]]
+key = "grease.cn.fut.rapeseed_oil"
+source = "sina_futures"
+display_name = "菜籽油期货 Rapeseed Oil Futures 鄭商所 OI 主力結算價 (新浪, CNY/MT)"
+symbol = "OI0"
+field = "settle"
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+lookback_days = 5
+initial_days = 7000
+
+# ---- MPOB 新站日報表（每月一頁；同一報表的序列共用同一批 request，引擎在單次 run 內去重）
+[[series]]
+key = "grease.my.pk_local"
+source = "mpob_daily"
+display_name = "棕榈仁 Palm Kernel 馬來官方日度價 (MPOB Ex-Mill, RM/MT)"
+report = "pn_cpo"
+product = "Ex-Mill"
+unit = "MYR/MT"
+currency = "MYR"
+tz = "Asia/Kuala_Lumpur"
+frequency = "B"
+decimals = 2
+lookback_days = 40
+initial_days = 2200
+
+[[series]]
+key = "grease.my.cpko_local"
+source = "mpob_daily"
+display_name = "棕榈仁油 CPKO Crude Palm Kernel Oil 馬來官方日度價 (MPOB Local Delivered, RM/MT)"
+report = "pn_cpo"
+product = "Crude Palm Kernel Oil"
+unit = "MYR/MT"
+currency = "MYR"
+tz = "Asia/Kuala_Lumpur"
+frequency = "B"
+decimals = 2
+lookback_days = 40
+initial_days = 2200
+
+[[series]]
+key = "grease.my.rbd_olein_local"
+source = "mpob_daily"
+display_name = "RBD棕榈軟脂 RBD Palm Olein 馬來官方日度價 (MPOB Local Delivered, RM/MT)"
+report = "pn_rbd"
+product = "RBD PALM OLEIN"
+unit = "MYR/MT"
+currency = "MYR"
+tz = "Asia/Kuala_Lumpur"
+frequency = "B"
+decimals = 2
+lookback_days = 40
+initial_days = 2200
+
+[[series]]
+key = "grease.my.rbd_stearin_local"
+source = "mpob_daily"
+display_name = "RBD棕榈硬脂 RBD Palm Stearin 馬來官方日度價 (MPOB Local Delivered, RM/MT)"
+report = "pn_rbd"
+product = "RBD PALM STEARIN"
+unit = "MYR/MT"
+currency = "MYR"
+tz = "Asia/Kuala_Lumpur"
+frequency = "B"
+decimals = 2
+lookback_days = 40
+initial_days = 2200
+
+[[series]]
+key = "grease.my.rbd_olein_fob"
+source = "mpob_daily"
+display_name = "RBD棕榈軟脂 RBD Palm Olein 馬來官方日度出口價 (MPOB FOB, USD/MT)"
+report = "mas_ppo"
+product = "RBD PALM OLEIN"
+unit = "USD/MT"
+currency = "USD"
+tz = "Asia/Kuala_Lumpur"
+frequency = "B"
+carry_days = 7          # MPOB 只在有成交日刊登：空白日以最後成交價延續 ≤7 天，分頁以灰色斜體標示（user 2026-09-05）
+decimals = 2
+lookback_days = 40
+initial_days = 2200
+
+[[series]]
+key = "grease.my.rbd_stearin_fob"
+source = "mpob_daily"
+display_name = "RBD棕榈硬脂 RBD Palm Stearin 馬來官方日度出口價 (MPOB FOB, USD/MT)"
+report = "mas_ppo"
+product = "RBD PALM STEARIN"
+unit = "USD/MT"
+currency = "USD"
+tz = "Asia/Kuala_Lumpur"
+frequency = "B"
+carry_days = 7          # MPOB 只在有成交日刊登：空白日以最後成交價延續 ≤7 天，分頁以灰色斜體標示（user 2026-09-05）
+decimals = 2
+lookback_days = 40
+initial_days = 2200
+
+[[series]]
+key = "grease.my.pfad_fob"
+source = "mpob_daily"
+display_name = "棕榈脂肪酸餾出物 PFAD 馬來官方日度出口價 (MPOB FOB, USD/MT)"
+report = "mas_ppo"
+product = "PFAD"
+unit = "USD/MT"
+currency = "USD"
+tz = "Asia/Kuala_Lumpur"
+frequency = "B"
+carry_days = 7          # MPOB 只在有成交日刊登：空白日以最後成交價延續 ≤7 天，分頁以灰色斜體標示（user 2026-09-05）
+decimals = 2
+lookback_days = 40
+initial_days = 2200
+
+[[series]]
+key = "grease.my.rbd_pko_fob"
+source = "mpob_daily"
+display_name = "RBD棕榈仁油 RBD Palm Kernel Oil 馬來官方日度出口價 (MPOB FOB, USD/MT)"
+report = "mas_rbd"
+product = "RBD PK OIL"
+unit = "USD/MT"
+currency = "USD"
+tz = "Asia/Kuala_Lumpur"
+frequency = "B"
+carry_days = 7          # MPOB 只在有成交日刊登：空白日以最後成交價延續 ≤7 天，分頁以灰色斜體標示（user 2026-09-05）
+decimals = 2
+lookback_days = 40
+initial_days = 2200
+
+[[series]]
+key = "grease.my.pke_fob"
+source = "mpob_daily"
+display_name = "棕榈仁粕 PKE Palm Kernel Expeller 馬來官方日度出口價 (MPOB FOB, USD/MT)"
+report = "mas_rbd"
+product = "PALM KERNEL EXPELLER"
+unit = "USD/MT"
+currency = "USD"
+tz = "Asia/Kuala_Lumpur"
+frequency = "B"
+carry_days = 7          # MPOB 只在有成交日刊登：空白日以最後成交價延續 ≤7 天，分頁以灰色斜體標示（user 2026-09-05）
+decimals = 2
+lookback_days = 40
+initial_days = 2200
+
+# ---- ICC 國際椰子共同體週報（免費、週頻、只給最新一週＋圖表近 7 週 → 往前累積；USD/MT）
+# 月桂鏈的國際基準：椰子油菲律賓廠價、椰子油 CIF 鹿特丹（賣方）、椰乾菲律賓國內價。
+[[series]]
+key = "grease.ph.cno_millgate"
+source = "icc_weekly"
+display_name = "椰子油 Coconut Oil 菲律賓廠價 (ICC 週報, Millgate, USD/MT)"
+product = "COCONUT OIL"
+market = "Philippines (Domestic, Millgate"
+unit = "USD/MT"
+currency = "USD"
+tz = "Asia/Manila"
+frequency = "W"
+decimals = 2
+lookback_days = 21
+initial_days = 60
+
+[[series]]
+key = "grease.intl.cno_cif_rotterdam"
+source = "icc_weekly"
+display_name = "椰子油 Coconut Oil CIF 鹿特丹賣方價 (ICC 週報, Philippines CIF Rotterdam, USD/MT)"
+product = "COCONUT OIL"
+market = "Philippines (CIF Rotterdam"
+chart = "coil"
+unit = "USD/MT"
+currency = "USD"
+tz = "Asia/Manila"
+frequency = "W"
+decimals = 2
+lookback_days = 21
+initial_days = 150   # the chart carries ~7 weeks; catch them on the first run
+
+[[series]]
+key = "grease.ph.copra"
+source = "icc_weekly"
+display_name = "椰乾 Copra 菲律賓國內價 (ICC 週報, Quezon, USD/MT)"
+product = "COPRA"
+market = "Philippines (Domestic, Quezon"
+chart = "copraa"
+unit = "USD/MT"
+currency = "USD"
+tz = "Asia/Manila"
+frequency = "W"
+decimals = 2
+lookback_days = 21
+initial_days = 150   # the chart carries ~7 weeks; catch them on the first run
+
+# ---- 商務部 国际商品报价（既有 mofcom_intl_price）：油脂化工的國際日頻——CIF 鹿特丹三油與馬來棕榈脂肪酸 FOB，
+#      比 ICC 週報、World Bank 月度更即時；USD 原生。
+[[series]]
+key = "grease.intl.palm_oil_cif_rotterdam"
+source = "mofcom_intl_price"
+display_name = "棕榈油 Palm Oil 馬來/蘇門答臘粗製 CIF 鹿特丹 (中國商務部·日度·USD/MT)"
+seqno = 30
+unit = "USD/MT"
+currency = "USD"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+lookback_days = 20
+initial_days = 3000
+
+[[series]]
+key = "grease.intl.cno_cif_rotterdam_daily"
+source = "mofcom_intl_price"
+display_name = "椰子油 Coconut Oil 菲/印尼產 CIF 鹿特丹 (中國商務部·日度·USD/MT)"
+seqno = 31
+unit = "USD/MT"
+currency = "USD"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+lookback_days = 20
+initial_days = 3000
+
+[[series]]
+key = "grease.intl.pko_cif_rotterdam"
+source = "mofcom_intl_price"
+display_name = "棕榈仁油 Palm Kernel Oil 馬來/印尼產 CIF 鹿特丹 (中國商務部·日度·USD/MT)"
+seqno = 32
+unit = "USD/MT"
+currency = "USD"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+lookback_days = 20
+initial_days = 3000
+
+[[series]]
+key = "grease.my.palm_fatty_acid_fob"
+source = "mofcom_intl_price"
+display_name = "棕榈脂肪酸 Palm Fatty Acid FOB 馬來西亞港口 (中國商務部·日度·USD/MT)"
+seqno = 35
+unit = "USD/MT"
+currency = "USD"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+lookback_days = 20
+initial_days = 3000
+
+# ---- 百川盈孚 產品頁當日評語（免登入；只有那一句帶價格，往前逐日累積）。覆蓋免費日板沒有的油脂化工品。
+#      預設抓句中第一個「N元/吨」或「N-M元/吨」（區間取中點）。
+[[series]]
+key = "grease.cn.stearic_acid"
+source = "baiinfo_lead"
+display_name = "硬脂酸 Stearic Acid 國產一級參考均價 (百川盈孚日評, CNY/MT)"
+path = "youzhihuagong/yingzhisuan"
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+lookback_days = 5
+initial_days = 10
+
+[[series]]
+key = "grease.cn.fatty_alcohol_c1214"
+source = "baiinfo_lead"
+display_name = "脂肪醇C12-14 Fatty Alcohol C12-14 散水參考價中點 (百川盈孚日評, CNY/MT)"
+path = "youzhihuagong/zhifangchun"
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+lookback_days = 5
+initial_days = 10
+
+[[series]]
+key = "grease.cn.soap_noodles"
+source = "baiinfo_lead"
+display_name = "皂粒 Soap Noodles 國內主流價 (百川盈孚日評, CNY/MT)"
+path = "youzhihuagong/zaoli"
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+lookback_days = 5
+initial_days = 10
+
+[[series]]
+key = "grease.cn.fatty_amine"
+source = "baiinfo_lead"
+display_name = "脂肪胺 Fatty Amine 氫化牛脂基伯胺華東商談價中點 (百川盈孚日評, CNY/MT)"
+path = "youzhihuagong/zhifangan"
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+lookback_days = 5
+initial_days = 10
+
+[[series]]
+key = "grease.cn.lauric_acid"
+source = "baiinfo_lead"
+display_name = "月桂酸 Lauric Acid 進口主流成交價 (百川盈孚日評, CNY/MT)"
+path = "youzhihuagong/yueguisuan"
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+lookback_days = 5
+initial_days = 10
+
+[[series]]
+key = "grease.cn.monoglyceride"
+source = "baiinfo_lead"
+display_name = "單甘酯40型 Glycerol Monostearate 主流價 (百川盈孚日評, CNY/MT)"
+path = "youzhihuagong/danganzhi"
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+lookback_days = 5
+initial_days = 10
+
+[[series]]
+key = "grease.cn.oleic_acid_pko"
+source = "baiinfo_lead"
+display_name = "油酸 Oleic Acid 棕榈仁油酸主流出廠價中點 (百川盈孚日評, CNY/MT)"
+path = "youzhihuagong/yousuan"
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+lookback_days = 5
+initial_days = 10
+
+# ============================================ 隆众资讯 甘油頻道（dc.oilchem.net/cmsindex，匿名免登入）
+# chem.oilchem.net/chemical/glycerol.shtml 的兩個免費元件（使用者 2026-09-02 指定）：
+# 「市场价格」四個地區/等級只給最新一日、無免費史（active = false，使用者 2026-09-03：只留能回補日度的序列，
+# 日度華東/華南甘油改由卓創 sci99_infolist 序列承擔）；「国际价格走势」一年日度東南亞 CNF USD/MT（首抓回填）。
+# 企業報價、產業鏈、ndc 資料中心需訂閱（回傳 ****）；轉接器遇遮罩直接報錯，不留空洞。
+
+[[series]]
+key = "grease.cn.glycerin_95_east"
+source = "oilchem_channel"
+display_name = "甘油95% Refined Glycerin 華東市場價 (隆众日度, CNY/MT)"
+channel_id = 3712
+mode = "market"
+active = false
+item = "华东95%"
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+lookback_days = 5
+initial_days = 10
+
+[[series]]
+key = "grease.cn.glycerin_995_east"
+source = "oilchem_channel"
+display_name = "甘油99.5% Refined Glycerin 華東市場價 (隆众日度, CNY/MT)"
+channel_id = 3712
+mode = "market"
+active = false
+item = "华东995%"
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+lookback_days = 5
+initial_days = 10
+
+[[series]]
+key = "grease.cn.glycerin_95_south"
+source = "oilchem_channel"
+display_name = "甘油95% Refined Glycerin 華南市場價 (隆众日度, CNY/MT)"
+channel_id = 3712
+mode = "market"
+active = false
+item = "华南95%"
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+lookback_days = 5
+initial_days = 10
+
+[[series]]
+key = "grease.cn.glycerin_usp_import"
+source = "oilchem_channel"
+display_name = "甘油USP Glycerin USP 中國進口市場價 (隆众日度, CNY/MT)"
+channel_id = 3712
+mode = "market"
+active = false
+item = "进口USP"
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+lookback_days = 5
+initial_days = 10
+
+[[series]]
+key = "grease.cn.glycerin_80_cnf"
+source = "oilchem_channel"
+display_name = "甘油80% Crude Glycerin 東南亞CNF中國 (隆众國際價格走勢, USD/MT)"
+channel_id = 3712
+mode = "diagram"
+item = "4_4774"
+unit = "USD/MT"
+currency = "USD"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+lookback_days = 10
+initial_days = 370
+
+[[series]]
+key = "grease.cn.glycerin_usp_cnf"
+source = "oilchem_channel"
+display_name = "甘油USP Glycerin USP 東南亞CNF中國 (隆众國際價格走勢, USD/MT)"
+channel_id = 3712
+mode = "diagram"
+item = "4_4775"
+unit = "USD/MT"
+currency = "USD"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+lookback_days = 10
+initial_days = 370
+
+# ---- 隆众 原棕榈油頻道 224 的「國際價格走勢」：馬來西亞 FOB 棕榈液油／硬脂，USD/MT，約一年日度（首抓回填）。
+# 與 MPOB 官方 FOB（my.rbd_olein_fob / my.rbd_stearin_fob）同族並列，可對照 PRA 評估 vs 官方統計。
+[[series]]
+key = "grease.my.rbd_olein_fob_lz"
+source = "oilchem_channel"
+display_name = "棕榈液油 Palm Olein 馬來西亞FOB (隆众國際價格走勢, USD/MT)"
+channel_id = 224
+mode = "diagram"
+item = "4_4619"
+unit = "USD/MT"
+currency = "USD"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+lookback_days = 10
+initial_days = 370
+
+[[series]]
+key = "grease.my.rbd_stearin_fob_lz"
+source = "oilchem_channel"
+display_name = "棕榈硬脂 Palm Stearin 馬來西亞FOB (隆众國際價格走勢, USD/MT)"
+channel_id = 224
+mode = "diagram"
+item = "4_4618"
+unit = "USD/MT"
+currency = "USD"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+lookback_days = 10
+initial_days = 370
+
+# ============================================ 卓创资讯 甘油早間提示（oleo.sci99.com searchInfoList，匿名免登入）
+# 每篇早間提示的 summary 就是價格句：华东95%散水／华东99.5%散水／华南99.5%散水（元/吨）；CIF 中國（美元/吨）改讀
+# 市场快讯欄目每日「工业级99.5%及以上液袋甘油外盘价格动态」（summary 首句即數字；早間提示摘要常在該句前被截斷）。
+# 區間取中點；早間提示報的是「上一工作日」，日期回推一個交易日（prev_session）。免費存檔約一年（2026-09-03 時最早 2025-09-03）。
+# 這是卓創自己的散水自提基準，與隆众市場價（cn.glycerin_95_east 等）並列對照，不混用。
+
+[[series]]
+key = "grease.cn.glycerin_95_east_sci"
+display_name = "甘油95%散水 Refined Glycerin 華東主流成交價中點 (卓創早間提示, CNY/MT)"
+value_regex = '(?<!99\.5%)散水甘油华东市场主流意向成交价格在(\d{4,5})-(\d{4,5})元'
+unit = "CNY/MT"
+currency = "CNY"
+source = "sci99_infolist"
+product_id = 12581
+tag = "Tf8c8a40b6c0243449efefb13babb5b65"
+product_name = "甘油"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+lookback_days = 10
+initial_days = 370
+
+[[series]]
+key = "grease.cn.glycerin_995_east_sci"
+display_name = "甘油99.5%散水 Refined Glycerin 華東主流成交價中點 (卓創早間提示, CNY/MT)"
+value_regex = '99\.5%散水甘油华东市场主流意向成交价格在(\d{4,5})-(\d{4,5})元'
+unit = "CNY/MT"
+currency = "CNY"
+source = "sci99_infolist"
+product_id = 12581
+tag = "Tf8c8a40b6c0243449efefb13babb5b65"
+product_name = "甘油"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+lookback_days = 10
+initial_days = 370
+
+[[series]]
+key = "grease.cn.glycerin_995_south_sci"
+display_name = "甘油99.5%散水 Refined Glycerin 華南主流成交價中點 (卓創早間提示, CNY/MT)"
+value_regex = '99\.5%散水甘油华南市场主流意向成交价格在(\d{4,5})-(\d{4,5})元'
+unit = "CNY/MT"
+currency = "CNY"
+source = "sci99_infolist"
+product_id = 12581
+tag = "Tf8c8a40b6c0243449efefb13babb5b65"
+product_name = "甘油"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+lookback_days = 10
+initial_days = 370
+
+[[series]]
+key = "grease.cn.glycerin_995_cif_sci"
+display_name = "甘油99.5%液袋 Refined Glycerin 東南亞CIF中國成交價中點 (卓創外盤價格動態, USD/MT)"
+value_regex = 'CIF中国(?:液袋甘油)?(?:主流)?意向成交价格在(\d{3,4})-(\d{3,4})美元'
+title_regex = '外盘价格动态[（(](?P<ymd>\d{8})[）)]'
+search_key = "外盘价格动态"
+prev_session = false
+unit = "USD/MT"
+currency = "USD"
+source = "sci99_infolist"
+product_id = 12581
+tag = "Tdc17ccbb6ef74b2dae69100ce1a19d36"
+product_name = "甘油"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+lookback_days = 10
+initial_days = 370
+
+# ============================================ 油脂每日史回補（2026-09-03，第二張接線單）：卓創 sci99
+# 百川盈孚日評只從 2026-09-02 起、生意社非期貨品只有 ~92 天日度圖表；卓創 searchInfoList 摘要滾動一年（最早 2025-09-03）。
+# _sci = 當日評估、_sciw = 周度動態（以區間末日計）。export.GREASE_HISTORY_FILL 只在重疊水準相符時併入脊柱，
+# 否則作為脊柱旁的獨立基準欄。金投的菜油 section 是各城市零售元/公斤，非批發基準，不接。
+
+[[series]]
+key = "grease.cn.stearic_acid_sci"
+source = "sci99_infolist"
+display_name = "硬脂酸 Stearic Acid 國產一級市場均價 (卓創價格評估日度報告, CNY/MT)"
+host = "https://oleo.sci99.com"
+product_id = 12616
+tag = "Tc253e8a3b78241b3bd1c3b62ac0ab483"
+search_key = "硬脂酸市场价格评估日度报告"
+title_regex = '硬脂酸市场价格评估日度报告[（(](?P<ymd>\d{8})[）)]'
+value_regex = '国产一级硬脂酸市场均价在(\d{4,5})元/吨'
+prev_session = false
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+lookback_days = 10
+initial_days = 370
+
+[[series]]
+key = "grease.cn.fatty_alcohol_c1214_sci"
+source = "sci99_infolist"
+display_name = "脂肪醇C12-14 Fatty Alcohol 華東市場均價 (卓創價格評估日度報告, CNY/MT)"
+host = "https://oleo.sci99.com"
+product_id = 12612
+tag = "T452fbdf898024e79bba45b541822225a"
+search_key = "脂肪醇市场价格评估日度报告"
+title_regex = '脂肪醇市场价格评估日度报告[（(](?P<ymd>\d{8})[）)]'
+value_regex = '华东市场C12-14醇市场均价在(\d{4,6})元/吨'
+prev_session = false
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+lookback_days = 10
+initial_days = 370
+
+[[series]]
+key = "grease.cn.lauric_acid_sci"
+source = "sci99_infolist"
+display_name = "月桂酸 Lauric Acid 華東進口主流價中點 (卓創華東月桂酸市場動態, CNY/MT)"
+host = "https://oleo.sci99.com"
+product_id = 12644
+tag = "T0d74ecbfcc5d45cf8e2eb12898a17d49"
+search_key = "华东月桂酸市场动态"
+title_regex = '华东月桂酸市场动态[（(](?P<ymd>\d{8})[）)]'
+value_regex = '华东市场进口月桂酸[^\d]{0,14}(\d{4,6})-(\d{4,6})元/吨'
+prev_session = false
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+lookback_days = 10
+initial_days = 370
+
+[[series]]
+key = "grease.cn.lauric_acid_cif_sci"
+source = "sci99_infolist"
+display_name = "月桂酸 Lauric Acid CIF中國外盤主流成交中點 (卓創月桂酸外盤市場動態, USD/MT)"
+host = "https://oleo.sci99.com"
+product_id = 12644
+tag = "T0d74ecbfcc5d45cf8e2eb12898a17d49"
+search_key = "月桂酸外盘市场动态"
+title_regex = '月桂酸外盘市场动态[（(](?P<ymd>\d{8})[）)]'
+value_regex = 'CIF中国月桂酸外盘市场主流意向成交价格在(\d{3,5})-(\d{3,5})美元/吨'
+prev_session = false
+unit = "USD/MT"
+currency = "USD"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+lookback_days = 10
+initial_days = 370
+
+[[series]]
+key = "grease.cn.soap_noodles_sciw"
+source = "sci99_infolist"
+display_name = "皂粒 Soap Noodles 78%植物基 華東主流成交中點 (卓創周度, CNY/MT)"
+host = "https://oleo.sci99.com"
+product_id = 12672
+tag = "T9020b384c0c64075929335e5bb56353e"
+search_key = "华东皂粒市场动态"
+# 2026-05-15→06-12 的五篇標題週期都停在「（20260502-0508）」（卓創沒改標題），照標題取日期會全部疊到 05-08
+# 而只剩一筆；改用發布日（週五刊出，≈本週五收盤）。
+title_regex = '华东皂粒市场动态'
+value_regex = '78%植物基皂粒主流意向成交价(\d{4,5})-(\d{4,5})元/吨'
+prev_session = false
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "W"
+decimals = 2
+lookback_days = 21
+initial_days = 370
+
+[[series]]
+key = "grease.cn.fatty_amine_sciw"
+source = "sci99_infolist"
+display_name = "脂肪胺 Fatty Amine 氫化牛脂基伯胺 華東主流成交中點 (卓創周度, CNY/MT)"
+host = "https://oleo.sci99.com"
+product_id = 12657
+tag = "T416f80c470a348ab86b916039844add8"
+search_key = "华东伯胺市场价格动态"
+title_regex = '华东伯胺市场价格动态[（(](?P<y>\d{4})\d{4}-(?P<m>\d{2})(?P<d>\d{2})[）)]'
+value_regex = '伯胺市场主流意向成交价格为(\d{4,6})-(\d{4,6})元/吨'
+prev_session = false
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "W"
+decimals = 2
+lookback_days = 21
+initial_days = 370
+
+[[series]]
+key = "grease.cn.monoglyceride_sciw"
+source = "sci99_infolist"
+display_name = "單甘酯 Glycerol Monostearate 華東主流成交中點 (卓創周度, CNY/MT)"
+host = "https://oleo.sci99.com"
+product_id = 12688
+tag = "Tfa3b03b0849b44d1897244f751d83792"
+search_key = "华东单甘酯市场动态"
+title_regex = '华东单甘酯市场动态[（(](?P<y>\d{4})\d{4}-(?P<m>\d{2})(?P<d>\d{2})[）)]'
+value_regex = '单甘酯华东市场主流意向成交价格为(\d{4,5})-(\d{4,5})元/吨'
+prev_session = false
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "W"
+decimals = 2
+lookback_days = 21
+initial_days = 370
+
+[[series]]
+key = "grease.cn.palmitic_acid_sciw"
+source = "sci99_infolist"
+display_name = "棕榈酸 Palmitic Acid 華東主流成交中點 (卓創周度, CNY/MT)"
+host = "https://oleo.sci99.com"
+product_id = 12661
+tag = "T2617573f6c5845e2ad8883f174875c07"
+search_key = "华东棕榈酸市场动态"
+title_regex = '华东棕榈酸市场动态[（(](?P<y>\d{4})\d{4}-(?P<m>\d{2})(?P<d>\d{2})[）)]'
+value_regex = '华东棕榈酸市场主流意向成交价格为(\d{4,5})-(\d{4,5})元/吨'
+prev_session = false
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "W"
+decimals = 2
+lookback_days = 21
+initial_days = 370
+
+[[series]]
+key = "grease.cn.oleic_acid_sciw"
+source = "sci99_infolist"
+display_name = "油酸 Oleic Acid 豆油酸主流商談中點 (卓創植物油酸周度評估, CNY/MT)"
+host = "https://oleo.sci99.com"
+product_id = 12682
+tag = "T41fbe5d10a3543e6b28661a5448bc537"
+search_key = "植物油酸市场价格评估周度报告"
+title_regex = '植物油酸市场价格评估周度报告[（(](?P<y>\d{4})\d{4}-(?P<m>\d{2})(?P<d>\d{2})[）)]'
+value_regex = '豆油酸（[^）]*）主流商谈价格在(\d{4,5})(?:-(\d{4,5}))?元/吨'   # 2025-10 兩週報單值「9200元/吨」
+prev_session = false
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "W"
+decimals = 2
+lookback_days = 21
+initial_days = 370
+
+[[series]]
+key = "grease.cn.aes_surfactant_sci"
+source = "sci99_infolist"
+display_name = "AES 脂肪醇醚硫酸鈉 華東淨水自提主流成交中點 (卓創華東日度, CNY/MT)"
+host = "https://ochem.sci99.com"
+product_id = 12670
+tag = "T46245ea09cc44728a91075f0cf5350c7"
+search_key = "华东地区阴离子表面活性剂"
+title_regex = '华东地区阴离子表面活性剂市场价格动态'
+value_regex = 'AES华东市场净水自提主流意向成交价格为(\d{4,5})-(\d{4,5})元/吨'
+prev_session = false
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+lookback_days = 10
+initial_days = 370
+
+[[series]]
+key = "grease.cn.las_surfactant_sci"
+source = "sci99_infolist"
+display_name = "LAS 十二烷基苯磺酸鈉 華東淨水自提主流成交中點 (卓創華東日度, CNY/MT)"
+host = "https://ochem.sci99.com"
+product_id = 12670
+tag = "T46245ea09cc44728a91075f0cf5350c7"
+search_key = "华东地区阴离子表面活性剂"
+title_regex = '华东地区阴离子表面活性剂市场价格动态'
+value_regex = 'LAS华东市场净水自提主流意向成交价格为(\d{4,5})-(\d{4,5})元/吨'
+prev_session = false
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+lookback_days = 10
+initial_days = 370
+
+[[series]]
+key = "grease.cn.epoxidized_soybean_oil_sci"
+source = "sci99_infolist"
+display_name = "環氧大豆油 Epoxidized Soybean Oil 華東主流價 (卓創價格評估日度報告, CNY/MT)"
+host = "https://ochem.sci99.com"
+product_id = 12467
+tag = "T952b84f30ef3438db2ac207c7cd3d216"
+search_key = "环氧大豆油市场价格评估日度报告"
+title_regex = '环氧大豆油市场价格评估日度报告[（(](?P<ymd>\d{8})[）)]'
+value_regex = '华东市场主流(?:意向)?价格参考(?:在)?(\d{4,5})元/吨'
+prev_session = false
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+lookback_days = 10
+initial_days = 370
+
+# ================================================== S2 補充（2026-09-06）
+# 葵花油／花生油：World Bank Pink Sheet 月度（同一 XLSX，表頭 'Sunflower oil'、'Groundnut oil **' 逐字比對，2026-09-06 驗證）。
+# 口徑依 Pink Sheet 定義（葵花油 歐洲 FOB／花生油 鹿特丹 CIF）— 進 總覽(當月)。
+[[series]]
+key = "grease.intl.sunflower_oil"
+source = "worldbank_pinksheet"
+display_name = "葵花油 Sunflower Oil (World Bank 月度, USD/MT)"
+url = "https://thedocs.worldbank.org/en/doc/74e8be41ceb20fa0da750cda2f6b9e4e-0050012026/related/CMO-Historical-Data-Monthly.xlsx"
+column = "Sunflower oil"
+unit = "USD/MT"
+currency = "USD"
+tz = "UTC"
+frequency = "M"
+decimals = 2
+lookback_days = 70
+
+[[series]]
+key = "grease.intl.groundnut_oil"
+source = "worldbank_pinksheet"
+display_name = "花生油 Groundnut Oil (World Bank 月度, USD/MT)"
+url = "https://thedocs.worldbank.org/en/doc/74e8be41ceb20fa0da750cda2f6b9e4e-0050012026/related/CMO-Historical-Data-Monthly.xlsx"
+column = "Groundnut oil **"
+unit = "USD/MT"
+currency = "USD"
+tz = "UTC"
+frequency = "M"
+decimals = 2
+lookback_days = 70
+
+# NP-10 壬基酚聚氧乙烯醚（非離子界面活性劑；中日合成／磐亞產品線）：生意社基准价 板 14，ppid 1673。
+[[series]]
+key = "grease.cn.np10"
+source = "ppi_board"
+display_name = "NP-10 壬基酚聚氧乙烯醚 Nonylphenol Ethoxylate 生意社基准价 (板 14, CNY/MT)"
+board = 14
+commodity = "NP-10"
+ppid = 1673
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+lookback_days = 3

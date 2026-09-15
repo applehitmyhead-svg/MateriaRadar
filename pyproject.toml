@@ -1,0 +1,50 @@
+[project]
+name = "feedstock"
+version = "0.3.12"
+description = "Local-first commodity and petrochemical price ingestion pipeline"
+readme = "README.md"
+authors = [
+    { name = "Eddy Liao", email = "290940290+madeofroc-arch@users.noreply.github.com" }
+]
+requires-python = ">=3.14"
+dependencies = [
+    "tzdata>=2026.3",
+]
+
+# Optional: `feedstock export` (the .xlsx product catalog) needs openpyxl for the workbook
+# and opencc for 简→繁 of the source-supplied product names. Kept out of the core runtime so
+# the pipeline itself stays pandas/wheel-risk-free.
+#   uv sync --extra export   ·   or   uv run --extra export feedstock export
+[project.optional-dependencies]
+export = ["openpyxl>=3.1", "opencc-python-reimplemented>=0.1.7"]
+app = ["openpyxl>=3.1", "opencc-python-reimplemented>=0.1.7", "certifi>=2026.1.4", "matplotlib>=3.10,<4"]
+
+[project.scripts]
+feedstock = "feedstock.cli:main"
+feedstock-app = "feedstock.app:main"
+
+[build-system]
+requires = ["uv_build>=0.11.32,<0.12.0"]
+build-backend = "uv_build"
+
+[dependency-groups]
+build = ["pyinstaller>=6.22,<7"]
+dev = [
+    "pytest>=9.1.1",
+    "ruff>=0.16.4",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src", "tests"]
+addopts = "-q"
+
+[tool.ruff]
+line-length = 100
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "UP", "B", "SIM", "RUF"]
+# RUF001-003 flag fullwidth punctuation as "ambiguous"; this is a bilingual
+# project and Chinese text legitimately uses 、（）：— in strings and comments.
+ignore = ["E501", "RUF001", "RUF002", "RUF003"]

@@ -1,0 +1,689 @@
+# Official international reference series; independent of existing spot histories.
+# Census is skipped until a per-user API key is configured. No keys ship in this file.
+
+[[series]]
+key = "intl.fx.eurusd"
+source = "yahoo_chart"
+display_name = "歐元兌美元 EUR/USD"
+symbol = "EURUSD=X"
+field = "close"
+unit = "USD/EUR"
+currency = "USD"
+tz = "America/New_York"
+frequency = "B"
+decimals = 6
+on_duplicate = "last_wins"
+lookback_days = 14
+initial_days = 4000
+
+[[series]]
+key = "intl.us.spot.wti_eia"
+source = "fred_csv"
+display_name = "WTI 原油現貨 WTI crude oil spot"
+unit = "USD/bbl"
+currency = "USD"
+quantity_unit = "bbl"
+tz = "America/New_York"
+frequency = "B"
+price_type = "spot"
+lookback_days = 14
+initial_days = 550
+fred_id = "DCOILWTICO"
+english_name = "WTI crude oil spot"
+region = "us"
+basis = "Cushing spot"
+aliases = "WTI 原油現貨"
+source_homepage = "https://fred.stlouisfed.org/series/DCOILWTICO"
+
+[[series]]
+key = "intl.us.spot.brent_eia"
+source = "fred_csv"
+display_name = "Brent 原油現貨 Brent crude oil spot"
+unit = "USD/bbl"
+currency = "USD"
+quantity_unit = "bbl"
+tz = "America/New_York"
+frequency = "B"
+price_type = "spot"
+lookback_days = 14
+initial_days = 550
+fred_id = "DCOILBRENTEU"
+english_name = "Brent crude oil spot"
+region = "eu"
+basis = "Europe spot"
+aliases = "Brent 原油現貨"
+source_homepage = "https://fred.stlouisfed.org/series/DCOILBRENTEU"
+
+[[series]]
+key = "intl.us.spot.gasoline_usgc_eia"
+source = "fred_csv"
+display_name = "美灣汽油現貨 US Gulf Coast gasoline spot"
+unit = "USD/gal"
+currency = "USD"
+quantity_unit = "gal"
+tz = "America/New_York"
+frequency = "B"
+price_type = "spot"
+lookback_days = 14
+initial_days = 550
+fred_id = "DGASUSGULF"
+english_name = "US Gulf Coast gasoline spot"
+region = "us"
+basis = "US Gulf Coast spot"
+aliases = "美灣汽油現貨"
+source_homepage = "https://fred.stlouisfed.org/series/DGASUSGULF"
+
+[[series]]
+key = "intl.us.spot.diesel_usgc_eia"
+source = "fred_csv"
+display_name = "美灣柴油現貨 US Gulf Coast diesel spot"
+unit = "USD/gal"
+currency = "USD"
+quantity_unit = "gal"
+tz = "America/New_York"
+frequency = "B"
+price_type = "spot"
+lookback_days = 14
+initial_days = 550
+fred_id = "DDFUELUSGULF"
+english_name = "US Gulf Coast diesel spot"
+region = "us"
+basis = "US Gulf Coast spot"
+aliases = "美灣柴油現貨"
+source_homepage = "https://fred.stlouisfed.org/series/DDFUELUSGULF"
+
+[[series]]
+key = "intl.us.spot.propane_mont_belvieu_eia"
+source = "fred_csv"
+display_name = "Mont Belvieu 丙烷現貨 Mont Belvieu propane spot"
+unit = "USD/gal"
+currency = "USD"
+quantity_unit = "gal"
+tz = "America/New_York"
+frequency = "B"
+price_type = "spot"
+lookback_days = 14
+initial_days = 550
+fred_id = "DPROPANEMBTX"
+english_name = "Mont Belvieu propane spot"
+region = "us"
+basis = "Mont Belvieu spot"
+aliases = "Mont Belvieu 丙烷現貨"
+source_homepage = "https://fred.stlouisfed.org/series/DPROPANEMBTX"
+
+[[series]]
+key = "intl.us.spot.henry_hub_eia"
+source = "fred_csv"
+display_name = "Henry Hub 天然氣現貨 Henry Hub natural gas spot"
+unit = "USD/MMBtu"
+currency = "USD"
+quantity_unit = "MMBtu"
+tz = "America/New_York"
+frequency = "B"
+price_type = "spot"
+lookback_days = 14
+initial_days = 550
+fred_id = "DHHNGSP"
+english_name = "Henry Hub natural gas spot"
+region = "us"
+basis = "Henry Hub spot"
+aliases = "Henry Hub 天然氣現貨"
+source_homepage = "https://fred.stlouisfed.org/series/DHHNGSP"
+
+[[series]]
+key = "intl.asia.reference.methanol_methanex"
+source = "methanex"
+display_name = "甲醇 Methanol · Methanex Asia Pacific"
+english_name = "Methanol · Methanex Asia Pacific"
+unit = "USD/MT"
+currency = "USD"
+quantity_unit = "MT"
+tz = "America/Vancouver"
+frequency = "M"
+price_type = "producer"
+lookback_days = 120
+initial_days = 4000
+region = "asia"
+basis = "Posted contract reference"
+aliases = "甲醇 methanol CH3OH"
+source_homepage = "https://www.methanex.com/our-products/about-methanol/pricing/"
+history_start = "2016-01-01"
+
+[[series]]
+key = "intl.cn.reference.methanol_methanex"
+source = "methanex"
+display_name = "甲醇 Methanol · Methanex China"
+english_name = "Methanol · Methanex China"
+unit = "USD/MT"
+currency = "USD"
+quantity_unit = "MT"
+tz = "America/Vancouver"
+frequency = "M"
+price_type = "producer"
+lookback_days = 120
+initial_days = 4000
+region = "cn"
+basis = "Posted contract reference"
+aliases = "甲醇 methanol CH3OH"
+source_homepage = "https://www.methanex.com/our-products/about-methanol/pricing/"
+history_start = "2016-01-01"
+
+[[series]]
+key = "intl.na.reference.methanol_methanex"
+source = "methanex"
+display_name = "甲醇 Methanol · Methanex North America (non-discounted)"
+english_name = "Methanol · Methanex North America (non-discounted)"
+unit = "USD/gal"
+currency = "USD"
+quantity_unit = "gal"
+tz = "America/Vancouver"
+frequency = "M"
+price_type = "producer"
+lookback_days = 120
+initial_days = 4000
+region = "na"
+basis = "Non-discounted reference"
+aliases = "甲醇 methanol CH3OH"
+source_homepage = "https://www.methanex.com/our-products/about-methanol/pricing/"
+history_start = "2016-01-01"
+
+[[series]]
+key = "intl.eu.reference.methanol_methanex"
+source = "methanex"
+display_name = "甲醇 Methanol · Methanex Europe"
+english_name = "Methanol · Methanex Europe"
+unit = "EUR/MT"
+currency = "EUR"
+quantity_unit = "MT"
+tz = "America/Vancouver"
+frequency = "Q"
+price_type = "producer"
+lookback_days = 120
+initial_days = 4000
+region = "eu"
+basis = "Posted contract reference"
+aliases = "甲醇 methanol CH3OH"
+source_homepage = "https://www.methanex.com/our-products/about-methanol/pricing/"
+history_start = "2016-01-01"
+
+[[series]]
+key = "intl.eu.customs.methanol_import"
+source = "comext"
+display_name = "甲醇 Methanol · EU import CIF"
+english_name = "Methanol · EU import CIF"
+unit = "EUR/MT"
+currency = "EUR"
+quantity_unit = "MT"
+tz = "Europe/Luxembourg"
+frequency = "M"
+price_type = "customs"
+lookback_days = 120
+initial_days = 550
+hs = "290511"
+flow = "import"
+region = "eu"
+basis = "CIF"
+aliases = "甲醇 Methanol 290511"
+source_homepage = "https://ec.europa.eu/eurostat/databrowser/view/ds-045409/default/table?lang=en"
+reporter = "EU27_2020"
+partner = "EXT_EU27_2020"
+
+[[series]]
+key = "intl.eu.customs.methanol_export"
+source = "comext"
+display_name = "甲醇 Methanol · EU export FOB"
+english_name = "Methanol · EU export FOB"
+unit = "EUR/MT"
+currency = "EUR"
+quantity_unit = "MT"
+tz = "Europe/Luxembourg"
+frequency = "M"
+price_type = "customs"
+lookback_days = 120
+initial_days = 550
+hs = "290511"
+flow = "export"
+region = "eu"
+basis = "FOB"
+aliases = "甲醇 Methanol 290511"
+source_homepage = "https://ec.europa.eu/eurostat/databrowser/view/ds-045409/default/table?lang=en"
+reporter = "EU27_2020"
+partner = "EXT_EU27_2020"
+
+[[series]]
+key = "intl.eu.customs.benzene_import"
+source = "comext"
+display_name = "苯 Benzene · EU import CIF"
+english_name = "Benzene · EU import CIF"
+unit = "EUR/MT"
+currency = "EUR"
+quantity_unit = "MT"
+tz = "Europe/Luxembourg"
+frequency = "M"
+price_type = "customs"
+lookback_days = 120
+initial_days = 550
+hs = "290220"
+flow = "import"
+region = "eu"
+basis = "CIF"
+aliases = "苯 Benzene 290220"
+source_homepage = "https://ec.europa.eu/eurostat/databrowser/view/ds-045409/default/table?lang=en"
+reporter = "EU27_2020"
+partner = "EXT_EU27_2020"
+
+[[series]]
+key = "intl.eu.customs.benzene_export"
+source = "comext"
+display_name = "苯 Benzene · EU export FOB"
+english_name = "Benzene · EU export FOB"
+unit = "EUR/MT"
+currency = "EUR"
+quantity_unit = "MT"
+tz = "Europe/Luxembourg"
+frequency = "M"
+price_type = "customs"
+lookback_days = 120
+initial_days = 550
+hs = "290220"
+flow = "export"
+region = "eu"
+basis = "FOB"
+aliases = "苯 Benzene 290220"
+source_homepage = "https://ec.europa.eu/eurostat/databrowser/view/ds-045409/default/table?lang=en"
+reporter = "EU27_2020"
+partner = "EXT_EU27_2020"
+
+[[series]]
+key = "intl.eu.customs.toluene_import"
+source = "comext"
+display_name = "甲苯 Toluene · EU import CIF"
+english_name = "Toluene · EU import CIF"
+unit = "EUR/MT"
+currency = "EUR"
+quantity_unit = "MT"
+tz = "Europe/Luxembourg"
+frequency = "M"
+price_type = "customs"
+lookback_days = 120
+initial_days = 550
+hs = "290230"
+flow = "import"
+region = "eu"
+basis = "CIF"
+aliases = "甲苯 Toluene 290230"
+source_homepage = "https://ec.europa.eu/eurostat/databrowser/view/ds-045409/default/table?lang=en"
+reporter = "EU27_2020"
+partner = "EXT_EU27_2020"
+
+[[series]]
+key = "intl.eu.customs.toluene_export"
+source = "comext"
+display_name = "甲苯 Toluene · EU export FOB"
+english_name = "Toluene · EU export FOB"
+unit = "EUR/MT"
+currency = "EUR"
+quantity_unit = "MT"
+tz = "Europe/Luxembourg"
+frequency = "M"
+price_type = "customs"
+lookback_days = 120
+initial_days = 550
+hs = "290230"
+flow = "export"
+region = "eu"
+basis = "FOB"
+aliases = "甲苯 Toluene 290230"
+source_homepage = "https://ec.europa.eu/eurostat/databrowser/view/ds-045409/default/table?lang=en"
+reporter = "EU27_2020"
+partner = "EXT_EU27_2020"
+
+[[series]]
+key = "intl.eu.customs.meg_import"
+source = "comext"
+display_name = "乙二醇 Monoethylene glycol (MEG) · EU import CIF"
+english_name = "Monoethylene glycol (MEG) · EU import CIF"
+unit = "EUR/MT"
+currency = "EUR"
+quantity_unit = "MT"
+tz = "Europe/Luxembourg"
+frequency = "M"
+price_type = "customs"
+lookback_days = 120
+initial_days = 550
+hs = "290531"
+flow = "import"
+region = "eu"
+basis = "CIF"
+aliases = "乙二醇 Monoethylene glycol (MEG) 290531"
+source_homepage = "https://ec.europa.eu/eurostat/databrowser/view/ds-045409/default/table?lang=en"
+reporter = "EU27_2020"
+partner = "EXT_EU27_2020"
+
+[[series]]
+key = "intl.eu.customs.meg_export"
+source = "comext"
+display_name = "乙二醇 Monoethylene glycol (MEG) · EU export FOB"
+english_name = "Monoethylene glycol (MEG) · EU export FOB"
+unit = "EUR/MT"
+currency = "EUR"
+quantity_unit = "MT"
+tz = "Europe/Luxembourg"
+frequency = "M"
+price_type = "customs"
+lookback_days = 120
+initial_days = 550
+hs = "290531"
+flow = "export"
+region = "eu"
+basis = "FOB"
+aliases = "乙二醇 Monoethylene glycol (MEG) 290531"
+source_homepage = "https://ec.europa.eu/eurostat/databrowser/view/ds-045409/default/table?lang=en"
+reporter = "EU27_2020"
+partner = "EXT_EU27_2020"
+
+[[series]]
+key = "grease.eu.customs.glycerol_import"
+source = "comext"
+display_name = "精製甘油 Glycerol (refined) · EU import CIF"
+english_name = "Glycerol (refined) · EU import CIF"
+unit = "EUR/MT"
+currency = "EUR"
+quantity_unit = "MT"
+tz = "Europe/Luxembourg"
+frequency = "M"
+price_type = "customs"
+lookback_days = 120
+initial_days = 550
+hs = "290545"
+flow = "import"
+region = "eu"
+basis = "CIF"
+aliases = "精製甘油 Glycerol (refined) 290545"
+source_homepage = "https://ec.europa.eu/eurostat/databrowser/view/ds-045409/default/table?lang=en"
+reporter = "EU27_2020"
+partner = "EXT_EU27_2020"
+
+[[series]]
+key = "grease.eu.customs.glycerol_export"
+source = "comext"
+display_name = "精製甘油 Glycerol (refined) · EU export FOB"
+english_name = "Glycerol (refined) · EU export FOB"
+unit = "EUR/MT"
+currency = "EUR"
+quantity_unit = "MT"
+tz = "Europe/Luxembourg"
+frequency = "M"
+price_type = "customs"
+lookback_days = 120
+initial_days = 550
+hs = "290545"
+flow = "export"
+region = "eu"
+basis = "FOB"
+aliases = "精製甘油 Glycerol (refined) 290545"
+source_homepage = "https://ec.europa.eu/eurostat/databrowser/view/ds-045409/default/table?lang=en"
+reporter = "EU27_2020"
+partner = "EXT_EU27_2020"
+
+[[series]]
+key = "intl.us.customs.methanol_import"
+source = "census_trade"
+display_name = "甲醇 Methanol · US import CIF"
+english_name = "Methanol · US import CIF"
+unit = "USD/MT"
+currency = "USD"
+quantity_unit = "MT"
+tz = "America/New_York"
+frequency = "M"
+price_type = "customs"
+lookback_days = 120
+initial_days = 550
+hs = "290511"
+flow = "import"
+region = "us"
+basis = "CIF"
+aliases = "甲醇 Methanol 290511"
+source_homepage = "https://www.census.gov/data/developers/data-sets/international-trade.html"
+partner = "0000"
+api_key_name = "census_api_key"
+
+[[series]]
+key = "intl.us.customs.methanol_export"
+source = "census_trade"
+display_name = "甲醇 Methanol · US export FAS"
+english_name = "Methanol · US export FAS"
+unit = "USD/MT"
+currency = "USD"
+quantity_unit = "MT"
+tz = "America/New_York"
+frequency = "M"
+price_type = "customs"
+lookback_days = 120
+initial_days = 550
+hs = "290511"
+flow = "export"
+region = "us"
+basis = "FAS"
+aliases = "甲醇 Methanol 290511"
+source_homepage = "https://www.census.gov/data/developers/data-sets/international-trade.html"
+partner = "0000"
+api_key_name = "census_api_key"
+
+[[series]]
+key = "intl.us.customs.benzene_import"
+source = "census_trade"
+display_name = "苯 Benzene · US import CIF"
+english_name = "Benzene · US import CIF"
+unit = "USD/MT"
+currency = "USD"
+quantity_unit = "MT"
+tz = "America/New_York"
+frequency = "M"
+price_type = "customs"
+lookback_days = 120
+initial_days = 550
+hs = "290220"
+flow = "import"
+region = "us"
+basis = "CIF"
+aliases = "苯 Benzene 290220"
+source_homepage = "https://www.census.gov/data/developers/data-sets/international-trade.html"
+partner = "0000"
+api_key_name = "census_api_key"
+
+[[series]]
+key = "intl.us.customs.benzene_export"
+source = "census_trade"
+display_name = "苯 Benzene · US export FAS"
+english_name = "Benzene · US export FAS"
+unit = "USD/MT"
+currency = "USD"
+quantity_unit = "MT"
+tz = "America/New_York"
+frequency = "M"
+price_type = "customs"
+lookback_days = 120
+initial_days = 550
+hs = "290220"
+flow = "export"
+region = "us"
+basis = "FAS"
+aliases = "苯 Benzene 290220"
+source_homepage = "https://www.census.gov/data/developers/data-sets/international-trade.html"
+partner = "0000"
+api_key_name = "census_api_key"
+
+[[series]]
+key = "intl.us.customs.toluene_import"
+source = "census_trade"
+display_name = "甲苯 Toluene · US import CIF"
+english_name = "Toluene · US import CIF"
+unit = "USD/MT"
+currency = "USD"
+quantity_unit = "MT"
+tz = "America/New_York"
+frequency = "M"
+price_type = "customs"
+lookback_days = 120
+initial_days = 550
+hs = "290230"
+flow = "import"
+region = "us"
+basis = "CIF"
+aliases = "甲苯 Toluene 290230"
+source_homepage = "https://www.census.gov/data/developers/data-sets/international-trade.html"
+partner = "0000"
+api_key_name = "census_api_key"
+
+[[series]]
+key = "intl.us.customs.toluene_export"
+source = "census_trade"
+display_name = "甲苯 Toluene · US export FAS"
+english_name = "Toluene · US export FAS"
+unit = "USD/MT"
+currency = "USD"
+quantity_unit = "MT"
+tz = "America/New_York"
+frequency = "M"
+price_type = "customs"
+lookback_days = 120
+initial_days = 550
+hs = "290230"
+flow = "export"
+region = "us"
+basis = "FAS"
+aliases = "甲苯 Toluene 290230"
+source_homepage = "https://www.census.gov/data/developers/data-sets/international-trade.html"
+partner = "0000"
+api_key_name = "census_api_key"
+
+[[series]]
+key = "intl.us.customs.meg_import"
+source = "census_trade"
+display_name = "乙二醇 Monoethylene glycol (MEG) · US import CIF"
+english_name = "Monoethylene glycol (MEG) · US import CIF"
+unit = "USD/MT"
+currency = "USD"
+quantity_unit = "MT"
+tz = "America/New_York"
+frequency = "M"
+price_type = "customs"
+lookback_days = 120
+initial_days = 550
+hs = "290531"
+flow = "import"
+region = "us"
+basis = "CIF"
+aliases = "乙二醇 Monoethylene glycol (MEG) 290531"
+source_homepage = "https://www.census.gov/data/developers/data-sets/international-trade.html"
+partner = "0000"
+api_key_name = "census_api_key"
+
+[[series]]
+key = "intl.us.customs.meg_export"
+source = "census_trade"
+display_name = "乙二醇 Monoethylene glycol (MEG) · US export FAS"
+english_name = "Monoethylene glycol (MEG) · US export FAS"
+unit = "USD/MT"
+currency = "USD"
+quantity_unit = "MT"
+tz = "America/New_York"
+frequency = "M"
+price_type = "customs"
+lookback_days = 120
+initial_days = 550
+hs = "290531"
+flow = "export"
+region = "us"
+basis = "FAS"
+aliases = "乙二醇 Monoethylene glycol (MEG) 290531"
+source_homepage = "https://www.census.gov/data/developers/data-sets/international-trade.html"
+partner = "0000"
+api_key_name = "census_api_key"
+
+[[series]]
+key = "grease.us.customs.glycerol_import"
+source = "census_trade"
+display_name = "精製甘油 Glycerol (refined) · US import CIF"
+english_name = "Glycerol (refined) · US import CIF"
+unit = "USD/MT"
+currency = "USD"
+quantity_unit = "MT"
+tz = "America/New_York"
+frequency = "M"
+price_type = "customs"
+lookback_days = 120
+initial_days = 550
+hs = "290545"
+flow = "import"
+region = "us"
+basis = "CIF"
+aliases = "精製甘油 Glycerol (refined) 290545"
+source_homepage = "https://www.census.gov/data/developers/data-sets/international-trade.html"
+partner = "0000"
+api_key_name = "census_api_key"
+
+[[series]]
+key = "grease.us.customs.glycerol_export"
+source = "census_trade"
+display_name = "精製甘油 Glycerol (refined) · US export FAS"
+english_name = "Glycerol (refined) · US export FAS"
+unit = "USD/MT"
+currency = "USD"
+quantity_unit = "MT"
+tz = "America/New_York"
+frequency = "M"
+price_type = "customs"
+lookback_days = 120
+initial_days = 550
+hs = "290545"
+flow = "export"
+region = "us"
+basis = "FAS"
+aliases = "精製甘油 Glycerol (refined) 290545"
+source_homepage = "https://www.census.gov/data/developers/data-sets/international-trade.html"
+partner = "0000"
+api_key_name = "census_api_key"
+
+[[series]]
+key = "grease.my.rbd_palm_oil_local"
+source = "mpob_daily"
+display_name = "精煉棕櫚油 馬來西亞本地交貨"
+english_name = "RBD palm oil - Malaysia local delivered"
+report = "pn_rbd"
+product = "RBD PALM OIL"
+unit = "MYR/MT"
+currency = "MYR"
+tz = "Asia/Kuala_Lumpur"
+frequency = "B"
+price_type = "spot"
+initial_days = 550
+lookback_days = 14
+region = "my"
+basis = "Local delivered"
+grade = "RBD palm oil"
+aliases = "精煉棕櫚油 RBD palm oil"
+market_reference = true
+source_homepage = "https://bepi.mpob.gov.my/admin2/daily.php"
+
+[[series]]
+key = "grease.my.rbd_palm_oil_fob"
+source = "mpob_daily"
+display_name = "精煉棕櫚油 馬來西亞FOB"
+english_name = "RBD palm oil - Malaysia FOB"
+report = "mas_ppo"
+product = "RBD PALM OIL"
+unit = "USD/MT"
+currency = "USD"
+tz = "Asia/Kuala_Lumpur"
+frequency = "B"
+price_type = "spot"
+initial_days = 550
+lookback_days = 14
+region = "my"
+basis = "FOB Malaysia"
+grade = "RBD palm oil"
+aliases = "精煉棕櫚油 RBD palm oil"
+market_reference = true
+source_homepage = "https://bepi.mpob.gov.my/admin2/daily.php"

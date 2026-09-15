@@ -1,0 +1,166 @@
+﻿en,abbrev,zh_cn,zh_tw,category,category_zh,stage,upstream,tracked_series,notes
+Crude Oil,,原油,原油,refining,炼油与馏分,feedstock,,cn.fut.ine.crude; tw.crude.dubai; tw.crude.brent; tw.crude.wti; tw.crude.cif_usd; intl.fut.brent; intl.fut.wti,
+Naphtha,,石脑油,輕油（石油腦）,refining,炼油与馏分,feedstock,Crude Oil,cn.spot.naphtha,Via atmospheric & vacuum distillation. Taiwan CPC vocabulary is 輕油.
+Diesel,,柴油,柴油,refining,炼油与馏分,end_use,Crude Oil; Heavy Distillate Oil,cn.spot.diesel; intl.fut.gasoil,Two boxes on chart: distillation product and catalytic-cracker product; merged.
+Kerosene,,煤油,煤油,refining,炼油与馏分,end_use,Crude Oil,,
+Reformed Gasoline,,重整汽油,重組汽油,refining,炼油与馏分,intermediate,Crude Oil,,Feeds aromatics extraction. zh_tw 重組汽油 is best-effort (CPC also says 重組油).
+Heavy Distillate Oil,,重质馏分油,重質餾分油,refining,炼油与馏分,intermediate,Crude Oil,,Feeds catalytic cracker.
+N-Paraffin,,正构烷烃,正構烷烴,refining,炼油与馏分,intermediate,,,Chart prints 直链烷烃; mainland trade usually says 正构烷烃.
+Fuel Gas,,燃料气,燃料氣,refining,炼油与馏分,end_use,Heavy Distillate Oil,,Catalytic cracker product.
+Gasoline,,汽油,汽油,refining,炼油与馏分,end_use,Heavy Distillate Oil,cn.spot.gasoline,
+Fuel Oil,,燃料油,燃料油,refining,炼油与馏分,end_use,Heavy Distillate Oil,cn.spot.fuel_oil; cn.fut.shfe.fuel_oil; cn.fut.ine.lsfo,
+Liquefied Petroleum Gas,LPG,液化气（液化石油气）,液化石油氣,refining,炼油与馏分,end_use,Heavy Distillate Oil,cn.spot.lpg,Chart spells 'Liquified' as printed.
+Mixed Carbon 4,C4,混合碳四,混合碳四,c4_chain,碳四产业链,feedstock,Naphtha,,Ethylene cracker co-product.
+Carbon 5,C5,碳五（裂解碳五）,碳五,c5_chain,碳五产业链,feedstock,Naphtha,,Ethylene cracker co-product.
+Ethylene,,乙烯,乙烯,ethylene_chain,乙烯产业链,primary,Naphtha,,
+Acetaldehyde,,乙醛,乙醛,ethylene_chain,乙烯产业链,intermediate,Ethylene,,
+Ethyl Acetate,EA,醋酸乙酯,醋酸乙酯,ethylene_chain,乙烯产业链,intermediate,Acetaldehyde,cn.spot.ea,Solvent end product per chart; 生意社 also lists as 乙酸乙酯.
+Ethylene Dichloride,EDC,二氯乙烷,二氯乙烷,ethylene_chain,乙烯产业链,intermediate,Ethylene,,
+Vinyl Chloride Monomer,VCM,氯乙烯,氯乙烯,ethylene_chain,乙烯产业链,intermediate,Ethylene Dichloride,,
+Polyvinyl Chloride,PVC,聚氯乙烯,聚氯乙烯,ethylene_chain,乙烯产业链,polymer,Vinyl Chloride Monomer,cn.spot.pvc,
+High-Density Polyethylene,HDPE,高密度聚乙烯,高密度聚乙烯,ethylene_chain,乙烯产业链,polymer,Ethylene,cn.spot.hdpe,
+Low-Density Polyethylene,LDPE,低密度聚乙烯,低密度聚乙烯,ethylene_chain,乙烯产业链,polymer,Ethylene,cn.spot.ldpe,
+Linear Low-Density Polyethylene,LLDPE,线性低密度聚乙烯,線性低密度聚乙烯,ethylene_chain,乙烯产业链,polymer,Ethylene,cn.spot.lldpe,
+Ethylene Oxide,EO,环氧乙烷,環氧乙烷,ethylene_chain,乙烯产业链,intermediate,Ethylene,cn.spot.eo,
+Ethanol,,乙醇,乙醇,ethylene_chain,乙烯产业链,intermediate,Ethylene,cn.spot.ethanol,
+Ethylene Carbonate,EC,碳酸乙烯酯,碳酸乙烯酯,ethylene_chain,乙烯产业链,intermediate,Ethylene Oxide,,
+Mono-Ethylene Glycol,MEG,乙二醇,乙二醇,ethylene_chain,乙烯产业链,intermediate,Ethylene Oxide,cn.spot.meg,Mainland futures (郑商所 EG) and 生意社 both quote 乙二醇.
+Ethoxylates,AEO,乙氧基化物,乙氧基化物,ethylene_chain,乙烯产业链,intermediate,Ethylene Oxide,,Chinese names best-effort; niche surfactant intermediates.
+Ethanolamine,,乙醇胺,乙醇胺,ethylene_chain,乙烯产业链,intermediate,Ethylene Oxide,,
+Ethylene Glycol Ethers,,乙二醇醚,乙二醇醚,ethylene_chain,乙烯产业链,intermediate,Ethylene Oxide,,
+"1,3-Propanediol",PDO,"1,3-丙二醇","1,3-丙二醇",ethylene_chain,乙烯产业链,intermediate,Ethylene Oxide,,
+Triethylene Glycol,TEG,三甘醇,三乙二醇,ethylene_chain,乙烯产业链,intermediate,Ethylene Oxide,cn.spot.teg,
+Diethylene Glycol,DEG,二甘醇,二乙二醇,ethylene_chain,乙烯产业链,intermediate,Ethylene Oxide,cn.spot.deg,"Mainland trade says 二甘醇, Taiwan 二乙二醇."
+Polyethylene Glycol,PEG,聚乙二醇,聚乙二醇,ethylene_chain,乙烯产业链,polymer,Ethylene Oxide,,
+Vinyl Acetate Monomer,VAM,醋酸乙烯,醋酸乙烯酯,ethylene_chain,乙烯产业链,intermediate,Ethylene,,
+Ethylene-Vinyl Acetate Copolymer,EVA,EVA（乙烯-醋酸乙烯共聚物）,EVA樹脂,ethylene_chain,乙烯产业链,polymer,Ethylene; Vinyl Acetate Monomer,cn.spot.eva,
+Alpha-Olefins,AO,α-烯烃,α-烯烴,ethylene_chain,乙烯产业链,intermediate,Ethylene,,
+Poly Alpha Olefin,PAO,聚α-烯烃,聚α-烯烴,ethylene_chain,乙烯产业链,polymer,Alpha-Olefins,,
+Alpha-Olefin Sulfonate,AOS,α-烯基磺酸盐,α-烯烴磺酸鹽,ethylene_chain,乙烯产业链,intermediate,Alpha-Olefins,,Surfactant; zh_tw best-effort.
+Linear Alkyl Benzene,LAB,直链烷基苯,直鏈烷基苯,ethylene_chain,乙烯产业链,intermediate,Alpha-Olefins,,Chart prints 线性烷基苯; mainland trade says 直链烷基苯. Distinct from the generic Alkylbenzene box in the benzene band.
+Ethylene-Propylene Rubber,EPR/EPDM,乙丙橡胶,乙丙橡膠,ethylene_chain,乙烯产业链,polymer,Ethylene; Propylene,,
+Antifreeze,,防冻液,防凍劑,ethylene_chain,乙烯产业链,end_use,Mono-Ethylene Glycol,,Chart prints 防冻剂.
+Alkyd Resin,,醇酸树脂,醇酸樹脂,ethylene_chain,乙烯产业链,polymer,Mono-Ethylene Glycol,,
+Polyethylene Terephthalate,PET,聚对苯二甲酸乙二酯（PET）,聚對苯二甲酸乙二酯,polyester,聚酯,polymer,Mono-Ethylene Glycol,cn.spot.pet,Blue box on tile r1c3 fed from MEG; the polyester band separately draws 'Polyester Chip (PET) 聚酯切片' — kept as two entries because trade quotes 聚酯切片 separately.
+Paints & Coatings,,涂料,塗料,ethylene_chain,乙烯产业链,end_use,Mono-Ethylene Glycol; Ethylene Glycol Ethers; Purified Isophthalic Acid; Acrylic Ester; Propylene Glycol Ethers,,"Merged from 4 boxes: 'Paints & Coatings 涂料和油漆' (r1c3), two 'Coating 涂料' boxes (r2c3), 'Coating' (r3c3)."
+Poly(Trimethylene Terephthalate),PTT,PTT（聚对苯二甲酸丙二醇酯）,PTT聚酯,ethylene_chain,乙烯产业链,polymer,"1,3-Propanediol",,
+Plasticizers,,增塑剂,塑化劑,ethylene_chain,乙烯产业链,end_use,Triethylene Glycol; Diethylene Glycol; Polyethylene Glycol; Poly(Propylene Glycol),,"Generic end-use box, merged from 3 instances; specific phthalate/ester plasticizers listed individually."
+Lubricant,,润滑剂,潤滑油,ethylene_chain,乙烯产业链,end_use,Polyethylene Glycol; Poly(Propylene Glycol),,Merged from 2 boxes.
+Polyether Polyol,,聚醚多元醇,聚醚多元醇,propylene_chain,丙烯产业链,intermediate,Mono-Ethylene Glycol; Propylene Oxide,,Chart draws it twice: fed from MEG (r1c3) and from PO (r2c2); merged.
+Polyurethane,PU,聚氨酯,聚胺酯,benzene_chain,纯苯链,polymer,Polyether Polyol; Propylene Glycol; Toluene Diisocyanate; Diphenylmethane Diisocyanate; Hexanediamine; Adipic Acid,,"Merged from 6+ boxes across ethylene, propylene, toluene and benzene bands."
+Propylene,,丙烯,丙烯,propylene_chain,丙烯产业链,primary,Naphtha,cn.spot.propylene,Ethylene cracker co-product; yellow/orange band color.
+Polypropylene,PP,聚丙烯,聚丙烯,propylene_chain,丙烯产业链,polymer,Propylene,cn.spot.pp; cn.spot.pp_fiber,
+Butyraldehyde,,丁醛,丁醛,propylene_chain,丙烯产业链,intermediate,Propylene,,
+Acrylonitrile,ACN/AN,丙烯腈,丙烯腈,propylene_chain,丙烯产业链,intermediate,Propylene,cn.spot.acn_an,
+N-Butanol,,正丁醇,正丁醇,propylene_chain,丙烯产业链,intermediate,Propylene,cn.spot.n_butanol,Chart prints 丁醇/Butanol; mainland price channels quote 正丁醇.
+Cumene,,异丙苯,異丙苯,benzene_chain,纯苯链,intermediate,Propylene; Benzene,,"Chart prints 异丙基苯（枯烯）; drawn in both propylene and benzene bands, merged."
+Acetone,,丙酮,丙酮,benzene_chain,纯苯链,intermediate,Cumene,cn.spot.acetone,"Drawn in both propylene and benzene bands, merged."
+Phenol,,苯酚,苯酚,benzene_chain,纯苯链,intermediate,Cumene,cn.spot.phenol,"Drawn in both bands, merged."
+2-Ethyl Hexanol,2-EH,辛醇,2-乙基己醇,propylene_chain,丙烯产业链,intermediate,Propylene,,Mainland trade says 辛醇.
+Acrylic Ester,,丙烯酸酯,丙烯酸酯,propylene_chain,丙烯产业链,intermediate,Propylene,,Generic acrylate esters box; feeds upper Coating box.
+Acrylic Acid,AA,丙烯酸,丙烯酸,propylene_chain,丙烯产业链,intermediate,Propylene,cn.spot.acrylic_acid,
+Propylene Oxide,PO,环氧丙烷,環氧丙烷,propylene_chain,丙烯产业链,intermediate,Propylene,cn.spot.po,
+Bisphenol A,BPA,双酚A,雙酚A,benzene_chain,纯苯链,intermediate,Propylene; Acetone,cn.spot.bpa,Chart draws both a direct Propylene->BPA edge (r2c2) and Acetone->BPA (r4c2); merged.
+Epichlorohydrin,ECH,环氧氯丙烷,環氧氯丙烷,propylene_chain,丙烯产业链,intermediate,Propylene,cn.spot.ech,
+Isopropanol,IPA,异丙醇,異丙醇,propylene_chain,丙烯产业链,intermediate,Propylene,cn.spot.ipa,
+Acrylic Acid Fiber,,丙烯酸纤维,丙烯酸纖維,propylene_chain,丙烯产业链,end_use,Acrylonitrile,,Name as printed on chart; nonstandard (distinct box from Acrylic Fiber 腈纶).
+Nitrile-Butadiene Rubber,NBR,丁腈橡胶,丁腈橡膠,c4_chain,碳四产业链,polymer,Acrylonitrile; Butadiene,cn.spot.nbr,Drawn in both ACN band and butadiene rubber band; merged.
+Adiponitrile,ADN,己二腈,己二腈,propylene_chain,丙烯产业链,intermediate,Acrylonitrile,,Chart prints 'Adipic Dinitrile' (sic).
+Acrylic Fiber,AF,腈纶,亞克力纖維,propylene_chain,丙烯产业链,end_use,Acrylonitrile,,Taiwan also 聚丙烯腈纖維; flagged best-effort.
+Acrylonitrile-Butadiene-Styrene Resin,ABS,ABS树脂,ABS樹脂,propylene_chain,丙烯产业链,polymer,Acrylonitrile; Butadiene; Styrene Monomer,cn.spot.abs,"Drawn on r2c2, r3c3 and r4c3; merged."
+Styrene Acrylonitrile Resin,SAN,SAN树脂（苯乙烯-丙烯腈塑料）,SAN樹脂,propylene_chain,丙烯产业链,polymer,Acrylonitrile; Styrene Monomer,,Merged from multiple boxes.
+Acrylamide,AM,丙烯酰胺,丙烯醯胺,propylene_chain,丙烯产业链,intermediate,Acrylonitrile,cn.spot.am,
+Polyacrylamide,PAM,聚丙烯酰胺,聚丙烯醯胺,propylene_chain,丙烯产业链,polymer,Acrylamide,cn.spot.pam,
+Butyl Acrylate,BA,丙烯酸丁酯,丙烯酸丁酯,propylene_chain,丙烯产业链,intermediate,N-Butanol,cn.spot.ba,
+Butyl Acetate,BAC,醋酸丁酯,醋酸丁酯,propylene_chain,丙烯产业链,intermediate,N-Butanol,cn.spot.bac,Solvent; 生意社 quotes 醋酸丁酯.
+Dibutyl Sebacate,DBS,癸二酸二丁酯,癸二酸二丁酯,propylene_chain,丙烯产业链,end_use,N-Butanol,,
+Diisobutyl Phthalate,DIBP,邻苯二甲酸二异丁酯,鄰苯二甲酸二異丁酯,xylene_chain,二甲苯链,end_use,N-Butanol; Phthalic Anhydride,,Drawn in butanol band and PA band; merged.
+Dibutyl Phthalate,DBP,邻苯二甲酸二丁酯,鄰苯二甲酸二丁酯,xylene_chain,二甲苯链,end_use,N-Butanol; Phthalic Anhydride,cn.spot.dbp,Merged across bands.
+Dioctyl Phthalate,DOP,邻苯二甲酸二辛酯（DOP）,鄰苯二甲酸二辛酯,xylene_chain,二甲苯链,end_use,2-Ethyl Hexanol; Phthalic Anhydride,cn.spot.dop,Merged across bands; Taiwan trade often just says 可塑劑DOP.
+Diisononyl Phthalate,DINP,邻苯二甲酸二异壬酯,鄰苯二甲酸二異壬酯,xylene_chain,二甲苯链,end_use,Phthalic Anhydride,,
+Di(2-Ethylhexyl) Azelate,DOZ,壬二酸二辛酯,壬二酸二辛酯,propylene_chain,丙烯产业链,end_use,2-Ethyl Hexanol,,
+Bis(2-Ethylhexyl) Sebacate,DOS,癸二酸二辛酯,癸二酸二辛酯,propylene_chain,丙烯产业链,end_use,2-Ethyl Hexanol,cn.spot.dos,
+Dioctyl Adipate,DOA,己二酸二辛酯,己二酸二辛酯,propylene_chain,丙烯产业链,end_use,2-Ethyl Hexanol,,
+Propylene Glycol,PG,丙二醇,丙二醇,propylene_chain,丙烯产业链,intermediate,Propylene Oxide,cn.spot.pg,
+Poly(Propylene Glycol),PPG,聚丙二醇,聚丙二醇,propylene_chain,丙烯产业链,intermediate,Propylene Oxide,,
+Propylene Glycol Ethers,,丙二醇醚,丙二醇醚,propylene_chain,丙烯产业链,intermediate,Propylene Oxide,,
+Epoxy Resin,,环氧树脂,環氧樹脂,propylene_chain,丙烯产业链,polymer,Bisphenol A; Epichlorohydrin,cn.spot.epoxy_resin,Distinct box from BPA-Epoxy Resin on r4c3.
+Isopropylamine,MIPA,异丙胺,異丙胺,propylene_chain,丙烯产业链,intermediate,Isopropanol,,
+Diisopropylamine,DIPA,二异丙胺,二異丙胺,propylene_chain,丙烯产业链,intermediate,Isopropanol,cn.spot.dipa,
+Isopropyl Ether,DIPE,异丙醚,異丙醚,propylene_chain,丙烯产业链,intermediate,Isopropanol,,
+Isopropyl Acetate,IPAC,醋酸异丙酯,醋酸異丙酯,propylene_chain,丙烯产业链,intermediate,Isopropanol,cn.spot.ipac,Solvent.
+Hexanediamine,HMDA,己二胺,己二胺,propylene_chain,丙烯产业链,intermediate,Adiponitrile,,
+Nylon-610,,尼龙610,尼龍610,propylene_chain,丙烯产业链,polymer,Hexanediamine,,Chart Chinese misprints 聚癸二酰已二胺 (已 for 己).
+Nylon-66,PA66,尼龙66,尼龍66,propylene_chain,丙烯产业链,polymer,Hexanediamine; Adipic Acid,cn.spot.pa66,"Merged from 3 boxes (r1c3/r2c3 seam, r3c3, r4c3)."
+Isobutylene,,异丁烯,異丁烯,c4_chain,碳四产业链,intermediate,Mixed Carbon 4,,
+Butylene,,正丁烯,正丁烯,c4_chain,碳四产业链,intermediate,Mixed Carbon 4,,
+Methacrylic Acid,MAA,甲基丙烯酸,甲基丙烯酸,c4_chain,碳四产业链,intermediate,Isobutylene,cn.spot.maa,
+Methyl Tertiary Butyl Ether,MTBE,甲基叔丁基醚（MTBE）,甲基第三丁基醚,c4_chain,碳四产业链,intermediate,Isobutylene,cn.spot.mtbe,Gasoline blending component.
+Secondary Butyl Alcohol,SBA,仲丁醇,第二丁醇,c4_chain,碳四产业链,intermediate,Butylene,cn.spot.sba,MEK feedstock.
+Polybutylene,PB,聚丁烯,聚丁烯,c4_chain,碳四产业链,polymer,Butylene,,
+Epoxybutane,BO,环氧丁烷,環氧丁烷,c4_chain,碳四产业链,intermediate,Butylene,,
+Butadiene,BD,丁二烯,丁二烯,c4_chain,碳四产业链,primary,Naphtha; Butylene,cn.spot.bd,"Drawn both as cracker product (r3c1, from green line) and from Butylene (r3c2); merged."
+2-Hydroxyethyl Methacrylate,HEMA,甲基丙烯酸羟乙酯,甲基丙烯酸羥乙酯,c4_chain,碳四产业链,intermediate,Methacrylic Acid,cn.spot.hema,
+2-Hydroxypropyl Methacrylate,HPMA,甲基丙烯酸羟丙酯,甲基丙烯酸羥丙酯,c4_chain,碳四产业链,intermediate,Methacrylic Acid,,
+Methyl Ethyl Ketone,MEK,丁酮,甲基乙基酮（丁酮）,c4_chain,碳四产业链,intermediate,Secondary Butyl Alcohol,cn.spot.mek,生意社 quotes 丁酮 (also 甲乙酮); Taiwan trade uses MEK/甲基乙基酮.
+Styrene-Butadiene Latex,SBL,丁苯胶乳,丁苯乳膠,c4_chain,碳四产业链,polymer,Styrene Monomer; Butadiene,,
+Styrene-Butadiene Rubber,SBR,丁苯橡胶,丁苯橡膠,c4_chain,碳四产业链,polymer,Styrene Monomer; Butadiene,cn.spot.sbr,
+Styrene-Butadiene-Styrene Rubber,SBS,SBS（热塑性丁苯橡胶）,SBS熱可塑性橡膠,c4_chain,碳四产业链,polymer,Styrene Monomer; Butadiene,,
+Chloroprene Rubber,CR,氯丁橡胶,氯丁二烯橡膠,c4_chain,碳四产业链,polymer,Butadiene,,
+Polybutadiene Rubber,BR,顺丁橡胶,聚丁二烯橡膠,c4_chain,碳四产业链,polymer,Butadiene,cn.spot.br,Chart prints Poly(Butadiene) (BR) 顺丁橡胶.
+Petroleum Resin,,石油树脂,石油樹脂,c5_chain,碳五产业链,polymer,Carbon 5,,
+Mixed Xylene,MX,混合二甲苯,混合二甲苯,xylene_chain,二甲苯链,feedstock,Reformed Gasoline,,Via aromatics extraction.
+Ortho-Xylene,OX,邻二甲苯,鄰二甲苯,xylene_chain,二甲苯链,primary,Mixed Xylene,,
+Meta-Xylene,MX,间二甲苯,間二甲苯,xylene_chain,二甲苯链,primary,Mixed Xylene,cn.spot.mx,
+Para-Xylene,PX,对二甲苯（PX）,對二甲苯,xylene_chain,二甲苯链,primary,Mixed Xylene,cn.spot.px,
+Phthalic Anhydride,PA,苯酐,苯酐,xylene_chain,二甲苯链,intermediate,Ortho-Xylene,cn.spot.pa,
+Metaxylenediamine,MXDA,间苯二甲胺,間苯二甲胺,xylene_chain,二甲苯链,intermediate,Meta-Xylene,,
+Purified Isophthalic Acid,PIA,精间苯二甲酸,純間苯二甲酸,xylene_chain,二甲苯链,intermediate,Meta-Xylene,,
+Purified Terephthalic Acid,PTA,PTA（精对苯二甲酸）,純對苯二甲酸,xylene_chain,二甲苯链,intermediate,Para-Xylene,cn.fut.czce.pta; cn.spot.pta,郑商所 futures symbol TA; universally called PTA on the mainland.
+Dimethyl Terephthalate,DMT,对苯二甲酸二甲酯,對苯二甲酸二甲酯,xylene_chain,二甲苯链,intermediate,Para-Xylene,,
+Sodium Dimethyl 5-Sulphonatoisophthalate,SIPM,间苯二甲酸二甲酯-5-磺酸钠（三单体）,間苯二甲酸二甲酯-5-磺酸鈉,xylene_chain,二甲苯链,intermediate,Purified Isophthalic Acid,,Mainland trade nickname 三单体; zh_tw best-effort.
+Unsaturated Polyester Resin,UPR,不饱和聚酯树脂,不飽和聚酯樹脂,xylene_chain,二甲苯链,polymer,Mono-Ethylene Glycol; Diethylene Glycol; Propylene Glycol; Phthalic Anhydride; Maleic Anhydride; Styrene Monomer,,"Merged from 5+ boxes across MEG, DEG, PG, PA, MA and SM bands."
+Polyester Chip,PET,聚酯切片,聚酯粒,polyester,聚酯,polymer,Purified Terephthalic Acid; Dimethyl Terephthalate; Mono-Ethylene Glycol,cn.spot.pet,
+Polyester Fiber,,聚酯纤维（涤纶）,聚酯纖維,polyester,聚酯,end_use,Purified Terephthalic Acid; Dimethyl Terephthalate,,Mainland trade name for the fibre family is 涤纶; Taiwan never uses 涤纶.
+PET Bottle Grade Chips,,瓶级聚酯切片（瓶片）,瓶用聚酯粒,polyester,聚酯,polymer,Polyester Chip,,
+Polyester Filament Yarn,PFY,涤纶长丝,聚酯長纖,polyester,聚酯,end_use,Polyester Chip,,
+Polyester Staple Fiber,PSF,涤纶短纤,聚酯棉（聚酯短纖）,polyester,聚酯,end_use,Polyester Chip,cn.spot.psf,
+Toluene,,甲苯,甲苯,toluene_chain,甲苯链,primary,Reformed Gasoline,cn.spot.toluene,Via aromatics extraction.
+Trinitrotoluene,TNT,三硝基甲苯,三硝基甲苯,toluene_chain,甲苯链,end_use,Toluene,,
+Dinitrotoluene,DNT,二硝基甲苯,二硝基甲苯,toluene_chain,甲苯链,intermediate,Toluene,,
+Benzoic Acid,,苯甲酸,苯甲酸,toluene_chain,甲苯链,intermediate,Toluene,,
+P-Toluenesulfonic Acid,PTSA,对甲苯磺酸,對甲苯磺酸,toluene_chain,甲苯链,intermediate,Toluene,cn.spot.ptsa,
+Toluene Diisocyanate,TDI,TDI（甲苯二异氰酸酯）,甲苯二異氰酸酯,toluene_chain,甲苯链,intermediate,Dinitrotoluene,cn.spot.tdi,
+P-Cresol,,对甲酚,對甲酚,toluene_chain,甲苯链,intermediate,P-Toluenesulfonic Acid,,
+Benzene,,纯苯,苯,benzene_chain,纯苯链,primary,Reformed Gasoline,cn.spot.benzene,Mainland trade distinguishes 纯苯 (petroleum benzene); chart prints 纯苯.
+Ethylbenzene,EB,乙苯,乙苯,benzene_chain,纯苯链,intermediate,Ethylene; Benzene,,Drawn in both the ethylene band (r1c2) and benzene band (r3c2/r4c2); merged.
+Styrene Monomer,SM,苯乙烯,苯乙烯,benzene_chain,纯苯链,intermediate,Ethylbenzene,cn.spot.styrene,Chart prints 苯乙烯单体; mainland price channels quote simply 苯乙烯 (大商所 EB futures).
+Chlorobenzene,,氯化苯（氯苯）,氯苯,benzene_chain,纯苯链,intermediate,Benzene,cn.spot.chlorobenzene,Chart prints Benzene Chloride 氯化苯.
+Alkylbenzene,,烷基苯,烷基苯,benzene_chain,纯苯链,intermediate,Benzene,,Separate box from Linear Alkyl Benzene (LAB) in the ethylene band.
+Cyclohexane,,环己烷,環己烷,benzene_chain,纯苯链,intermediate,Benzene,cn.spot.cyclohexane,
+Cyclohexanone,,环己酮,環己酮,benzene_chain,纯苯链,intermediate,Cyclohexane,cn.spot.cyclohexanone,
+Cyclohexanol,,环己醇,環己醇,benzene_chain,纯苯链,intermediate,Benzene,,
+Adipic Acid,AA,己二酸,己二酸,benzene_chain,纯苯链,intermediate,Cyclohexane; Cyclohexanol,cn.spot.adipic_acid,Two instances on r4c2 merged; feeds Nylon-66 and PU.
+Caprolactam,CPL,己内酰胺,己內醯胺,benzene_chain,纯苯链,intermediate,Cyclohexane; Phenol,cn.spot.cpl,Two source boxes on chart (from cyclohexane and from phenol); merged.
+Maleic Anhydride,MA,顺酐,順丁烯二酸酐,benzene_chain,纯苯链,intermediate,Benzene,cn.spot.ma,
+"1,4-Butanediol",BDO,"1,4-丁二醇（BDO）","1,4-丁二醇",benzene_chain,纯苯链,intermediate,Maleic Anhydride,cn.spot.bdo,
+Tetrahydrofuran,THF,四氢呋喃,四氫呋喃,benzene_chain,纯苯链,intermediate,"1,4-Butanediol",cn.spot.thf,
+Polytetrahydrofuran,PTMEG,聚四氢呋喃（PTMEG）,聚四亞甲基醚二醇,benzene_chain,纯苯链,polymer,Tetrahydrofuran,,Chart Chinese 四氢呋喃均聚醚 as printed.
+Nitrobenzene,,硝基苯,硝基苯,benzene_chain,纯苯链,intermediate,Benzene,,
+Aniline,,苯胺,苯胺,benzene_chain,纯苯链,intermediate,Nitrobenzene,cn.spot.aniline,
+Diphenylmethane Diisocyanate,MDI,MDI（二苯基甲烷二异氰酸酯）,二苯基甲烷二異氰酸酯,benzene_chain,纯苯链,intermediate,Aniline,cn.spot.mdi,Feed box on r4c3 is unreadable but resolved to Aniline via r4c2 off-tile arrow.
+Spandex,,氨纶,彈性纖維（Spandex）,benzene_chain,纯苯链,end_use,Diphenylmethane Diisocyanate,cn.spot.spandex,
+Acetone Cyanohydrin,ACH,丙酮氰醇,丙酮氰醇,benzene_chain,纯苯链,intermediate,Acetone,,
+Methyl Isobutyl Ketone,MIBK,甲基异丁基酮,甲基異丁基酮,benzene_chain,纯苯链,intermediate,Acetone,cn.spot.mibk,Solvent.
+Isophorone,,异佛尔酮,異佛爾酮,benzene_chain,纯苯链,intermediate,Acetone,,
+Isophorone Diisocyanate,IPDI,异佛尔酮二异氰酸酯,異佛爾酮二異氰酸酯,benzene_chain,纯苯链,intermediate,Isophorone,,
+Methyl Methacrylate,MMA,甲基丙烯酸甲酯,甲基丙烯酸甲酯,benzene_chain,纯苯链,intermediate,Acetone Cyanohydrin,,
+Poly(Methyl Methacrylate),PMMA,聚甲基丙烯酸甲酯（亚克力）,壓克力（PMMA）,benzene_chain,纯苯链,polymer,Methyl Methacrylate,cn.spot.pmma,
+Rubber Antioxidant,,橡胶防老剂,橡膠防老劑,benzene_chain,纯苯链,end_use,Methyl Isobutyl Ketone,,
+BPA-Epoxy Resin,,双酚A型环氧树脂,雙酚A型環氧樹脂,benzene_chain,纯苯链,polymer,Bisphenol A,,
+Polycarbonate,PC,聚碳酸酯（PC）,聚碳酸酯,benzene_chain,纯苯链,polymer,Bisphenol A,cn.spot.pc,
+Phenolic Resin,PF,酚醛树脂,酚醛樹脂,benzene_chain,纯苯链,polymer,Phenol,,
+Salicylic Acid,,水杨酸,水楊酸,benzene_chain,纯苯链,intermediate,Phenol,,
+Nonyl Phenol,NP,壬基酚,壬基酚,benzene_chain,纯苯链,intermediate,Phenol,,
+Polystyrene,PS,聚苯乙烯,聚苯乙烯,benzene_chain,纯苯链,polymer,Styrene Monomer,cn.spot.ps,
+Nylon-6,PA6,尼龙6,尼龍6,benzene_chain,纯苯链,polymer,Caprolactam,cn.spot.pa6,Two boxes on r4c3 (from cyclohexane-CPL and phenol-CPL routes); merged.

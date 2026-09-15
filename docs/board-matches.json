@@ -1,0 +1,594 @@
+[
+ {
+  "en": "Naphtha",
+  "zh_cn": "石脑油",
+  "board_name": "石脑油",
+  "board": 11,
+  "abbrev": "",
+  "category": "refining"
+ },
+ {
+  "en": "Diesel",
+  "zh_cn": "柴油",
+  "board_name": "柴油",
+  "board": 11,
+  "abbrev": "",
+  "category": "refining"
+ },
+ {
+  "en": "Gasoline",
+  "zh_cn": "汽油",
+  "board_name": "汽油",
+  "board": 11,
+  "abbrev": "",
+  "category": "refining"
+ },
+ {
+  "en": "Fuel Oil",
+  "zh_cn": "燃料油",
+  "board_name": "燃料油",
+  "board": 11,
+  "abbrev": "",
+  "category": "refining"
+ },
+ {
+  "en": "Liquefied Petroleum Gas",
+  "zh_cn": "液化气（液化石油气）",
+  "board_name": "液化气",
+  "board": 11,
+  "abbrev": "LPG",
+  "category": "refining"
+ },
+ {
+  "en": "Ethyl Acetate",
+  "zh_cn": "醋酸乙酯",
+  "board_name": "醋酸乙酯",
+  "board": 14,
+  "abbrev": "EA",
+  "category": "ethylene_chain"
+ },
+ {
+  "en": "Polyvinyl Chloride",
+  "zh_cn": "聚氯乙烯",
+  "board_name": "PVC",
+  "board": 15,
+  "abbrev": "PVC",
+  "category": "ethylene_chain"
+ },
+ {
+  "en": "High-Density Polyethylene",
+  "zh_cn": "高密度聚乙烯",
+  "board_name": "HDPE",
+  "board": 15,
+  "abbrev": "HDPE",
+  "category": "ethylene_chain"
+ },
+ {
+  "en": "Low-Density Polyethylene",
+  "zh_cn": "低密度聚乙烯",
+  "board_name": "LDPE",
+  "board": 15,
+  "abbrev": "LDPE",
+  "category": "ethylene_chain"
+ },
+ {
+  "en": "Linear Low-Density Polyethylene",
+  "zh_cn": "线性低密度聚乙烯",
+  "board_name": "LLDPE",
+  "board": 15,
+  "abbrev": "LLDPE",
+  "category": "ethylene_chain"
+ },
+ {
+  "en": "Ethylene Oxide",
+  "zh_cn": "环氧乙烷",
+  "board_name": "环氧乙烷",
+  "board": 14,
+  "abbrev": "EO",
+  "category": "ethylene_chain"
+ },
+ {
+  "en": "Ethanol",
+  "zh_cn": "乙醇",
+  "board_name": "乙醇",
+  "board": 14,
+  "abbrev": "",
+  "category": "ethylene_chain"
+ },
+ {
+  "en": "Mono-Ethylene Glycol",
+  "zh_cn": "乙二醇",
+  "board_name": "乙二醇",
+  "board": 14,
+  "abbrev": "MEG",
+  "category": "ethylene_chain"
+ },
+ {
+  "en": "Triethylene Glycol",
+  "zh_cn": "三甘醇",
+  "board_name": "三甘醇",
+  "board": 14,
+  "abbrev": "TEG",
+  "category": "ethylene_chain"
+ },
+ {
+  "en": "Diethylene Glycol",
+  "zh_cn": "二甘醇",
+  "board_name": "二甘醇",
+  "board": 14,
+  "abbrev": "DEG",
+  "category": "ethylene_chain"
+ },
+ {
+  "en": "Ethylene-Vinyl Acetate Copolymer",
+  "zh_cn": "EVA（乙烯-醋酸乙烯共聚物）",
+  "board_name": "EVA",
+  "board": 15,
+  "abbrev": "EVA",
+  "category": "ethylene_chain"
+ },
+ {
+  "en": "Polyethylene Terephthalate",
+  "zh_cn": "聚对苯二甲酸乙二酯（PET）",
+  "board_name": "PET",
+  "board": 15,
+  "abbrev": "PET",
+  "category": "polyester"
+ },
+ {
+  "en": "Propylene",
+  "zh_cn": "丙烯",
+  "board_name": "丙烯",
+  "board": 14,
+  "abbrev": "",
+  "category": "propylene_chain"
+ },
+ {
+  "en": "Acrylonitrile",
+  "zh_cn": "丙烯腈",
+  "board_name": "丙烯腈",
+  "board": 16,
+  "abbrev": "ACN/AN",
+  "category": "propylene_chain"
+ },
+ {
+  "en": "Acetone",
+  "zh_cn": "丙酮",
+  "board_name": "丙酮",
+  "board": 14,
+  "abbrev": "",
+  "category": "benzene_chain"
+ },
+ {
+  "en": "Phenol",
+  "zh_cn": "苯酚",
+  "board_name": "苯酚",
+  "board": 14,
+  "abbrev": "",
+  "category": "benzene_chain"
+ },
+ {
+  "en": "Acrylic Acid",
+  "zh_cn": "丙烯酸",
+  "board_name": "丙烯酸",
+  "board": 14,
+  "abbrev": "AA",
+  "category": "propylene_chain"
+ },
+ {
+  "en": "Propylene Oxide",
+  "zh_cn": "环氧丙烷",
+  "board_name": "环氧丙烷",
+  "board": 14,
+  "abbrev": "PO",
+  "category": "propylene_chain"
+ },
+ {
+  "en": "Bisphenol A",
+  "zh_cn": "双酚A",
+  "board_name": "双酚A",
+  "board": 14,
+  "abbrev": "BPA",
+  "category": "benzene_chain"
+ },
+ {
+  "en": "Epichlorohydrin",
+  "zh_cn": "环氧氯丙烷",
+  "board_name": "环氧氯丙烷",
+  "board": 14,
+  "abbrev": "ECH",
+  "category": "propylene_chain"
+ },
+ {
+  "en": "Isopropanol",
+  "zh_cn": "异丙醇",
+  "board_name": "异丙醇",
+  "board": 14,
+  "abbrev": "IPA",
+  "category": "propylene_chain"
+ },
+ {
+  "en": "Nitrile-Butadiene Rubber",
+  "zh_cn": "丁腈橡胶",
+  "board_name": "丁腈橡胶",
+  "board": 15,
+  "abbrev": "NBR",
+  "category": "c4_chain"
+ },
+ {
+  "en": "Acrylonitrile-Butadiene-Styrene Resin",
+  "zh_cn": "ABS树脂",
+  "board_name": "ABS",
+  "board": 15,
+  "abbrev": "ABS",
+  "category": "propylene_chain"
+ },
+ {
+  "en": "Acrylamide",
+  "zh_cn": "丙烯酰胺",
+  "board_name": "丙烯酰胺",
+  "board": 14,
+  "abbrev": "AM",
+  "category": "propylene_chain"
+ },
+ {
+  "en": "Polyacrylamide",
+  "zh_cn": "聚丙烯酰胺",
+  "board_name": "聚丙烯酰胺",
+  "board": 14,
+  "abbrev": "PAM",
+  "category": "propylene_chain"
+ },
+ {
+  "en": "Butyl Acrylate",
+  "zh_cn": "丙烯酸丁酯",
+  "board_name": "丙烯酸丁酯",
+  "board": 14,
+  "abbrev": "BA",
+  "category": "propylene_chain"
+ },
+ {
+  "en": "Butyl Acetate",
+  "zh_cn": "醋酸丁酯",
+  "board_name": "醋酸丁酯",
+  "board": 14,
+  "abbrev": "BAC",
+  "category": "propylene_chain"
+ },
+ {
+  "en": "Dibutyl Phthalate",
+  "zh_cn": "邻苯二甲酸二丁酯",
+  "board_name": "DBP",
+  "board": 14,
+  "abbrev": "DBP",
+  "category": "xylene_chain"
+ },
+ {
+  "en": "Dioctyl Phthalate",
+  "zh_cn": "邻苯二甲酸二辛酯（DOP）",
+  "board_name": "DOP",
+  "board": 14,
+  "abbrev": "DOP",
+  "category": "xylene_chain"
+ },
+ {
+  "en": "Bis(2-Ethylhexyl) Sebacate",
+  "zh_cn": "癸二酸二辛酯",
+  "board_name": "癸二酸二辛酯",
+  "board": 14,
+  "abbrev": "DOS",
+  "category": "propylene_chain"
+ },
+ {
+  "en": "Propylene Glycol",
+  "zh_cn": "丙二醇",
+  "board_name": "丙二醇",
+  "board": 14,
+  "abbrev": "PG",
+  "category": "propylene_chain"
+ },
+ {
+  "en": "Epoxy Resin",
+  "zh_cn": "环氧树脂",
+  "board_name": "环氧树脂",
+  "board": 14,
+  "abbrev": "",
+  "category": "propylene_chain"
+ },
+ {
+  "en": "Diisopropylamine",
+  "zh_cn": "二异丙胺",
+  "board_name": "二异丙胺",
+  "board": 14,
+  "abbrev": "DIPA",
+  "category": "propylene_chain"
+ },
+ {
+  "en": "Isopropyl Acetate",
+  "zh_cn": "醋酸异丙酯",
+  "board_name": "醋酸异丙酯",
+  "board": 14,
+  "abbrev": "IPAC",
+  "category": "propylene_chain"
+ },
+ {
+  "en": "Nylon-66",
+  "zh_cn": "尼龙66",
+  "board_name": "PA66",
+  "board": 15,
+  "abbrev": "PA66",
+  "category": "propylene_chain"
+ },
+ {
+  "en": "Methacrylic Acid",
+  "zh_cn": "甲基丙烯酸",
+  "board_name": "甲基丙烯酸",
+  "board": 14,
+  "abbrev": "MAA",
+  "category": "c4_chain"
+ },
+ {
+  "en": "Methyl Tertiary Butyl Ether",
+  "zh_cn": "甲基叔丁基醚（MTBE）",
+  "board_name": "MTBE",
+  "board": 14,
+  "abbrev": "MTBE",
+  "category": "c4_chain"
+ },
+ {
+  "en": "Secondary Butyl Alcohol",
+  "zh_cn": "仲丁醇",
+  "board_name": "仲丁醇",
+  "board": 14,
+  "abbrev": "SBA",
+  "category": "c4_chain"
+ },
+ {
+  "en": "Butadiene",
+  "zh_cn": "丁二烯",
+  "board_name": "丁二烯",
+  "board": 14,
+  "abbrev": "BD",
+  "category": "c4_chain"
+ },
+ {
+  "en": "2-Hydroxyethyl Methacrylate",
+  "zh_cn": "甲基丙烯酸羟乙酯",
+  "board_name": "甲基丙烯酸羟乙酯",
+  "board": 14,
+  "abbrev": "HEMA",
+  "category": "c4_chain"
+ },
+ {
+  "en": "Methyl Ethyl Ketone",
+  "zh_cn": "丁酮",
+  "board_name": "丁酮",
+  "board": 14,
+  "abbrev": "MEK",
+  "category": "c4_chain"
+ },
+ {
+  "en": "Styrene-Butadiene Rubber",
+  "zh_cn": "丁苯橡胶",
+  "board_name": "丁苯橡胶",
+  "board": 15,
+  "abbrev": "SBR",
+  "category": "c4_chain"
+ },
+ {
+  "en": "Polybutadiene Rubber",
+  "zh_cn": "顺丁橡胶",
+  "board_name": "顺丁橡胶",
+  "board": 15,
+  "abbrev": "BR",
+  "category": "c4_chain"
+ },
+ {
+  "en": "Meta-Xylene",
+  "zh_cn": "间二甲苯",
+  "board_name": "间二甲苯",
+  "board": 14,
+  "abbrev": "MX",
+  "category": "xylene_chain"
+ },
+ {
+  "en": "Para-Xylene",
+  "zh_cn": "对二甲苯（PX）",
+  "board_name": "PX",
+  "board": 14,
+  "abbrev": "PX",
+  "category": "xylene_chain"
+ },
+ {
+  "en": "Phthalic Anhydride",
+  "zh_cn": "苯酐",
+  "board_name": "苯酐",
+  "board": 14,
+  "abbrev": "PA",
+  "category": "xylene_chain"
+ },
+ {
+  "en": "Purified Terephthalic Acid",
+  "zh_cn": "PTA（精对苯二甲酸）",
+  "board_name": "PTA",
+  "board": 16,
+  "abbrev": "PTA",
+  "category": "xylene_chain"
+ },
+ {
+  "en": "Polyester Chip",
+  "zh_cn": "聚酯切片",
+  "board_name": "PET",
+  "board": 15,
+  "abbrev": "PET",
+  "category": "polyester"
+ },
+ {
+  "en": "Polyester Staple Fiber",
+  "zh_cn": "涤纶短纤",
+  "board_name": "涤纶短纤",
+  "board": 16,
+  "abbrev": "PSF",
+  "category": "polyester"
+ },
+ {
+  "en": "Toluene",
+  "zh_cn": "甲苯",
+  "board_name": "甲苯",
+  "board": 14,
+  "abbrev": "",
+  "category": "toluene_chain"
+ },
+ {
+  "en": "P-Toluenesulfonic Acid",
+  "zh_cn": "对甲苯磺酸",
+  "board_name": "对甲苯磺酸",
+  "board": 14,
+  "abbrev": "PTSA",
+  "category": "toluene_chain"
+ },
+ {
+  "en": "Toluene Diisocyanate",
+  "zh_cn": "TDI（甲苯二异氰酸酯）",
+  "board_name": "TDI",
+  "board": 14,
+  "abbrev": "TDI",
+  "category": "toluene_chain"
+ },
+ {
+  "en": "Benzene",
+  "zh_cn": "纯苯",
+  "board_name": "纯苯",
+  "board": 14,
+  "abbrev": "",
+  "category": "benzene_chain"
+ },
+ {
+  "en": "Styrene Monomer",
+  "zh_cn": "苯乙烯",
+  "board_name": "苯乙烯",
+  "board": 14,
+  "abbrev": "SM",
+  "category": "benzene_chain"
+ },
+ {
+  "en": "Chlorobenzene",
+  "zh_cn": "氯化苯（氯苯）",
+  "board_name": "氯苯",
+  "board": 14,
+  "abbrev": "",
+  "category": "benzene_chain"
+ },
+ {
+  "en": "Cyclohexane",
+  "zh_cn": "环己烷",
+  "board_name": "环己烷",
+  "board": 14,
+  "abbrev": "",
+  "category": "benzene_chain"
+ },
+ {
+  "en": "Cyclohexanone",
+  "zh_cn": "环己酮",
+  "board_name": "环己酮",
+  "board": 14,
+  "abbrev": "",
+  "category": "benzene_chain"
+ },
+ {
+  "en": "Adipic Acid",
+  "zh_cn": "己二酸",
+  "board_name": "己二酸",
+  "board": 14,
+  "abbrev": "AA",
+  "category": "benzene_chain"
+ },
+ {
+  "en": "Caprolactam",
+  "zh_cn": "己内酰胺",
+  "board_name": "己内酰胺",
+  "board": 14,
+  "abbrev": "CPL",
+  "category": "benzene_chain"
+ },
+ {
+  "en": "Maleic Anhydride",
+  "zh_cn": "顺酐",
+  "board_name": "顺酐",
+  "board": 14,
+  "abbrev": "MA",
+  "category": "benzene_chain"
+ },
+ {
+  "en": "1,4-Butanediol",
+  "zh_cn": "1,4-丁二醇（BDO）",
+  "board_name": "1,4-丁二醇",
+  "board": 14,
+  "abbrev": "BDO",
+  "category": "benzene_chain"
+ },
+ {
+  "en": "Tetrahydrofuran",
+  "zh_cn": "四氢呋喃",
+  "board_name": "四氢呋喃",
+  "board": 14,
+  "abbrev": "THF",
+  "category": "benzene_chain"
+ },
+ {
+  "en": "Aniline",
+  "zh_cn": "苯胺",
+  "board_name": "苯胺",
+  "board": 14,
+  "abbrev": "",
+  "category": "benzene_chain"
+ },
+ {
+  "en": "Spandex",
+  "zh_cn": "氨纶",
+  "board_name": "氨纶",
+  "board": 16,
+  "abbrev": "",
+  "category": "benzene_chain"
+ },
+ {
+  "en": "Methyl Isobutyl Ketone",
+  "zh_cn": "甲基异丁基酮",
+  "board_name": "MIBK",
+  "board": 14,
+  "abbrev": "MIBK",
+  "category": "benzene_chain"
+ },
+ {
+  "en": "Poly(Methyl Methacrylate)",
+  "zh_cn": "聚甲基丙烯酸甲酯（亚克力）",
+  "board_name": "PMMA",
+  "board": 15,
+  "abbrev": "PMMA",
+  "category": "benzene_chain"
+ },
+ {
+  "en": "Polycarbonate",
+  "zh_cn": "聚碳酸酯（PC）",
+  "board_name": "PC",
+  "board": 15,
+  "abbrev": "PC",
+  "category": "benzene_chain"
+ },
+ {
+  "en": "Polystyrene",
+  "zh_cn": "聚苯乙烯",
+  "board_name": "PS",
+  "board": 15,
+  "abbrev": "PS",
+  "category": "benzene_chain"
+ },
+ {
+  "en": "Nylon-6",
+  "zh_cn": "尼龙6",
+  "board_name": "PA6",
+  "board": 15,
+  "abbrev": "PA6",
+  "category": "benzene_chain"
+ }
+]

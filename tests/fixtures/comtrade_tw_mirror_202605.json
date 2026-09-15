@@ -1,0 +1,9 @@
+{"data": [
+  {"period": "202605", "reporterCode": 0,   "partnerCode": 490, "motCode": 0,    "customsCode": "C00", "partner2Code": 0,  "netWgt": 9999999, "primaryValue": 99999999},
+  {"period": "202605", "reporterCode": 320, "partnerCode": 490, "motCode": 0,    "customsCode": "C00", "partner2Code": 0,  "netWgt": 3000000, "primaryValue": 6300000},
+  {"period": "202605", "reporterCode": 320, "partnerCode": 490, "motCode": 0,    "customsCode": "C01", "partner2Code": 0,  "netWgt": 3000000, "primaryValue": 6300000},
+  {"period": "202605", "reporterCode": 320, "partnerCode": 490, "motCode": 0,    "customsCode": "C00", "partner2Code": 56, "netWgt": 1000000, "primaryValue": 2100000},
+  {"period": "202605", "reporterCode": 458, "partnerCode": 490, "motCode": 0,    "customsCode": "C00", "partner2Code": 0,  "netWgt": 500000,  "primaryValue": 1250000},
+  {"period": "202605", "reporterCode": 458, "partnerCode": 490, "motCode": 2000, "customsCode": "C00", "partner2Code": 0,  "netWgt": 500000,  "primaryValue": 1250000},
+  {"period": "202605", "reporterCode": 528, "partnerCode": 490, "motCode": 0,    "customsCode": "C00", "partner2Code": 0,  "netWgt": 10000,   "primaryValue": 40000}
+]}

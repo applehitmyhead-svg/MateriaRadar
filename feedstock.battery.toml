@@ -1,0 +1,521 @@
+# feedstock.battery.toml — 鋰鈷鎳／正極材料／光伏矽目錄 companion config（2026-09-06）
+# 鍵前綴 batt.cn.* ；不在 catalogs.BOOKS 註冊前 feedstock.config.load() 不會併入本檔（本任務只離線
+# 驗證，不寫入真實 DB，不改 config.py／catalogs.py）。
+#
+# 範圍：本書 S5a 段只建「非卓創」通道（生意社板12／板14 ／ 金投 cngold ／ 國統局旬報 ／ 廣期所／上期所／
+# 鄭商所期貨經新浪轉發）。全程零 *.sci99.com 請求；cngold ≤1 req/s。
+#
+# 借用既有脊柱（本檔不重建，仍走 shared key，见主線 feedstock.toml）：
+#   多晶矽（致密料）NBS 旬均價   cn.idx.nbs_polysilicon（CNY/KG，主線已建）— 本書多晶矽另建現貨／期貨序列，
+#                                單位不同（CNY/MT，見下），不衝突亦不重複 NBS 序列。
+#   有機矽DMC                    cn.spot.silicone_dmc（feedstock.chloralkali.toml header 承諾借用，非本書）
+#
+# 生意社板 2026-09-06 現抓核對存在／不存在（top.100ppi.com/zdb/detail-day---{12|14}.html）：
+#   板12（有色，30 個商品名）：钴／镍／电解锰／金属硅 在板；碳酸锂／氢氧化锂 均不在板12（brief 假設的
+#     board 12 落空，改走板14——板14 現抓有「碳酸锂-电池级」「碳酸锂-工业级」「氢氧化锂(电池级)」
+#     「氢氧化锂(工业级)」四行，本書取電池級兩行）。
+#   板14（化工，328 個商品名）：磷酸铁锂／多晶矽／碳酸锂-电池级／氢氧化锂(电池级) 在板；工业硅 不在板
+#     （brief「工業矽／金屬矽擇一」→ 用板12 金属硅，工业硅 不建）。
+#
+# ppid 落差說明：docs/ppi-catalog.json 收錄「碳酸锂」733／「电池级碳酸锂」＝「碳酸锂(电池级)」1162／
+# 「氢氧化锂(电池级)」1368，但板14現場的電池級碳酸锂那一行文字是「碳酸锂-电池级」（帶連字號），與
+# catalog 任何一個 key 都不是逐字相同（catalog 檔案本身滯後於板面改名，非本任務可修改範圍）。本檔
+# commodity 用板面現場文字「碳酸锂-电池级」以確保 _parse_day 能命中該行，ppid 取「电池级碳酸锂」1162
+# （同一標的舊名，供 chart 序列），aliases 列出「电池级碳酸锂」「碳酸锂(电池级)」供未來月度歸檔頁比對；
+# 氢氧化锂(电池级) 板面文字與 catalog key 逐字相同，ppid=1368 無落差。
+#
+# 查過但未建的品項（無免費非卓創通道 或 brief 判定卓創專屬，留給 S5b）：
+#   硫酸鎳／硫酸鈷／氯化鋰／鋰礦    — docs/ppi-catalog.json 均無對應 key，board12／14 亦未現場核得，
+#                                     且無金投／NBS 對應頁；純卓創覆蓋。
+#   磷酸鐵                          — catalog 只有「磷酸铁锂」一個 key，無獨立「磷酸铁」条目；board14
+#                                     現抓亦僅見磷酸铁锂一行，磷酸鐵無法與磷酸鐵鋰區分，不建。
+#   三元材料／錳酸鋰／NMP           — brief 判定卓創專屬，留給 S5b。
+#   氫氣／矽片／電池片／組件／光伏玻璃 — brief 判定卓創專屬，留給 S5b（浮法玻璃期貨 FG0 例外，見下）。
+#
+# 期貨（經 stock2.finance.sina.com.cn 新浪 K 線 JSONP 轉發，均於 2026-09-06 現場 GET 一次核對有 bar）：
+#   LC0 廣期所碳酸锂 2023-07-21→；NI0 上期所鎳 2015-03-27→；PS0 廣期所多晶矽 2024-12-26→；
+#   SI0 廣期所工業矽 2022-12-22→；FG0 鄭商所浮法玻璃 2012-12-03→（brief 判定「若對光伏玻璃語境有用可納入」
+#   ——玻璃期貨與光伏玻璃上游同屬純鹼／浮法玻璃鏈，納入並於 display_name 標明「浮法玻璃」以免與光伏玻璃
+#   成品混淆）。
+
+
+# ============================== 一、鋰鈷鎳 ==============================
+
+[[series]]
+key = "batt.cn.spot.lithium_carbonate"
+source = "ppi_board"
+display_name = "碳酸鋰 電池級 Lithium Carbonate 生意社基准价 (板 14, CNY/MT)"
+board = 14
+commodity = "碳酸锂-电池级"
+aliases = ["电池级碳酸锂", "碳酸锂(电池级)"]
+ppid = 1162
+sf_name = "碳酸锂"       # 现期表 现货 = 电池级基准价 (核對 2026-09-04 150000 相符)；期貨 2023-07→
+sf_since = "2023-07-01"
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+lookback_days = 3
+# 2026-09-06 現抓 board14：碳酸锂-电池级 151000.00／150000.00（元/吨，9/3、9/4 兩欄）；同板另有
+# 「碳酸锂-工业级」行（不建，見 cngold 序列的說明）。ppid／aliases 落差見檔頭。
+
+[[series]]
+key = "batt.cn.spot.lithium_carbonate_cngold"
+source = "cngold_price"
+display_name = "碳酸鋰 工業級 Lithium Carbonate 金投价格网全国参考价 (jiage.cngold.org 日度, CNY/MT)"
+section = "tansuanli"
+list_id = "4364"
+grade_match = "工业级"
+daily = true
+title_match = "碳酸锂"
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+max_pages = 6
+lookback_days = 10
+initial_days = 402
+# 2026-09-04 現抓 /c/2026-09-04/c10738691.html：唯一行「碳酸锂｜工业级｜148000.00｜（元/吨）」——
+# cngold 的碳酸锂頁只有工業級一個牌號，沒有電池級行；本序列與上方 ppi_board 電池級序列不是同一牌號，
+# 刻意保留兩者以便比較工業級／電池級價差（電池級 150000 vs 工業級 148000，同日價差 2000 元/吨屬合理範圍）。
+
+[[series]]
+key = "batt.cn.fut.gfex.lithium_carbonate"
+source = "sina_futures"
+display_name = "碳酸鋰期貨 Lithium Carbonate Futures 廣期所主力結算價 (新浪 LC0, CNY/MT)"
+symbol = "LC0"
+field = "settle"
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+lookback_days = 5
+initial_days = 7000
+# 2026-09-06 現抓：LC0 歷史 2023-07-21 起（廣期所碳酸锂 2023-07 上市，非缺資料）；
+# 2026-09-04 結算 147040.00，與 ppi_board 電池級現貨（150000）、cngold 工業級（148000）同日同數量級。
+
+[[series]]
+key = "batt.cn.spot.lithium_hydroxide"
+source = "ppi_board"
+display_name = "氫氧化鋰 電池級 Lithium Hydroxide 生意社基准价 (板 14, CNY/MT)"
+board = 14
+commodity = "氢氧化锂(电池级)"
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+lookback_days = 3
+ppid = 1368
+# 2026-09-06 現抓 board14：氢氧化锂(电池级) 145000.00／142000.00（元/吨，9/3、9/4）；板面文字與
+# catalog key 逐字相同，ppid 無落差。同板另有「氢氧化锂(工业级)」行，本書聚焦電池級不建工業級 ppi_board 序列
+# （工業級改由下方 cngold 序列一併帶出）。
+
+[[series]]
+key = "batt.cn.spot.lithium_hydroxide_cngold"
+source = "cngold_price"
+display_name = "氫氧化鋰 電池級 Lithium Hydroxide 金投价格网全国参考价 (jiage.cngold.org 日度, CNY/MT)"
+section = "qingyanghuali"
+list_id = "4418"
+grade_match = "电池级"
+daily = true
+title_match = "氢氧化锂"
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+max_pages = 6
+lookback_days = 10
+initial_days = 402
+# 2026-09-04 現抓 /c/2026-09-04/c10738659.html：兩行「氢氧化锂｜工业级｜128000.00｜（元/吨）」與
+# 「氢氧化锂｜电池级｜142000.00｜（元/吨）」——grade_match="电池级" 精準命中電池級行（不誤取工業級），
+# 142000 與同日 ppi_board 電池級序列的昨值 142000 完全吻合（cngold 貼文日期略晚於板面欄位一天屬已知現象，
+# 與 S3a／S4a 觀察一致）。
+
+[[series]]
+key = "batt.cn.spot.cobalt"
+source = "ppi_board"
+display_name = "電解鈷 Cobalt 生意社基准价 (板 12, CNY/MT)"
+board = 12
+commodity = "钴"
+ppid = 602
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+lookback_days = 3
+
+[[series]]
+key = "batt.cn.spot.nickel"
+source = "ppi_board"
+display_name = "鎳 Nickel 生意社基准价 (板 12, CNY/MT)"
+board = 12
+commodity = "镍"
+ppid = 432
+sf_name = "镍"          # 现期表 现货 = 生意社基准价 (核對 2026-09-04 129116.67 相符)；镍 2016→ 日頻
+sf_since = "2016-01-01"
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+lookback_days = 3
+
+[[series]]
+key = "batt.cn.fut.shfe.nickel"
+source = "sina_futures"
+display_name = "鎳期貨 Nickel Futures 上期所主力結算價 (新浪 NI0, CNY/MT)"
+symbol = "NI0"
+field = "settle"
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+lookback_days = 5
+initial_days = 7000
+# 2026-09-06 現抓：NI0 歷史 2015-03-27 起，2785 根日 bar，2026-09-04 結算 128040.00——與同日 ppi_board
+# 鎳現貨 129116.67 同數量級，符合期現貼水的合理範圍；brief 要求的「驗證 symbol 有回傳才建」條件成立。
+
+[[series]]
+key = "batt.cn.spot.electrolytic_manganese"
+source = "ppi_board"
+display_name = "電解錳 Electrolytic Manganese 生意社基准价 (板 12, CNY/MT)"
+board = 12
+commodity = "电解锰"
+ppid = 1774
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+lookback_days = 3
+
+
+# ============================== 二、正極材料 ==============================
+
+[[series]]
+key = "batt.cn.spot.lfp"
+source = "ppi_board"
+display_name = "磷酸鐵鋰 普通動力型 LFP 生意社基准价 (板 14, CNY/MT)"
+board = 14
+commodity = "磷酸铁锂"
+ppid = 1312
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+lookback_days = 3
+
+[[series]]
+key = "batt.cn.idx.nbs_lfp"
+source = "nbs_bulk_price"
+display_name = "磷酸鐵鋰 普通動力型 LFP (NBS) 國統局旬報 流通领域重要生产资料市场价格 (旬均價, CNY/MT)"
+product = "磷酸铁锂（普通动力型）"
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "I"
+cap_days = 11
+price_type = "assessment"
+decimals = 1
+lookback_days = 40
+# scratchpad/nbs_live.html 現抓：「磷酸铁锂（普通动力型）｜吨｜56905.4」，與同日 ppi_board 磷酸铁锂
+# 57333.33 CNY/MT 高度吻合（同一實貨兩個獨立來源互證）。
+# 磷酸鐵：catalog／board14 均只有「磷酸铁锂」，無法與磷酸鐵單獨區分，不建序列（見檔頭）。
+# 三元材料／錳酸鋰／NMP：brief 判定卓創專屬，留給 S5b，不建。
+
+
+# ============================== 三、光伏矽 ==============================
+
+[[series]]
+key = "batt.cn.spot.polysilicon"
+source = "ppi_board"
+display_name = "多晶矽 Polysilicon 生意社基准价 (板 14, CNY/MT)"
+board = 14
+commodity = "多晶硅"
+ppid = 463
+sf_name = "多晶硅"       # 现期表 现货 (核對 2026-09-04 40000 相符)；期貨 2024-12→
+sf_since = "2024-12-01"
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+lookback_days = 3
+# 2026-09-06 現抓 board14：多晶矽 40000.00 元/吨（CNY/MT，非 CNY/KG——brief 預期「板可能報 CNY/KG」
+# 未成立，依現場單位建 CNY/MT）；與主線 cn.idx.nbs_polysilicon（NBS 致密料 40.5 CNY/KG＝40500 CNY/MT）
+# 同數量級互證，兩者單位不同、鍵不同，不衝突，NBS 序列不在本書重建（見檔頭）。
+
+[[series]]
+key = "batt.cn.fut.gfex.polysilicon"
+source = "sina_futures"
+display_name = "多晶矽期貨 Polysilicon Futures 廣期所主力結算價 (新浪 PS0, CNY/MT)"
+symbol = "PS0"
+field = "settle"
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+lookback_days = 5
+initial_days = 7000
+# 2026-09-06 現抓：PS0 歷史 2024-12-26 起（廣期所多晶矽 2024-12 上市，非缺資料），2026-09-04 結算 37780.00。
+
+[[series]]
+key = "batt.cn.spot.metal_silicon"
+source = "ppi_board"
+display_name = "金屬矽／工業矽 Metal Silicon 生意社基准价 (板 12, CNY/MT)"
+board = 12
+commodity = "金属硅"
+ppid = 238
+sf_name = "工业硅"       # 现期表 现货 = board12 金属硅基准价 (核對 2026-09-04 9480 相符)；期貨 2022-12→
+sf_since = "2022-12-01"
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+lookback_days = 3
+# brief「工業矽／金屬矽擇一」：board14 查無「工业硅」品項、catalog 亦無此 key，board12「金属硅」
+# 存在且有數字（9480.00 元/吨），故本書以金屬矽承擔工業矽／金屬矽上游錨點，display_name 兩名並列。
+
+[[series]]
+key = "batt.cn.fut.gfex.silicon"
+source = "sina_futures"
+display_name = "工業矽期貨 Industrial Silicon Futures 廣期所主力結算價 (新浪 SI0, CNY/MT)"
+symbol = "SI0"
+field = "settle"
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+lookback_days = 5
+initial_days = 7000
+# 2026-09-06 現抓：SI0 歷史 2022-12-22 起，2026-09-04 結算 8845.00，與同日 ppi_board 金属硅現貨
+# 9480.00 同數量級（期現貼水，工業矽近期供需寬鬆下常見）。
+
+[[series]]
+key = "batt.cn.fut.czce.glass"
+source = "sina_futures"
+display_name = "浮法玻璃期貨 Float Glass Futures 鄭商所主力結算價 (新浪 FG0, CNY/MT)"
+symbol = "FG0"
+field = "settle"
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+lookback_days = 5
+initial_days = 7000
+# 2026-09-06 現抓：FG0 歷史 2012-12-03 起，2026-09-04 結算 971.00。這是「浮法玻璃」（建材／汽車玻璃用
+# 平板玻璃期貨），與「光伏玻璃」（電池組件封裝用超白壓延玻璃）是不同商品，僅上游純鹼／熔窯製程相近；
+# brief 允許「若對光伏玻璃語境有用可納入」，本檔納入但 display_name 明確標「浮法玻璃」以免混淆為光伏玻璃
+# 現貨／期貨（光伏玻璃本身無免費非卓創通道，留給 S5b）。
+# 氫氣／矽片／電池片／組件：brief 判定卓創專屬，留給 S5b，不建。
+
+# ---- 卓創 sci99 (S5b) ----
+# ne.sci99.com（新能源）補上 S5a 段標注「留給 S5b」與「純卓創覆蓋」的缺口，並補碳酸鋰現貨的卓創口徑
+# companion。全部 navDictId／tag 皆現場核對（產品頁 var navDictId + 按鈕 id="T…"），非猜測 columnId；
+# 離線用 Sci99Infolist.parse() 驗證 page1(20篇) 解析率，見各欄下方註記。共發出 44 次請求（含探索期間
+# 6 次 404：cobalt_sulfate／nickel_sulfate／spodumene／product根路徑／photovoltaic_glass／
+# electrolytic_nickel 等 slug 猜測落空），全程 0 次 403。
+#
+# 已探但未建欄（記錄理由，供日後查核）：
+#   鈷（ne cobalt，navDictId 34290，與 brief 提示一致）：早間提示分頁不存在，僅「本網觀察」（鈷日評，
+#     純漲跌敘述無絕對值）與「價格匯總」（summary 為空、走表格非文字）兩欄，均無法解析出數字，不建。
+#   氫氧化鋰（ne lithium_hydroxide，navDictId 12725）／氯化鋰（ne lithium_chloride，navDictId 12746）／
+#     錳酸鋰單獨頁（ne lithium_manganate，navDictId 13324）：頁面完全無 infocolumn 分頁按鈕（0個
+#     id="T…" 節點），非漲跌敘述問題而是本來就沒有該分頁——氫氧化鋰已有 ppi_board／cngold 覆蓋，
+#     氯化鋰／錳酸鋰單獨頁則暫無任何免費文字源（錳酸鋰改由下方「正極材料周評」companion 欄提供）。
+#   硫酸鈷／硫酸鎳：ne 與 nm 兩host 皆無 cobalt_sulfate／nickel_sulfate slug（404）；nm host 確有
+#     nickel_salt（鎳鹽）頁但 navDictId=12344 同樣 0 個 infocolumn 分頁，純卓創覆蓋亦無法建欄。
+#   六氟磷酸鋰（ne lithium_hexafluorophosphate，navDictId 13050）：僅「上游／關聯商品／進出口／供應
+#     數據」分頁，無早間提示／本網觀察／周評等文字報告分頁，不建。
+#   多晶矽／工業矽（ne silicon_material navDictId 62955、矽片 ne silicon_chip navDictId 60806）：
+#     「本網觀察」日度評估報告 summary 前 200 字純敘述「現貨價格保持穩定／挺價」等定性文字，200字截斷
+#     內完全無數字（價格見另附表格，非文字欄可解析），不建；工業矽（slug "silicon"）本身 404。
+#   電池片（ne solar_cell navDictId 60807）／組件（ne pv_module navDictId 60808）：本網觀察欄雖有
+#     絕對數字，但單位為元/瓦（如「182電池片主流價格0.310-0.330元/瓦」「集中式光伏組件主流價格0.70-
+#     0.72元/瓦」），非 CNY/MT 或 CNY/KG，依規則跳過（brief：光伏元/片・元/W 僅在能換算 per-MT/KG 時才建）。
+#   光伏玻璃（slug photovoltaic_glass）：雖列於 ne 首頁連結清單，實際 /product/photovoltaic_glass
+#     兩次現場請求皆 404（死連結），無法建頁；ne 亦無其他光伏玻璃 slug，維持 S5a 已有的 FG0 浮法玻璃期貨
+#     代表。鈷酸鋰獨立頁（slug lithium_cobalt_oxide／cobalt_lithium_oxide）404，靠下方正極材料周評companion
+#     取得。三元前驅體（ternary_precursor）、氫氣（ne hydrogen navDictId 12232 早間提示欄雖存在，但句型
+#     「高纯氢月度均价预计持稳在2.32元/立方米」為體積單位且屬預測語氣，非日度實際成交且無法併入
+#     CNY/MT／CNY/KG 慣例，跳過）：budget 內未逐一深探，留待後續切片。
+
+# 碳酸鋰（電池級現貨，companion）：ne.sci99.com/product/lithium_carbonate，navDictId=12697，早間提示
+# tag T1d88a40a73a349179676db50b1bd16a3，句型「电池级碳酸锂现货价格为153200—156600元/吨」（區間取
+# 中點），總 241 篇。離線驗證 2026-09-06：page1(20篇) → 20 parsed / 20 titled，0 ParseError；與同日
+# ppi_board 電池級現貨（151000／150000）同數量級，價差屬統計口徑差異（不同樣本商採集）。
+[[series]]
+key = "batt.cn.spot.lithium_carbonate_sci"
+source = "sci99_infolist"
+display_name = "碳酸鋰 電池級現貨 Lithium Carbonate (卓創 ne 早間提示, CNY/MT)"
+host = "https://ne.sci99.com"
+product_id = 12697
+tag = "T1d88a40a73a349179676db50b1bd16a3"
+value_regex = '电池级碳酸锂现货价格为(\d{4,6})[—-](\d{4,6})元/吨'
+prev_session = true
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+lookback_days = 10
+initial_days = 402
+
+# 磷酸鐵（S5a 判定「磷酸鐵鋰與磷酸鐵無法區分」的缺口，本欄補上獨立磷酸鐵頁）：
+# ne.sci99.com/product/iron_phosphate，navDictId=13326，「本網觀察」tag Tf209dd1cd1f9454ba43373645c322bf0
+# 為市場價格評估日度報告（同日發文），句型「全国磷酸铁市场新月长协价格在15600—16300元/吨」（部分較舊
+# 篇章省略「新月」二字，regex 已容此變體）。總 243 篇。離線驗證 2026-09-06：page1(20篇) → 20 parsed /
+# 20 titled，0 ParseError。
+[[series]]
+key = "batt.cn.spot.iron_phosphate_sci"
+source = "sci99_infolist"
+display_name = "磷酸鐵 長協價 Iron Phosphate (卓創 ne 本網觀察, CNY/MT)"
+host = "https://ne.sci99.com"
+product_id = 13326
+tag = "Tf209dd1cd1f9454ba43373645c322bf0"
+title_regex = '磷酸铁市场价格评估日度报告[（(](?P<ymd>\d{8})[）)]'
+value_regex = '(?:新月)?长协价格在(\d{4,6})[—-](\d{4,6})元/吨'
+prev_session = false
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+lookback_days = 10
+initial_days = 402
+
+# 鋰輝石／鋰礦（S5a 判定「無免費非卓創通道」的缺口）：ne.sci99.com/product/lithium_mine，
+# navDictId=13661，「本網觀察」tag Td2ebaf19f5314bbda8b6cea2a8770854 同一分頁混「錳酸铁市场价格评估
+# 日度报告」（同日）與「锂矿一周综述」（週度）兩種標題，title_regex 用 ^ 錨定行首排除週評。句型
+# 「锂辉石6.0%CIF中国报2280美元/吨」——取國際主流交易品種 CIF 中國到岸價（美元計價，區別於本書其餘
+# CNY/MT 欄）。總 256 篇。離線驗證 2026-09-06：page1(20篇) → 16 parsed / 16 titled（^錨定命中的日度
+# 報告），0 ParseError。
+# 2026-09-07 首次深度回填（initial_days=402）ParseError修正：約 2025-09 起的舊檔標題用半形括號
+# 「锂矿市场价格评估日度报告(20250929)」而非全形（），title_regex 改用 [（(]…[）)] 兩者皆收；
+# page1（全形，近期）／page13（半形，約 2025-09）現場核對皆命中，value_regex 不受影響。
+[[series]]
+key = "batt.cn.spot.spodumene_sci"
+source = "sci99_infolist"
+display_name = "鋰輝石 6.0% CIF中國到岸價 Spodumene (卓創 ne 本網觀察, USD/MT)"
+host = "https://ne.sci99.com"
+product_id = 13661
+tag = "Td2ebaf19f5314bbda8b6cea2a8770854"
+title_regex = '^锂矿市场价格评估日度报告[（(](?P<ymd>\d{8})[）)]'
+value_regex = '锂辉石6\.0%CIF中国报(\d{3,5})美元/吨'
+prev_session = false
+unit = "USD/MT"
+currency = "USD"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+lookback_days = 10
+initial_days = 402
+
+# 正極材料周評（一欄四商品）：ne.sci99.com/product/ternary_material，navDictId=31192，「周評」tag
+# Tf8e23f1ce939438ebef05c2d16fd87cb 每週一篇「正极材料市场一周综述」同時報三元／磷酸鐵鋰／鈷酸鋰／
+# 錳酸鋰四個均價，句型「三元均价为180156元/吨,较上周下跌0.1%;磷酸铁锂均价为56554元/吨,...;钴酸锂
+# 均价为320755元/吨,...;锰酸锂均价为52921元/吨,...」，故下方四個序列共用同一 host/product_id/tag，
+# 僅 value_regex 各異。標題日期取範圍尾碼（如「（20260828-0903）」取 09-03，與化肥書 MAP／DAP 週評
+# 手法一致）。約 4 篇有 summary 為空（不同週次偶爾漏發，非 regex 問題）。總 50 篇（週度）。
+# 2026-09-07 首次深度回填 ParseError修正：約 2025-11 起的舊檔標題用半形括號「(20251115-1120)」而非
+# 全形（），title_regex 改用 [（(]…[）)]（下方四個序列共用，均需修）；value_regex 對舊檔 summary
+# 仍準確命中（page3 現場核對）。
+# 三元材料（S5a 判定「brief 判定卓創專屬，留給 S5b」的缺口）：
+[[series]]
+key = "batt.cn.spot.ncm_sci"
+source = "sci99_infolist"
+display_name = "三元材料 NCM 全國市場周均價 (卓創 ne 正極材料周評, CNY/MT)"
+host = "https://ne.sci99.com"
+product_id = 31192
+tag = "Tf8e23f1ce939438ebef05c2d16fd87cb"
+title_regex = '[（(](?P<y>\d{4})\d{4}-(?P<m>\d{2})(?P<d>\d{2})[）)]'
+value_regex = '三元均价为(\d{4,7}(?:\.\d{1,2})?)元/吨'
+prev_session = false
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "W"
+decimals = 2
+lookback_days = 20
+initial_days = 402
+# 離線驗證 2026-09-06：page1(20篇) → 8 parsed / 20 titled（其餘12篇 summary 為空，非 regex 問題），
+# 0 ParseError。
+
+# 磷酸鐵鋰（companion，spine=batt.cn.spot.lfp／batt.cn.idx.nbs_lfp，同一周評欄）：
+[[series]]
+key = "batt.cn.spot.lfp_sci"
+source = "sci99_infolist"
+display_name = "磷酸鐵鋰 全國市場周均價 LFP (卓創 ne 正極材料周評, CNY/MT)"
+host = "https://ne.sci99.com"
+product_id = 31192
+tag = "Tf8e23f1ce939438ebef05c2d16fd87cb"
+title_regex = '[（(](?P<y>\d{4})\d{4}-(?P<m>\d{2})(?P<d>\d{2})[）)]'
+value_regex = '磷酸铁锂均价为(\d{4,7}(?:\.\d{1,2})?)元/吨'
+prev_session = false
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "W"
+decimals = 2
+lookback_days = 20
+initial_days = 402
+# 離線驗證同上欄（8 parsed / 20 titled，0 ParseError）；與同期 ppi_board 磷酸鐵鋰現貨（約 57000）
+# 同數量級（周評樣本口徑較廣，略低於現貨基準價屬正常）。
+
+# 鈷酸鋰（S5a 判定「brief 判定卓創專屬」的缺口，獨立產品頁 404，靠本周評欄取得）：
+[[series]]
+key = "batt.cn.spot.lco_sci"
+source = "sci99_infolist"
+display_name = "鈷酸鋰 全國市場周均價 LCO (卓創 ne 正極材料周評, CNY/MT)"
+host = "https://ne.sci99.com"
+product_id = 31192
+tag = "Tf8e23f1ce939438ebef05c2d16fd87cb"
+title_regex = '[（(](?P<y>\d{4})\d{4}-(?P<m>\d{2})(?P<d>\d{2})[）)]'
+value_regex = '钴酸锂均价为(\d{4,7}(?:\.\d{1,2})?)元/吨'
+prev_session = false
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "W"
+decimals = 2
+lookback_days = 20
+initial_days = 402
+# 離線驗證同上欄（8 parsed / 20 titled，0 ParseError）。
+
+# 錳酸鋰（S5a 判定「brief 判定卓創專屬」的缺口，獨立產品頁 lithium_manganate 無任何 infocolumn，
+# 靠本周評欄取得）：
+[[series]]
+key = "batt.cn.spot.lmo_sci"
+source = "sci99_infolist"
+display_name = "錳酸鋰 全國市場周均價 LMO (卓創 ne 正極材料周評, CNY/MT)"
+host = "https://ne.sci99.com"
+product_id = 31192
+tag = "Tf8e23f1ce939438ebef05c2d16fd87cb"
+title_regex = '[（(](?P<y>\d{4})\d{4}-(?P<m>\d{2})(?P<d>\d{2})[）)]'
+value_regex = '锰酸锂均价为(\d{4,7}(?:\.\d{1,2})?)元/吨'
+prev_session = false
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "W"
+decimals = 2
+lookback_days = 20
+initial_days = 402
+# 離線驗證同上欄（8 parsed / 20 titled，0 ParseError）。
+
+# NMP：主線既有 cn.spot.nmp_east_china_sci（ne.sci99.com navDictId 62016，早間分頁見 feedstock.toml）
+# 本書不重建，於 catalogs.BookScope(battery).shared 借用共用欄（見 src/feedstock/catalogs.py）。
+
+# total batt.* series: 23 (16 S5a + 7 S5b)

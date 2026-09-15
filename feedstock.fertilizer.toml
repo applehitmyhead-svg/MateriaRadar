@@ -1,0 +1,1040 @@
+# feedstock.fertilizer.toml — 氮肥／磷硫／鉀肥複合肥／農藥目錄 companion config（2026-09-06）
+# 鍵前綴 fert.cn.* ／ fert.intl.* ；不在 catalogs.BOOKS 註冊前 feedstock.config.load() 不會併入本檔（本任務
+# 只離線驗證，不寫入真實 DB，不改 config.py／catalogs.py）。
+#
+# 範圍：本書 S4a 段只建「非卓創」通道（生意社板14 ／ 金投 cngold ／ 國統局旬報 ／ 百川盈孚日評 ／
+# World Bank Pink Sheet 月度）。全程零 *.sci99.com 請求。
+#
+# 生意社板14 2026-09-06 現抓（top.100ppi.com/zdb/detail-day---14.html，327 個商品名）核對存在／不存在，
+# ppid 取自 docs/ppi-catalog.json（有落差時見下）。以下品項「查過但未上板、故不建」ppi_board 序列：
+#   合成氨（只有「液氨」在板上，用液氨承擔氮肥主錨）
+#   氯化銨   — board14／catalog 均無此品項（曾疑似命中「苄基三乙基氯化铵」，非同一物質，已排除）
+#   碳酸氫銨 — catalog.json 有 ppid=1552，但 2026-09-06 現抓 board14 已無此品項（可能下架），故不建，
+#              待日後 catalog 校正／品項復現再補
+#   磷礦石／磷酸二銨／磷酸氫鈣／三氯化磷／三氯氧磷 — board14／catalog 均無
+#   草甘膦   — board14／catalog 均無，改走 NBS 專用（見下）
+#   氯化鉀（純品）— board14 只有「氯化钾(进口)」ppid=759（進口牌號），無內貿純氯化鉀行，故用進口牌號承擔
+#              並在 display_name 標明「進口」
+#   硝酸鉀   — catalog.json 未收錄，但 2026-09-06 現抓 board14 確有此品項（detail-1062.html），故以
+#              現場核得的 ppid=1062 建立序列（catalog 檔案本身滯後，非本任務可修改範圍）
+#
+# ============================================ 一、氮肥 ==============================================
+
+[[series]]
+key = "fert.cn.spot.ammonia"
+source = "ppi_board"
+display_name = "液氨 Liquid Ammonia 生意社基准价 (板 14, CNY/MT)"
+board = 14
+commodity = "液氨"
+ppid = 965
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+lookback_days = 3
+# 合成氨（無水氨大宗）board14／catalog 均無獨立品項，液氨即為本書氮肥上游現貨錨點。
+
+[[series]]
+key = "fert.cn.spot.ammonia_cngold"
+source = "cngold_price"
+display_name = "液氨 優等品 Liquid Ammonia 金投价格网全国参考价 (jiage.cngold.org 日度, CNY/MT)"
+section = "yean"
+list_id = "4352"
+grade_match = "优等品"
+daily = true
+title_match = "液氨"
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+max_pages = 6
+lookback_days = 10
+initial_days = 402
+# 2026-09-04 現抓：唯一行「液氨｜优等品｜2763.33｜（元/吨）」，無牌號歧義。
+
+[[series]]
+key = "fert.cn.spot.urea"
+source = "ppi_board"
+display_name = "尿素 Urea 生意社基准价 (板 14, CNY/MT)"
+board = 14
+commodity = "尿素"
+ppid = 89
+sf_name = "尿素"         # 现期表 现货 = 生意社基准价 (核對 2026-09-04 1722.5 相符)；期貨 2019-08→
+sf_since = "2019-08-01"
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+lookback_days = 3
+
+[[series]]
+key = "fert.cn.spot.urea_cngold"
+source = "cngold_price"
+display_name = "尿素 中小顆粒優等品 Urea 金投价格网全国参考价 (jiage.cngold.org 日度, CNY/MT)"
+section = "niaosu"
+list_id = "4350"
+grade_match = "中小颗粒"
+daily = true
+title_match = "尿素"
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+max_pages = 6
+lookback_days = 10
+initial_days = 402
+# 2026-09-04 現抓：唯一行「尿素｜用途:农业用;品级:优等品;粒度:中小颗粒;｜1722.50｜（元/吨）」。
+
+[[series]]
+key = "fert.cn.idx.nbs_urea"
+source = "nbs_bulk_price"
+display_name = "尿素 中小顆粒 Urea (NBS) 國統局旬報 流通领域重要生产资料市场价格 (旬均價, CNY/MT)"
+product = "尿素（中小颗粒）"
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "I"
+cap_days = 11
+price_type = "assessment"
+decimals = 1
+lookback_days = 40
+# scratchpad/nbs_live.html 2026-09-06 現抓：新式表格拆 span 為「尿素（中小颗粒）」+ td 换行前的獨立格；
+# 去標籤串接後正是 "尿素（中小颗粒）"，與另一格純「尿素」（欄名說明列，非資料列）不混淆。
+
+[[series]]
+key = "fert.cn.spot.urea_baiinfo"
+source = "baiinfo_lead"
+display_name = "尿素 國內市場均價 Urea (百川盈孚日評, CNY/MT)"
+path = "danfeichanye/niaosu"
+value_regex = '尿素市场均价为(\d{3,6})元/吨'
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+lookback_days = 5
+initial_days = 10
+# 2026-09-04 現抓提示句：「9月4日，尿素市场均价为1723元/吨，较上一工作日上涨9元/吨，涨幅0.53%」。
+
+[[series]]
+key = "fert.cn.fut.czce.urea"
+source = "sina_futures"
+display_name = "尿素期貨 Urea Futures 鄭商所主力結算價 (新浪 UR0, CNY/MT)"
+symbol = "UR0"
+field = "settle"
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+lookback_days = 5
+initial_days = 7000
+# 2026-09-06 現抓：UR0 歷史 2019-08-09 起，1716 根日線，最新 2026-09-04 結算 1802.00。
+
+[[series]]
+key = "fert.intl.wb.urea"
+source = "worldbank_pinksheet"
+display_name = "尿素 黑海FOB Urea (World Bank 月度, USD/MT)"
+url = "https://thedocs.worldbank.org/en/doc/74e8be41ceb20fa0da750cda2f6b9e4e-0050012026/related/CMO-Historical-Data-Monthly.xlsx"
+column = "Urea "
+unit = "USD/MT"
+currency = "USD"
+tz = "UTC"
+frequency = "M"
+decimals = 2
+lookback_days = 70
+# column 名稱含尾隨空格「Urea 」，2026-09-06 現場解析核對：800 筆觀測，2026-08 = 390 USD/MT。
+
+[[series]]
+key = "fert.cn.spot.ammonium_nitrate"
+source = "ppi_board"
+display_name = "硝酸銨 Ammonium Nitrate 生意社基准价 (板 14, CNY/MT)"
+board = 14
+commodity = "硝酸铵"
+ppid = 967
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+lookback_days = 3
+
+[[series]]
+key = "fert.cn.spot.melamine"
+source = "ppi_board"
+display_name = "三聚氰胺 Melamine 生意社基准价 (板 14, CNY/MT)"
+board = 14
+commodity = "三聚氰胺"
+ppid = 559
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+lookback_days = 3
+
+[[series]]
+key = "fert.cn.spot.nitric_acid"
+source = "ppi_board"
+display_name = "硝酸 98%濃硝酸 Nitric Acid 生意社基准价 (板 14, CNY/MT)"
+board = 14
+commodity = "硝酸"
+ppid = 723
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+lookback_days = 3
+
+[[series]]
+key = "fert.cn.spot.nitric_acid_cngold"
+source = "cngold_price"
+display_name = "硝酸 工業級98%濃硝酸 Nitric Acid 金投价格网全国参考价 (jiage.cngold.org 日度, CNY/MT)"
+section = "xiaosuan"
+list_id = "4408"
+grade_match = "硝酸的含量:98%"
+daily = true
+title_match = "硝酸"
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+max_pages = 6
+lookback_days = 10
+initial_days = 402
+# 2026-09-04 現抓：唯一行「硝酸｜用途级别:工业级;种类:浓硝酸;硝酸的含量:98%｜1306.67｜（元/吨）」。
+
+# ============================================ 二、磷硫 ==============================================
+
+[[series]]
+key = "fert.cn.spot.sulfuric_acid"
+source = "ppi_board"
+display_name = "硫酸 98%濃硫酸 Sulfuric Acid 生意社基准价 (板 14, CNY/MT)"
+board = 14
+commodity = "硫酸"
+ppid = 236
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+lookback_days = 3
+
+[[series]]
+key = "fert.cn.spot.sulfuric_acid_cngold"
+source = "cngold_price"
+display_name = "硫酸 工業級98%濃硫酸 Sulfuric Acid 金投价格网全国参考价 (jiage.cngold.org 日度, CNY/MT)"
+section = "liusuan"
+list_id = "4377"
+grade_match = "浓硫酸"
+daily = true
+title_match = "硫酸"
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+max_pages = 6
+lookback_days = 10
+initial_days = 402
+# 2026-09-04 現抓：唯一行「硫酸｜合格品;硫酸的质量分数/%≥:98;产品等级:工业级;种类:浓硫酸｜1800.00｜
+# （元/吨）」（原始儲存格內有換行，parse() 去空白後串接為單一字串，grade_match 命中「浓硫酸」）。
+
+[[series]]
+key = "fert.cn.idx.nbs_sulfuric_acid"
+source = "nbs_bulk_price"
+display_name = "硫酸 98% Sulfuric Acid (NBS) 國統局旬報 流通领域重要生产资料市场价格 (旬均價, CNY/MT)"
+product = "硫酸（98%）"
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "I"
+cap_days = 11
+price_type = "assessment"
+decimals = 1
+lookback_days = 40
+# scratchpad/nbs_live.html 2026-09-06 現抓：儲存格拆 span 為「硫酸（」+「98%」+「）」，去標籤串接後
+# 正是 "硫酸（98%）"，與同表另一行「复合肥（硫酸钾复合肥…）」內含的「硫酸」子字串不混淆
+# （nbs_bulk_price 用整格精確比對，非子字串搜尋）。
+
+[[series]]
+key = "fert.intl.wb.phosphate_rock"
+source = "worldbank_pinksheet"
+display_name = "磷礦石 Phosphate Rock (World Bank 月度, USD/MT)"
+url = "https://thedocs.worldbank.org/en/doc/74e8be41ceb20fa0da750cda2f6b9e4e-0050012026/related/CMO-Historical-Data-Monthly.xlsx"
+column = "Phosphate rock"
+unit = "USD/MT"
+currency = "USD"
+tz = "UTC"
+frequency = "M"
+decimals = 2
+lookback_days = 70
+# 磷礦石 board14／catalog 均無中國內貿品項，World Bank 為本書唯一磷礦石來源；2026-09-06 現場解析核對：
+# 800 筆觀測，2026-08 = 170 USD/MT。
+
+[[series]]
+key = "fert.cn.spot.yellow_phosphorus"
+source = "ppi_board"
+display_name = "黃磷 優等品 Yellow Phosphorus 生意社基准价 (板 14, CNY/MT)"
+board = 14
+commodity = "黄磷"
+ppid = 708
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+lookback_days = 3
+
+[[series]]
+key = "fert.cn.spot.yellow_phosphorus_cngold"
+source = "cngold_price"
+display_name = "黃磷 優等品含量≥99.90% Yellow Phosphorus 金投价格网全国参考价 (jiage.cngold.org 日度, CNY/MT)"
+section = "huanglin"
+list_id = "4344"
+grade_match = "99.90"
+daily = true
+title_match = "黄磷"
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+max_pages = 6
+lookback_days = 10
+initial_days = 402
+# 2026-09-04 現抓：唯一行「黄磷｜品级:优等品;在苯中含量%:≥99.90｜28229.33｜（元/吨）」。
+
+[[series]]
+key = "fert.cn.spot.phosphoric_acid"
+source = "ppi_board"
+display_name = "磷酸 工業級85% Phosphoric Acid 生意社基准价 (板 14, CNY/MT)"
+board = 14
+commodity = "磷酸"
+ppid = 709
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+lookback_days = 3
+
+[[series]]
+key = "fert.cn.spot.phosphoric_acid_cngold"
+source = "cngold_price"
+display_name = "磷酸 工業級優等級85% Phosphoric Acid 金投价格网全国参考价 (jiage.cngold.org 日度, CNY/MT)"
+section = "linsuan"
+list_id = "4346"
+grade_match = "H3PO4"
+daily = true
+title_match = "磷酸"
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+max_pages = 6
+lookback_days = 10
+initial_days = 402
+# 2026-09-04 現抓：唯一行「磷酸｜用途级别:工业级;等级:优等级;磷酸(H3PO4)含量:85%｜8500.00｜（元/吨）」。
+
+[[series]]
+key = "fert.cn.spot.map"
+source = "ppi_board"
+display_name = "磷酸一銨 55%粉狀 MAP 生意社基准价 (板 14, CNY/MT)"
+board = 14
+commodity = "磷酸一铵"
+ppid = 785
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+lookback_days = 3
+
+[[series]]
+key = "fert.cn.spot.map_cngold"
+source = "cngold_price"
+display_name = "磷酸一銨 55%粉狀 MAP 金投价格网全国参考价 (jiage.cngold.org 日度, CNY/MT)"
+section = "linsuanyian"
+list_id = "4347"
+grade_match = "55%粉状"
+product_match = "磷酸一铵"
+grade_aliases = ["类别:料浆法;外观:粉状;品级:一等品;质量分数%:≥55%"]
+daily = true
+title_match = "磷酸一铵"
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+max_pages = 6
+lookback_days = 10
+initial_days = 402
+# 2026-09-04 現抓：唯一行「磷酸一铵｜55%粉状｜4210.00｜（元/吨）」。
+# 2026-09-08 歸檔核對：2025-08-01～12-22 的 106 篇明示料漿法、一等品、粉狀、≥55%；
+# 只接受上述完整舊規格，且產品／規格／價格／元噸單位必須在同一列。新格式189日原值不變。
+
+[[series]]
+key = "fert.cn.idx.nbs_map"
+source = "nbs_bulk_price"
+display_name = "磷酸一銨 55% MAP (NBS) 國統局旬報 流通领域重要生产资料市场价格 (旬均價, CNY/MT)"
+product = "磷肥（55%磷酸一铵）"
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "I"
+cap_days = 11
+price_type = "assessment"
+decimals = 1
+lookback_days = 40
+# scratchpad/nbs_live.html 2026-09-06 現抓：儲存格拆 span 為「磷肥（」+「55%磷酸一铵」+「）」，去標籤
+# 串接後正是 "磷肥（55%磷酸一铵）"（NBS 以「磷肥」為品類名，括號內註明具體牌號）。
+
+[[series]]
+key = "fert.cn.spot.map_baiinfo"
+source = "baiinfo_lead"
+display_name = "磷酸一銨 55%粉銨 國內市場均價 MAP (百川盈孚日評, CNY/MT)"
+path = "linfeichanye/linsuanyian"
+value_regex = '磷酸一铵（55%粉铵）市场均价为(\d{3,6})元/吨'
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+lookback_days = 5
+initial_days = 10
+# 2026-09-04 現抓提示句：「9月4日，国内磷酸一铵（55%粉铵）市场均价为4255元/吨，与上一个工作日价格持平」。
+
+[[series]]
+key = "fert.cn.spot.dap_cngold"
+source = "cngold_price"
+display_name = "磷酸二銨 總養分≥64% DAP 金投价格网全国参考价 (jiage.cngold.org 日度, CNY/MT)"
+section = "linsuaneran"
+list_id = "4385"
+grade_match = "64%"
+daily = true
+title_match = "磷酸二铵"
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+max_pages = 6
+lookback_days = 10
+initial_days = 402
+# 2026-09-04 現抓：唯一行「磷酸二铵｜总养分（N+P2O5）的质量分数≥:64%｜4921.88｜（元/吨）」；board14／
+# catalog 均無「磷酸二铵」品項，本檔以 cngold + World Bank 承擔，不建 ppi_board 序列。
+
+[[series]]
+key = "fert.intl.wb.dap"
+source = "worldbank_pinksheet"
+display_name = "磷酸二銨 DAP (World Bank 月度, USD/MT)"
+url = "https://thedocs.worldbank.org/en/doc/74e8be41ceb20fa0da750cda2f6b9e4e-0050012026/related/CMO-Historical-Data-Monthly.xlsx"
+column = "DAP"
+unit = "USD/MT"
+currency = "USD"
+tz = "UTC"
+frequency = "M"
+decimals = 2
+lookback_days = 70
+# 2026-09-06 現場解析核對：716 筆觀測，2026-08 = 793.5 USD/MT。
+
+[[series]]
+key = "fert.intl.wb.tsp"
+source = "worldbank_pinksheet"
+display_name = "磷酸三鈣 TSP (World Bank 月度, USD/MT)"
+url = "https://thedocs.worldbank.org/en/doc/74e8be41ceb20fa0da750cda2f6b9e4e-0050012026/related/CMO-Historical-Data-Monthly.xlsx"
+column = "TSP"
+unit = "USD/MT"
+currency = "USD"
+tz = "UTC"
+frequency = "M"
+decimals = 2
+lookback_days = 70
+# TSP（三重過磷酸鈣）brief 附帶要求的獨立國際序列，board14／catalog 無對應中國內貿品項，只建 World Bank
+# 一檔；2026-09-06 現場解析核對：800 筆觀測，2026-08 = 704.4 USD/MT。
+
+[[series]]
+key = "fert.cn.spot.phosphorus_pentachloride"
+source = "ppi_board"
+display_name = "五氯化磷 Phosphorus Pentachloride 生意社基准价 (板 14, CNY/MT)"
+board = 14
+commodity = "五氯化磷"
+ppid = 1747
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+lookback_days = 3
+
+# ============================================ 三、鉀肥／複合肥 ==============================================
+
+[[series]]
+key = "fert.cn.spot.potassium_chloride"
+source = "ppi_board"
+display_name = "氯化鉀 62%氧化鉀含量 進口牌號 Potassium Chloride 生意社基准价 (板 14, CNY/MT)"
+board = 14
+commodity = "氯化钾(进口)"
+ppid = 759
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+lookback_days = 3
+# board14 只有「氯化钾(进口)」一行（進口牌號），無內貿純氯化鉀行；此檔以進口牌號承擔氯化鉀主錨，
+# display_name 已標明「進口」，日後如板上出現內貿行可另補一檔。
+
+[[series]]
+key = "fert.cn.spot.potassium_chloride_cngold"
+source = "cngold_price"
+display_name = "氯化鉀 62%氧化鉀優等品 Potassium Chloride 金投价格网全国参考价 (jiage.cngold.org 日度, CNY/MT)"
+section = "lvhuajia"
+list_id = "4449"
+grade_match = "62%"
+daily = true
+title_match = "氯化钾"
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+max_pages = 6
+lookback_days = 10
+initial_days = 402
+# 2026-09-04 現抓：唯一行「氯化钾｜氧化钾含量/%≥:62%;等级:优等品;状态:晶体/粉末｜3333.33｜（元/吨）」。
+
+[[series]]
+key = "fert.cn.idx.nbs_potassium_chloride"
+source = "nbs_bulk_price"
+display_name = "氯化鉀 港口62%白色 Potassium Chloride (NBS) 國統局旬報 流通领域重要生产资料市场价格 (旬均價, CNY/MT)"
+product = "钾肥（港口62%白色氯化钾）"
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "I"
+cap_days = 11
+price_type = "assessment"
+decimals = 1
+lookback_days = 40
+# scratchpad/nbs_live.html 2026-09-06 現抓：儲存格拆 span 為「钾肥（」+「港口62%白色氯化钾」+「）」，去
+# 標籤串接後正是 "钾肥（港口62%白色氯化钾）"（NBS 以「钾肥」為品類名，同烧碱／磷肥的括號牌號慣例）。
+
+[[series]]
+key = "fert.intl.wb.potassium_chloride"
+source = "worldbank_pinksheet"
+display_name = "氯化鉀 Potassium Chloride (World Bank 月度, USD/MT)"
+url = "https://thedocs.worldbank.org/en/doc/74e8be41ceb20fa0da750cda2f6b9e4e-0050012026/related/CMO-Historical-Data-Monthly.xlsx"
+column = "Potassium chloride **"
+unit = "USD/MT"
+currency = "USD"
+tz = "UTC"
+frequency = "M"
+decimals = 2
+lookback_days = 70
+# column 名稱含尾隨「 **」（World Bank 附註記號，非資料錯誤）；2026-09-06 現場解析核對：800 筆觀測，
+# 2026-08 = 386.9 USD/MT。
+
+[[series]]
+key = "fert.cn.spot.potassium_sulfate"
+source = "ppi_board"
+display_name = "硫酸鉀 Potassium Sulfate 生意社基准价 (板 14, CNY/MT)"
+board = 14
+commodity = "硫酸钾"
+ppid = 762
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+lookback_days = 3
+
+[[series]]
+key = "fert.cn.spot.potassium_sulfate_cngold"
+source = "cngold_price"
+display_name = "硫酸鉀 氧化鉀≥50%顆粒 Potassium Sulfate 金投价格网全国参考价 (jiage.cngold.org 日度, CNY/MT)"
+section = "liusuanjia"
+list_id = "4348"
+grade_match = "50.00%"
+daily = true
+title_match = "硫酸钾"
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+max_pages = 6
+lookback_days = 10
+initial_days = 402
+# 2026-09-04 現抓：唯一行「硫酸钾｜状态:颗粒;品级:优等品;氧化钾含量/%≥:50.00%;粒度(粒径1.00～4.75mm或
+# 3.35～5.60mm)/%≥:90｜3966.67｜（元/吨）」（原始儲存格內有換行，parse() 去空白後串接）。
+
+[[series]]
+key = "fert.cn.spot.potassium_nitrate"
+source = "ppi_board"
+display_name = "硝酸鉀 Potassium Nitrate 生意社基准价 (板 14, CNY/MT)"
+board = 14
+commodity = "硝酸钾"
+ppid = 1062
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+lookback_days = 3
+# ppid=1062 為 2026-09-06 現抓 board14（detail-1062.html）現場核得，docs/ppi-catalog.json 未收錄此品項
+# （catalog 檔案滯後於板面，非本任務可修改範圍——修 catalog.json 屬另一任務）。
+
+[[series]]
+key = "fert.cn.spot.potassium_carbonate"
+source = "ppi_board"
+display_name = "碳酸鉀 Potassium Carbonate 生意社基准价 (板 14, CNY/MT)"
+board = 14
+commodity = "碳酸钾"
+ppid = 1061
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+lookback_days = 3
+
+[[series]]
+key = "fert.cn.idx.nbs_compound_fertilizer"
+source = "nbs_bulk_price"
+display_name = "複合肥 硫酸鉀型氮磷鉀45% Compound Fertilizer (NBS) 國統局旬報 流通领域重要生产资料市场价格 (旬均價, CNY/MT)"
+product = "复合肥（硫酸钾复合肥，氮磷钾含量45%）"
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "I"
+cap_days = 11
+price_type = "assessment"
+decimals = 1
+lookback_days = 40
+# 複合肥 brief 判定只走 NBS；board14／catalog 均無此品項。scratchpad/nbs_live.html 2026-09-06 現抓：儲存格
+# 拆 span 為「复合肥（硫酸钾复合肥，氮磷钾含量45%」+「）」，去標籤串接後正是本 product 字串；同表另有一
+# 純「复合肥」欄名說明列與「硫酸钾复合肥」單位列，均非本資料格，nbs_bulk_price 用整格精確比對不受影響。
+
+# ============================================ 四、農藥 ==============================================
+
+[[series]]
+key = "fert.cn.idx.nbs_glyphosate"
+source = "nbs_bulk_price"
+display_name = "草甘膦 95%原藥 Glyphosate (NBS) 國統局旬報 流通领域重要生产资料市场价格 (旬均價, CNY/MT)"
+product = "农药（草甘膦，95%原药）"
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "I"
+cap_days = 11
+price_type = "assessment"
+decimals = 1
+lookback_days = 40
+# 草甘膦 brief 判定只走 NBS；board14／catalog 均無此品項（曾疑似命中「草甘膦质量分数≥95%」，該行屬農藥
+# 分類說明欄非資料格，已排除）。scratchpad/nbs_live.html 2026-09-06 現抓：儲存格拆 span 為「农药（」+
+# 「草甘膦，95%<span>」+「原药」+「）」，去標籤串接後正是 "农药（草甘膦，95%原药）"。
+
+# ---- 卓創 sci99 (S4b) ----
+# 用卓創 sci99 早間提示／市場快訊／週評補上多項本書 S4a 段的缺口與companion。全部 navDictId 皆現場核對
+# （产品页 var navDictId），非猜測 columnId。磷酸氫鈣（dcp）、氯化銨、碳酸氫銨（山東）、三氯化磷（pcl3）
+# 四項為本書原本零免費源之缺口；其餘為既有序列（生意社／金投／NBS）之卓創口徑companion。已探但未建欄：
+# 硝酸鉀／硝酸銨（agrimat 產品頁無任何 infocolumn，無按鈕亦無 T-id div）、草甘膦（agrimat 無獨立產品頁，
+# 僅 herbicide 大分類頁混雜農藥品項無法乾淨拆分，NBS 已覆蓋故邊際價值低）、除草劑／殺蟲劑／殺菌劑三個
+# 分類索引頁（budget 內未逐一探測，屬大分類非單一商品，日後如需可另建）。
+
+# 尿素：coalchem.sci99.com/product/urea，navDictId=12247（與brief現場核對一致）。早間提示 tag
+# Te0dbe9b9bee8404d9c52d53ed08efdae，句型「9月3日国内尿素市场均价为1742元/吨」（偶見帶小數，如
+# 「1748.35元/吨」，regex 已容小數）。總 247 篇。
+[[series]]
+key = "fert.cn.spot.urea_sci"
+source = "sci99_infolist"
+display_name = "尿素 中小顆粒 全國市場均價 Urea (卓創 coalchem 早間提示, CNY/MT)"
+host = "https://coalchem.sci99.com"
+product_id = 12247
+tag = "Te0dbe9b9bee8404d9c52d53ed08efdae"
+value_regex = '国内尿素市场均价为(\d{3,5}(?:\.\d{1,2})?)元/吨'
+prev_session = true
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+lookback_days = 10
+initial_days = 402
+# 離線驗證 2026-09-06：page1(20篇) → 16 parsed / 20 titled，0 ParseError（4篇當日敘述無絕對值）。
+
+# 液氨：coalchem.sci99.com/product/synthetic_ammonia，navDictId=12239（與brief「合成氨」猜測id一致，
+# 但頁面實際內容為「液氨」而非合成氨——早間提示標題與句型皆為「液氨市场早间提示」「中国液氨市场均价为
+# 2586元/吨」，故本欄記為既有 fert.cn.spot.ammonia 之卓創companion，而非另建合成氨品項）。tag
+# Td6227c04270749c79ee70b1fce364162，總 247 篇。
+[[series]]
+key = "fert.cn.spot.ammonia_sci"
+source = "sci99_infolist"
+display_name = "液氨 中國市場均價 Liquid Ammonia (卓創 coalchem 早間提示, CNY/MT)"
+host = "https://coalchem.sci99.com"
+product_id = 12239
+tag = "Td6227c04270749c79ee70b1fce364162"
+value_regex = '中国液氨市场均价为(\d{3,5}(?:\.\d{1,2})?)元/吨'
+prev_session = true
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+lookback_days = 10
+initial_days = 402
+# 離線驗證 2026-09-06：page1(20篇) → 20 parsed / 20 titled，0 ParseError。
+
+# 硫酸：agrimat.sci99.com/product/sulfuric_acid，navDictId=12292（與brief猜測一致）。頁面無早間提示，
+# 用「市场快讯」tag T98e70164e8e44ea9bd68621edcc7e85c（逐日多區域貼文：華中／華東／東北／山東／華北／
+# 西北），取山東（既有卓創產能重心區）：search_key="山东地区硫酸" 過濾。句型「山东市场硫磺酸98%主流成交
+# 价格为2700-3000元/吨，矿石酸98%主流成交价格为1630-1700元/吨，冶炼酸98%主流成交价格为1450-1600元/
+# 吨」，取冶炼酸98%（最主流量產牌號）。同日發文、非隔夜。總 1978 篇（含全部區域）。
+[[series]]
+key = "fert.cn.spot.sulfuric_acid_shandong_sci"
+source = "sci99_infolist"
+display_name = "硫酸 冶煉酸98% 山東市場主流成交價 (卓創 agrimat 市場快訊, CNY/MT)"
+host = "https://agrimat.sci99.com"
+product_id = 12292
+tag = "T98e70164e8e44ea9bd68621edcc7e85c"
+search_key = "山东地区硫酸"
+title_regex = '山东地区硫酸市场动态[（(](?P<ymd>\d{8})[）)]'
+value_regex = '冶炼酸98%主流成交价格为(\d{3,5})-(\d{3,5})元/吨'
+prev_session = false
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+lookback_days = 10
+initial_days = 402
+# 離線驗證 2026-09-06：無 search_key 過濾的 page1(20篇，混7區域) → 2 parsed / 2 titled（山東部分），
+# 0 ParseError；加上 search_key 後每日僅回山東一則，比例將接近 1:1。
+
+# 磷礦石：agrimat.sci99.com/product/phosphate_ore，navDictId=12307（brief 未給id，現場核對）。早間提示
+# tag T549e2acc9cc04c7095cbb2bacb784f1a，句型「30%品位磷矿石市场均价1010元/吨」，全國口徑。既有
+# fert.intl.wb.phosphate_rock 為 World Bank 摩洛哥FOB 月度，此欄補中國內貿30%品位日頻companion。
+# 總 247 篇。
+[[series]]
+key = "fert.cn.spot.phosphate_rock_sci"
+source = "sci99_infolist"
+display_name = "磷礦石 30%品位 全國市場均價 Phosphate Rock (卓創 agrimat 早間提示, CNY/MT)"
+host = "https://agrimat.sci99.com"
+product_id = 12307
+tag = "T549e2acc9cc04c7095cbb2bacb784f1a"
+value_regex = '30%品位磷矿石市场均价(\d{3,5}(?:\.\d{1,2})?)元/吨'
+prev_session = true
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+lookback_days = 10
+initial_days = 402
+# 離線驗證 2026-09-06：page1(20篇) → 20 parsed / 20 titled，0 ParseError。
+
+# 黃磷：agrimat.sci99.com/product/yellow_phosphorus，navDictId=12305（brief未給id，現場核對）。早間
+# 提示 tag Ta12c4126655d48929c394464bf01ffad，句型「国内黄磷市场均价27491.67元/吨」（恆帶2位小數）。
+# 總 247 篇。
+[[series]]
+key = "fert.cn.spot.yellow_phosphorus_sci"
+source = "sci99_infolist"
+display_name = "黃磷 優等品 國內市場均價 Yellow Phosphorus (卓創 agrimat 早間提示, CNY/MT)"
+host = "https://agrimat.sci99.com"
+product_id = 12305
+tag = "Ta12c4126655d48929c394464bf01ffad"
+value_regex = '国内黄磷市场均价(\d{4,7}(?:\.\d{1,2})?)元/吨'
+prev_session = true
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+lookback_days = 10
+initial_days = 402
+# 離線驗證 2026-09-06：page1(20篇) → 20 parsed / 20 titled，0 ParseError。
+
+# 磷酸：agrimat.sci99.com/product/phosphoric_acid，navDictId=12308（brief未給id，現場核對）。早間提示
+# tag Tf1aeb663a7584c029cb53f9b4e9b8627 混「磷酸市场早间提示」（熱法磷酸，全國口徑）與「湿法磷酸市场
+# 早间提示」（西南濕法磷酸）兩則，title_regex 用 ^ 錨定行首排除濕法磷酸（其標題含「磷酸市场早间提示」
+# 子字串）。句型「国内磷酸市场均价8480元/吨」。總 423 篇（兩品項合計）。
+[[series]]
+key = "fert.cn.spot.phosphoric_acid_sci"
+source = "sci99_infolist"
+display_name = "磷酸 工業級85%熱法 國內市場均價 Phosphoric Acid (卓創 agrimat 早間提示, CNY/MT)"
+host = "https://agrimat.sci99.com"
+product_id = 12308
+tag = "Tf1aeb663a7584c029cb53f9b4e9b8627"
+title_regex = '^磷酸市场早间提示[（(](?P<ymd>\d{8})[）)]'
+value_regex = '国内磷酸市场均价(\d{3,6}(?:\.\d{1,2})?)元/吨'
+prev_session = true
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+lookback_days = 10
+initial_days = 402
+# 離線驗證 2026-09-06：page1(20篇，熱法／濕法交錯) → 10 parsed / 10 titled（僅計^錨定命中的熱法磷酸），
+# 0 ParseError。
+
+# 磷酸一銨：agrimat.sci99.com/product/map，navDictId=12241（brief未給id，現場核對）。頁面無早間提示，
+# 只有週評 tag Tb0960d26ada44dcd983d94029b9413ca，句型隨措辭略異：「磷酸一铵55%粉全国市场均价4241.25
+# 元/吨」（兩種語序皆含此固定片語，regex 已去除「本周」前綴依賴）。總 50 篇（週度）。
+[[series]]
+key = "fert.cn.spot.map_sci"
+source = "sci99_infolist"
+display_name = "磷酸一銨 55%粉 全國市場均價 MAP (卓創 agrimat 週評, CNY/MT)"
+host = "https://agrimat.sci99.com"
+product_id = 12241
+tag = "Tb0960d26ada44dcd983d94029b9413ca"
+title_regex = '磷酸一铵周评：.*?[（(](?P<y>\d{4})\d{4}-(?P<m>\d{2})(?P<d>\d{2})[）)]'
+value_regex = '磷酸一铵55%粉全国市场均价(\d{3,6}(?:\.\d{1,2})?)元/吨'
+prev_session = false
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "W"
+decimals = 2
+lookback_days = 20
+initial_days = 402
+# 離線驗證 2026-09-06：page1(20篇) → 20 parsed / 20 titled，0 ParseError。
+
+# 磷酸二銨：agrimat.sci99.com/product/dap，navDictId=12240（brief未給id，現場核對）。頁面無早間提示，
+# 只有週評 tag T1d81aa6fb2c04f548734207ae242375f，句型有兩種措辭：「磷酸二铵64%市场均价4935.63元/吨」
+# 或「64%二铵市场均价4453.13元/吨」，regex 用交替涵蓋。總 50 篇（週度）。既有 fert.cn.spot.dap_cngold
+# 為全國參考價，此欄為卓創口徑companion。
+[[series]]
+key = "fert.cn.spot.dap_sci"
+source = "sci99_infolist"
+display_name = "磷酸二銨 64% 全國市場均價 DAP (卓創 agrimat 週評, CNY/MT)"
+host = "https://agrimat.sci99.com"
+product_id = 12240
+tag = "T1d81aa6fb2c04f548734207ae242375f"
+title_regex = '磷酸二铵周评：.*?[（(](?P<y>\d{4})\d{4}-(?P<m>\d{2})(?P<d>\d{2})[）)]'
+value_regex = '(?:磷酸二铵64%市场均价|64%二铵市场均价)(\d{3,6}(?:\.\d{1,2})?)元/吨'
+prev_session = false
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "W"
+decimals = 2
+lookback_days = 20
+initial_days = 402
+# 離線驗證 2026-09-06：page1(20篇) → 20 parsed / 20 titled，0 ParseError。
+
+# 磷酸氫鈣（DCP，飼料級）：agrimat.sci99.com/product/calcium_hydrogen_phosphate，navDictId=12311
+# （與brief猜測一致）。早間提示 tag T43f95d08d22f4196b810f028bd09c9dc，句型「饲料级17%粉磷酸氢钙市场
+# 价格稳定，均价3781.25元/吨」（漲跌時中段措辭改變，故 regex 用寬鬆連接詞涵蓋「稳定/上涨/下跌」等）。
+# 總 247 篇。本書原無磷酸氫鈣任何免費源（board14／catalog／NBS 均無此品項）。
+[[series]]
+key = "fert.cn.spot.dcp_sci"
+source = "sci99_infolist"
+display_name = "磷酸氫鈣 飼料級17%粉 國內市場均價 DCP (卓創 agrimat 早間提示, CNY/MT)"
+host = "https://agrimat.sci99.com"
+product_id = 12311
+tag = "T43f95d08d22f4196b810f028bd09c9dc"
+value_regex = '饲料级17%粉磷酸氢钙[^\d]{0,20}均价(\d{3,6}(?:\.\d{1,2})?)元/吨'
+prev_session = true
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+lookback_days = 10
+initial_days = 402
+# 離線驗證 2026-09-06：page1(20篇) → 20 parsed / 20 titled，0 ParseError。
+
+# 氯化鉀：agrimat.sci99.com/product/potassium_chloride，navDictId=12246（brief未給id，現場核對）。頁面
+# 無按鈕分頁，早間提示 tag 由 div 文字比對取得 T588a39c536d141b187e89c1104fbcc51。句型「中国进口62%白钾
+# 市场均价（参考价）3060.00元/吨」，與既有 fert.cn.spot.potassium_chloride（board14 進口牌號）同為進口
+# 口徑，独立成卓創companion。總 247 篇。
+[[series]]
+key = "fert.cn.spot.potassium_chloride_sci"
+source = "sci99_infolist"
+display_name = "氯化鉀 進口62%白鉀 全國市場均價 Potassium Chloride (卓創 agrimat 早間提示, CNY/MT)"
+host = "https://agrimat.sci99.com"
+product_id = 12246
+tag = "T588a39c536d141b187e89c1104fbcc51"
+value_regex = '(?:中国|国内)进口62%白钾市场均价（参考价）(\d{3,6}(?:\.\d{1,2})?)元/吨'
+# 2026-09-08 核對：僅加入「国内进口」同口徑措辭；「国内主要港口」不屬於全國進口均價。
+prev_session = true
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+lookback_days = 10
+initial_days = 402
+# 離線驗證 2026-09-06：page1(20篇) → 20 parsed / 20 titled，0 ParseError。
+
+# 硫酸鉀：agrimat.sci99.com/product/potassium_sulfate，navDictId=12243（brief未給id，現場核對）。無早間
+# 提示，用「本网观察」日度報告 tag Tb05e9677e37d4de7adfc4a6f8e980085（同日發文），句型「国内52%粉硫酸钾
+# 市场成交意向均价4075.00元/吨」。總 247 篇。
+[[series]]
+key = "fert.cn.spot.potassium_sulfate_sci"
+source = "sci99_infolist"
+display_name = "硫酸鉀 52%粉 國內市場成交意向均價 Potassium Sulfate (卓創 agrimat 日度報告, CNY/MT)"
+host = "https://agrimat.sci99.com"
+product_id = 12243
+tag = "Tb05e9677e37d4de7adfc4a6f8e980085"
+title_regex = '硫酸钾市场价格评估日度报告[（(](?P<ymd>\d{8})[）)]'
+value_regex = '国内52%粉硫酸钾市场成交意向均价(\d{3,6}(?:\.\d{1,2})?)元/吨'
+prev_session = false
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+lookback_days = 10
+initial_days = 402
+# 離線驗證 2026-09-06：page1(20篇) → 20 parsed / 20 titled，0 ParseError。
+
+# 複合肥（硫基45% NPK15-15-15）：agrimat.sci99.com/product/compound_fertilizer，navDictId=12237
+# （brief未給id，現場核對）。早間提示 tag T37b7c1672a6748919f614ab89b5f05c2，句型「45%S（15-15-15）
+# 工厂出厂均价3418.33元/吨」，與既有 fert.cn.idx.nbs_compound_fertilizer（NBS旬報硫酸鉀型45%）同一
+# 牌號家族，独立成卓創companion。總 247 篇。
+[[series]]
+key = "fert.cn.spot.compound_fertilizer_sci"
+source = "sci99_infolist"
+display_name = "複合肥 硫基45%（15-15-15） 工廠出廠均價 Compound Fertilizer (卓創 agrimat 早間提示, CNY/MT)"
+host = "https://agrimat.sci99.com"
+product_id = 12237
+tag = "T37b7c1672a6748919f614ab89b5f05c2"
+value_regex = '45%S（15-15-15）工厂出厂均价(\d{3,6}(?:\.\d{1,2})?)元/吨'
+prev_session = true
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+lookback_days = 10
+initial_days = 402
+# 離線驗證 2026-09-06：page1(20篇) → 20 parsed / 20 titled，0 ParseError。
+
+# 氯化銨（干銨）：agrimat.sci99.com/product/ammonium_chloride，navDictId=12245（brief未給id，現場核對）。
+# 早間提示欄僅敘述性文字（涨跌互现、無絕對值，不可用），改用「市场快讯」tag
+# Tdbb94ea4791b41c58443eda9e662549c，句型「氯化铵干铵华东及华中市场主流成交价格为450-530元/吨」，約
+# 週兩更（週二／週三前後）。總 102 篇。本書原無氯化銨任何免費源（board14／catalog 均無此品項，見檔頭）。
+[[series]]
+key = "fert.cn.spot.ammonium_chloride_sci"
+source = "sci99_infolist"
+display_name = "氯化銨 干銨 華東華中市場主流成交價 Ammonium Chloride (卓創 agrimat 市場快訊, CNY/MT)"
+host = "https://agrimat.sci99.com"
+product_id = 12245
+tag = "Tdbb94ea4791b41c58443eda9e662549c"
+title_regex = '华东及华中氯化铵市场动态[（(](?P<ymd>\d{8})[）)]'
+value_regex = '氯化铵干铵华东及华中市场主流成交价格为(\d{2,5})-(\d{2,5})元/吨'
+prev_session = false
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "W"
+decimals = 2
+lookback_days = 20
+initial_days = 402
+# 離線驗證 2026-09-06：page1(20篇) → 20 parsed / 20 titled，0 ParseError。
+
+# 碳酸氫銨：agrimat.sci99.com/product/ammonium_bicarbonate，navDictId=12251（brief未給id，現場核對）。
+# 無早間提示，用「市场快讯」tag Ta40439f62bb34486875963f777ec0e4a（山東逐日貼文），句型「碳酸氢铵山东
+# 市场主流成交价格为530-560元/吨」。總 247 篇（近逐日）。本書原無碳酸氫銨免費來源（board14 現抓已下架，
+# 見檔頭），此欄補上山東區域深史。
+[[series]]
+key = "fert.cn.spot.ammonium_bicarbonate_shandong_sci"
+source = "sci99_infolist"
+display_name = "碳酸氫銨 山東市場主流成交價 Ammonium Bicarbonate (卓創 agrimat 市場快訊, CNY/MT)"
+host = "https://agrimat.sci99.com"
+product_id = 12251
+tag = "Ta40439f62bb34486875963f777ec0e4a"
+title_regex = '山东碳酸氢铵市场动态[（(](?P<ymd>\d{8})[）)]'
+value_regex = '碳酸氢铵山东市场主流成交价格为(\d{3,5})-(\d{3,5})元/吨'
+prev_session = false
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+lookback_days = 10
+initial_days = 402
+# 離線驗證 2026-09-06：page1(20篇) → 20 parsed / 20 titled，0 ParseError。
+
+# 三聚氰胺：agrimat.sci99.com/product/melamine，navDictId=12250（brief未給id，現場核對）。早間提示 tag
+# T7f3064ebfa4f4f4c86c5b80961e51ab0，句型「9月3日全国市场均价为5881元/吨」。總 247 篇。
+[[series]]
+key = "fert.cn.spot.melamine_sci"
+source = "sci99_infolist"
+display_name = "三聚氰胺 全國市場均價 Melamine (卓創 agrimat 早間提示, CNY/MT)"
+host = "https://agrimat.sci99.com"
+product_id = 12250
+tag = "T7f3064ebfa4f4f4c86c5b80961e51ab0"
+value_regex = '全国市场均价为(\d{3,6}(?:\.\d{1,2})?)元/吨'
+prev_session = true
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+lookback_days = 10
+initial_days = 402
+# 離線驗證 2026-09-06：page1(20篇) → 20 parsed / 20 titled，0 ParseError。
+
+# 硝酸：ioc.sci99.com/product/nitric_acid，navDictId=12298（brief給的host猜測ioc正確，id現場核對）。
+# 早間提示欄為業者情緒調研敘述（「90%业者认为…」），無絕對值不可用；改用「市场快讯」tag
+# T17c647f3a6d4441892963f10ab3ee093（逐日多區域：山東／河南／東北／安徽／西北），取山東：
+# search_key="山东硝酸" 過濾。句型「山东浓硝酸市场主流承兑成交价格参考1450-1550元/吨」。總 1483 篇
+# （含全部區域）。
+[[series]]
+key = "fert.cn.spot.nitric_acid_shandong_sci"
+source = "sci99_infolist"
+display_name = "硝酸 濃硝酸 山東市場主流承兌成交價 Nitric Acid (卓創 ioc 市場快訊, CNY/MT)"
+host = "https://ioc.sci99.com"
+product_id = 12298
+tag = "T17c647f3a6d4441892963f10ab3ee093"
+search_key = "山东硝酸"
+title_regex = '山东硝酸市场动态[（(](?P<ymd>\d{8})[）)]'
+value_regex = '山东浓硝酸市场主流承兑成交价格参考(\d{3,5})-(\d{3,5})元/吨'
+prev_session = false
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+lookback_days = 10
+initial_days = 402
+# 離線驗證 2026-09-06：無 search_key 過濾的 page1(20篇，混5區域) → 4 parsed / 4 titled（山東部分），
+# 0 ParseError；加上 search_key 後每日僅回山東一則。
+
+# 三氯化磷（PCl3）：agrimat.sci99.com/product/phosphorus_trichloride，navDictId=12316（brief未給id，
+# 現場核對）。早間提示 tag T1130c75ab67e4abf98f1aab1f3089809 為「含磷中间体」混合欄（三氯化磷／三氯氧磷
+# 交替出現，同日常僅提其中一項），句型「上一工作日三氯化磷市场价格7100-7250元/吨」（僅日提及三氯化磷時
+# 才有此句，另一半日子僅提三氯氧磷、value_regex 自然不命中、記為警告非錯誤）。總 247 篇。本書原無三氯化
+# 磷免費源（board14／catalog 均無此品項，僅同族磷酸酯類的五氯化磷已建；三氯化磷為另一化合物）。
+[[series]]
+key = "fert.cn.spot.pcl3_sci"
+source = "sci99_infolist"
+display_name = "三氯化磷 國內市場價 PCl3 (卓創 agrimat 早間提示, CNY/MT)"
+host = "https://agrimat.sci99.com"
+product_id = 12316
+tag = "T1130c75ab67e4abf98f1aab1f3089809"
+value_regex = '上一工作日三氯化磷市场价格(\d{3,6})-(\d{3,6})元/吨'
+prev_session = true
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+lookback_days = 10
+initial_days = 402
+# 離線驗證 2026-09-06：page1(20篇，含磷中間體混合欄) → 10 parsed / 20 titled，0 ParseError（10篇該日
+# 僅提三氯氧磷、value_regex 不命中，記為警告，符合 adapter 設計）。
+
+# total fert.* series: 55

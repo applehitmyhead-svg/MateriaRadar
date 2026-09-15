@@ -1,0 +1,1981 @@
+{
+ "categories": [
+  {
+   "key": "refining",
+   "zh": "炼油与馏分",
+   "en": "Refining & Distillates",
+   "parent": "",
+   "description": "Crude oil backbone at the left of the poster: atmospheric/vacuum distillation, ethylene cracker feed, aromatics extraction, catalytic cracker and fuel products (orange/yellow boxes)."
+  },
+  {
+   "key": "ethylene_chain",
+   "zh": "乙烯产业链",
+   "en": "Ethylene Chain",
+   "parent": "",
+   "description": "Light-blue band across rows 1: ethylene and all its derivatives (PE grades, EO/MEG tree, EDC/VCM/PVC, VAM/EVA, alpha-olefins)."
+  },
+  {
+   "key": "propylene_chain",
+   "zh": "丙烯产业链",
+   "en": "Propylene Chain",
+   "parent": "",
+   "description": "Orange band in row 2: propylene and derivatives (PP, ACN tree, oxo alcohols and plasticizer esters, PO tree, IPA tree, nylon-66 precursors)."
+  },
+  {
+   "key": "c4_chain",
+   "zh": "碳四产业链",
+   "en": "C4 Chain",
+   "parent": "",
+   "description": "Purple band in row 3: mixed C4, butenes, isobutylene derivatives, butadiene and the synthetic rubber family (SBR/SBL/SBS/BR/CR/NBR)."
+  },
+  {
+   "key": "c5_chain",
+   "zh": "碳五产业链",
+   "en": "C5 Chain",
+   "parent": "",
+   "description": "Small green band: cracker C5 cut to petroleum resin."
+  },
+  {
+   "key": "aromatics",
+   "zh": "芳烃",
+   "en": "Aromatics",
+   "parent": "",
+   "description": "BTX complex fed by reformed gasoline via aromatics extraction; split by the chart into xylene (pink), toluene (yellow) and benzene (green) bands."
+  },
+  {
+   "key": "xylene_chain",
+   "zh": "二甲苯链",
+   "en": "Xylene Chain",
+   "parent": "aromatics",
+   "description": "Pink band: mixed xylene to OX/MX/PX and to PA, PIA, PTA, DMT and phthalate plasticizers."
+  },
+  {
+   "key": "polyester",
+   "zh": "聚酯",
+   "en": "Polyester Band",
+   "parent": "xylene_chain",
+   "description": "Polyester sub-band on tile r3c3: PTA/DMT + MEG to polyester chip, bottle chips, filament and staple fibre."
+  },
+  {
+   "key": "toluene_chain",
+   "zh": "甲苯链",
+   "en": "Toluene Chain",
+   "parent": "aromatics",
+   "description": "Yellow band: toluene to TNT, DNT/TDI, benzoic acid, p-toluenesulfonic acid, p-cresol."
+  },
+  {
+   "key": "benzene_chain",
+   "zh": "纯苯链",
+   "en": "Benzene Chain",
+   "parent": "aromatics",
+   "description": "Green band: benzene to EB/SM/PS, cyclohexane-caprolactam-nylon, aniline-MDI, maleic anhydride-BDO-THF, cumene-phenol/acetone-BPA."
+  }
+ ],
+ "products": [
+  {
+   "en": "Crude Oil",
+   "zh_cn": "原油",
+   "zh_tw": "原油",
+   "category": "refining",
+   "stage": "feedstock"
+  },
+  {
+   "en": "Naphtha",
+   "zh_cn": "石脑油",
+   "zh_tw": "輕油（石油腦）",
+   "category": "refining",
+   "stage": "feedstock",
+   "upstream": [
+    "Crude Oil"
+   ],
+   "notes": "Via atmospheric & vacuum distillation. Taiwan CPC vocabulary is 輕油."
+  },
+  {
+   "en": "Diesel",
+   "zh_cn": "柴油",
+   "zh_tw": "柴油",
+   "category": "refining",
+   "stage": "end_use",
+   "upstream": [
+    "Crude Oil",
+    "Heavy Distillate Oil"
+   ],
+   "notes": "Two boxes on chart: distillation product and catalytic-cracker product; merged."
+  },
+  {
+   "en": "Kerosene",
+   "zh_cn": "煤油",
+   "zh_tw": "煤油",
+   "category": "refining",
+   "stage": "end_use",
+   "upstream": [
+    "Crude Oil"
+   ]
+  },
+  {
+   "en": "Reformed Gasoline",
+   "zh_cn": "重整汽油",
+   "zh_tw": "重組汽油",
+   "category": "refining",
+   "stage": "intermediate",
+   "upstream": [
+    "Crude Oil"
+   ],
+   "notes": "Feeds aromatics extraction. zh_tw 重組汽油 is best-effort (CPC also says 重組油)."
+  },
+  {
+   "en": "Heavy Distillate Oil",
+   "zh_cn": "重质馏分油",
+   "zh_tw": "重質餾分油",
+   "category": "refining",
+   "stage": "intermediate",
+   "upstream": [
+    "Crude Oil"
+   ],
+   "notes": "Feeds catalytic cracker."
+  },
+  {
+   "en": "N-Paraffin",
+   "zh_cn": "正构烷烃",
+   "zh_tw": "正構烷烴",
+   "category": "refining",
+   "stage": "intermediate",
+   "notes": "Chart prints 直链烷烃; mainland trade usually says 正构烷烃."
+  },
+  {
+   "en": "Fuel Gas",
+   "zh_cn": "燃料气",
+   "zh_tw": "燃料氣",
+   "category": "refining",
+   "stage": "end_use",
+   "upstream": [
+    "Heavy Distillate Oil"
+   ],
+   "notes": "Catalytic cracker product."
+  },
+  {
+   "en": "Gasoline",
+   "zh_cn": "汽油",
+   "zh_tw": "汽油",
+   "category": "refining",
+   "stage": "end_use",
+   "upstream": [
+    "Heavy Distillate Oil"
+   ]
+  },
+  {
+   "en": "Fuel Oil",
+   "zh_cn": "燃料油",
+   "zh_tw": "燃料油",
+   "category": "refining",
+   "stage": "end_use",
+   "upstream": [
+    "Heavy Distillate Oil"
+   ]
+  },
+  {
+   "en": "Liquefied Petroleum Gas",
+   "abbrev": "LPG",
+   "zh_cn": "液化气（液化石油气）",
+   "zh_tw": "液化石油氣",
+   "category": "refining",
+   "stage": "end_use",
+   "upstream": [
+    "Heavy Distillate Oil"
+   ],
+   "notes": "Chart spells 'Liquified' as printed."
+  },
+  {
+   "en": "Mixed Carbon 4",
+   "abbrev": "C4",
+   "zh_cn": "混合碳四",
+   "zh_tw": "混合碳四",
+   "category": "c4_chain",
+   "stage": "feedstock",
+   "upstream": [
+    "Naphtha"
+   ],
+   "notes": "Ethylene cracker co-product."
+  },
+  {
+   "en": "Carbon 5",
+   "abbrev": "C5",
+   "zh_cn": "碳五（裂解碳五）",
+   "zh_tw": "碳五",
+   "category": "c5_chain",
+   "stage": "feedstock",
+   "upstream": [
+    "Naphtha"
+   ],
+   "notes": "Ethylene cracker co-product."
+  },
+  {
+   "en": "Ethylene",
+   "zh_cn": "乙烯",
+   "zh_tw": "乙烯",
+   "category": "ethylene_chain",
+   "stage": "primary",
+   "upstream": [
+    "Naphtha"
+   ]
+  },
+  {
+   "en": "Acetaldehyde",
+   "zh_cn": "乙醛",
+   "zh_tw": "乙醛",
+   "category": "ethylene_chain",
+   "stage": "intermediate",
+   "upstream": [
+    "Ethylene"
+   ]
+  },
+  {
+   "en": "Ethyl Acetate",
+   "abbrev": "EA",
+   "zh_cn": "醋酸乙酯",
+   "zh_tw": "醋酸乙酯",
+   "category": "ethylene_chain",
+   "stage": "intermediate",
+   "upstream": [
+    "Acetaldehyde"
+   ],
+   "notes": "Solvent end product per chart; 生意社 also lists as 乙酸乙酯."
+  },
+  {
+   "en": "Ethylene Dichloride",
+   "abbrev": "EDC",
+   "zh_cn": "二氯乙烷",
+   "zh_tw": "二氯乙烷",
+   "category": "ethylene_chain",
+   "stage": "intermediate",
+   "upstream": [
+    "Ethylene"
+   ]
+  },
+  {
+   "en": "Vinyl Chloride Monomer",
+   "abbrev": "VCM",
+   "zh_cn": "氯乙烯",
+   "zh_tw": "氯乙烯",
+   "category": "ethylene_chain",
+   "stage": "intermediate",
+   "upstream": [
+    "Ethylene Dichloride"
+   ]
+  },
+  {
+   "en": "Polyvinyl Chloride",
+   "abbrev": "PVC",
+   "zh_cn": "聚氯乙烯",
+   "zh_tw": "聚氯乙烯",
+   "category": "ethylene_chain",
+   "stage": "polymer",
+   "upstream": [
+    "Vinyl Chloride Monomer"
+   ]
+  },
+  {
+   "en": "High-Density Polyethylene",
+   "abbrev": "HDPE",
+   "zh_cn": "高密度聚乙烯",
+   "zh_tw": "高密度聚乙烯",
+   "category": "ethylene_chain",
+   "stage": "polymer",
+   "upstream": [
+    "Ethylene"
+   ]
+  },
+  {
+   "en": "Low-Density Polyethylene",
+   "abbrev": "LDPE",
+   "zh_cn": "低密度聚乙烯",
+   "zh_tw": "低密度聚乙烯",
+   "category": "ethylene_chain",
+   "stage": "polymer",
+   "upstream": [
+    "Ethylene"
+   ]
+  },
+  {
+   "en": "Linear Low-Density Polyethylene",
+   "abbrev": "LLDPE",
+   "zh_cn": "线性低密度聚乙烯",
+   "zh_tw": "線性低密度聚乙烯",
+   "category": "ethylene_chain",
+   "stage": "polymer",
+   "upstream": [
+    "Ethylene"
+   ]
+  },
+  {
+   "en": "Ethylene Oxide",
+   "abbrev": "EO",
+   "zh_cn": "环氧乙烷",
+   "zh_tw": "環氧乙烷",
+   "category": "ethylene_chain",
+   "stage": "intermediate",
+   "upstream": [
+    "Ethylene"
+   ]
+  },
+  {
+   "en": "Ethanol",
+   "zh_cn": "乙醇",
+   "zh_tw": "乙醇",
+   "category": "ethylene_chain",
+   "stage": "intermediate",
+   "upstream": [
+    "Ethylene"
+   ]
+  },
+  {
+   "en": "Ethylene Carbonate",
+   "abbrev": "EC",
+   "zh_cn": "碳酸乙烯酯",
+   "zh_tw": "碳酸乙烯酯",
+   "category": "ethylene_chain",
+   "stage": "intermediate",
+   "upstream": [
+    "Ethylene Oxide"
+   ]
+  },
+  {
+   "en": "Mono-Ethylene Glycol",
+   "abbrev": "MEG",
+   "zh_cn": "乙二醇",
+   "zh_tw": "乙二醇",
+   "category": "ethylene_chain",
+   "stage": "intermediate",
+   "upstream": [
+    "Ethylene Oxide"
+   ],
+   "notes": "Mainland futures (郑商所 EG) and 生意社 both quote 乙二醇."
+  },
+  {
+   "en": "Ethoxylates",
+   "abbrev": "AEO",
+   "zh_cn": "乙氧基化物",
+   "zh_tw": "乙氧基化物",
+   "category": "ethylene_chain",
+   "stage": "intermediate",
+   "upstream": [
+    "Ethylene Oxide"
+   ],
+   "notes": "Chinese names best-effort; niche surfactant intermediates."
+  },
+  {
+   "en": "Ethanolamine",
+   "zh_cn": "乙醇胺",
+   "zh_tw": "乙醇胺",
+   "category": "ethylene_chain",
+   "stage": "intermediate",
+   "upstream": [
+    "Ethylene Oxide"
+   ]
+  },
+  {
+   "en": "Ethylene Glycol Ethers",
+   "zh_cn": "乙二醇醚",
+   "zh_tw": "乙二醇醚",
+   "category": "ethylene_chain",
+   "stage": "intermediate",
+   "upstream": [
+    "Ethylene Oxide"
+   ]
+  },
+  {
+   "en": "1,3-Propanediol",
+   "abbrev": "PDO",
+   "zh_cn": "1,3-丙二醇",
+   "zh_tw": "1,3-丙二醇",
+   "category": "ethylene_chain",
+   "stage": "intermediate",
+   "upstream": [
+    "Ethylene Oxide"
+   ]
+  },
+  {
+   "en": "Triethylene Glycol",
+   "abbrev": "TEG",
+   "zh_cn": "三甘醇",
+   "zh_tw": "三乙二醇",
+   "category": "ethylene_chain",
+   "stage": "intermediate",
+   "upstream": [
+    "Ethylene Oxide"
+   ]
+  },
+  {
+   "en": "Diethylene Glycol",
+   "abbrev": "DEG",
+   "zh_cn": "二甘醇",
+   "zh_tw": "二乙二醇",
+   "category": "ethylene_chain",
+   "stage": "intermediate",
+   "upstream": [
+    "Ethylene Oxide"
+   ],
+   "notes": "Mainland trade says 二甘醇, Taiwan 二乙二醇."
+  },
+  {
+   "en": "Polyethylene Glycol",
+   "abbrev": "PEG",
+   "zh_cn": "聚乙二醇",
+   "zh_tw": "聚乙二醇",
+   "category": "ethylene_chain",
+   "stage": "polymer",
+   "upstream": [
+    "Ethylene Oxide"
+   ]
+  },
+  {
+   "en": "Vinyl Acetate Monomer",
+   "abbrev": "VAM",
+   "zh_cn": "醋酸乙烯",
+   "zh_tw": "醋酸乙烯酯",
+   "category": "ethylene_chain",
+   "stage": "intermediate",
+   "upstream": [
+    "Ethylene"
+   ]
+  },
+  {
+   "en": "Ethylene-Vinyl Acetate Copolymer",
+   "abbrev": "EVA",
+   "zh_cn": "EVA（乙烯-醋酸乙烯共聚物）",
+   "zh_tw": "EVA樹脂",
+   "category": "ethylene_chain",
+   "stage": "polymer",
+   "upstream": [
+    "Ethylene",
+    "Vinyl Acetate Monomer"
+   ]
+  },
+  {
+   "en": "Alpha-Olefins",
+   "abbrev": "AO",
+   "zh_cn": "α-烯烃",
+   "zh_tw": "α-烯烴",
+   "category": "ethylene_chain",
+   "stage": "intermediate",
+   "upstream": [
+    "Ethylene"
+   ]
+  },
+  {
+   "en": "Poly Alpha Olefin",
+   "abbrev": "PAO",
+   "zh_cn": "聚α-烯烃",
+   "zh_tw": "聚α-烯烴",
+   "category": "ethylene_chain",
+   "stage": "polymer",
+   "upstream": [
+    "Alpha-Olefins"
+   ]
+  },
+  {
+   "en": "Alpha-Olefin Sulfonate",
+   "abbrev": "AOS",
+   "zh_cn": "α-烯基磺酸盐",
+   "zh_tw": "α-烯烴磺酸鹽",
+   "category": "ethylene_chain",
+   "stage": "intermediate",
+   "upstream": [
+    "Alpha-Olefins"
+   ],
+   "notes": "Surfactant; zh_tw best-effort."
+  },
+  {
+   "en": "Linear Alkyl Benzene",
+   "abbrev": "LAB",
+   "zh_cn": "直链烷基苯",
+   "zh_tw": "直鏈烷基苯",
+   "category": "ethylene_chain",
+   "stage": "intermediate",
+   "upstream": [
+    "Alpha-Olefins"
+   ],
+   "notes": "Chart prints 线性烷基苯; mainland trade says 直链烷基苯. Distinct from the generic Alkylbenzene box in the benzene band."
+  },
+  {
+   "en": "Ethylene-Propylene Rubber",
+   "abbrev": "EPR/EPDM",
+   "zh_cn": "乙丙橡胶",
+   "zh_tw": "乙丙橡膠",
+   "category": "ethylene_chain",
+   "stage": "polymer",
+   "upstream": [
+    "Ethylene",
+    "Propylene"
+   ]
+  },
+  {
+   "en": "Antifreeze",
+   "zh_cn": "防冻液",
+   "zh_tw": "防凍劑",
+   "category": "ethylene_chain",
+   "stage": "end_use",
+   "upstream": [
+    "Mono-Ethylene Glycol"
+   ],
+   "notes": "Chart prints 防冻剂."
+  },
+  {
+   "en": "Alkyd Resin",
+   "zh_cn": "醇酸树脂",
+   "zh_tw": "醇酸樹脂",
+   "category": "ethylene_chain",
+   "stage": "polymer",
+   "upstream": [
+    "Mono-Ethylene Glycol"
+   ]
+  },
+  {
+   "en": "Polyethylene Terephthalate",
+   "abbrev": "PET",
+   "zh_cn": "聚对苯二甲酸乙二酯（PET）",
+   "zh_tw": "聚對苯二甲酸乙二酯",
+   "category": "polyester",
+   "stage": "polymer",
+   "upstream": [
+    "Mono-Ethylene Glycol"
+   ],
+   "notes": "Blue box on tile r1c3 fed from MEG; the polyester band separately draws 'Polyester Chip (PET) 聚酯切片' — kept as two entries because trade quotes 聚酯切片 separately."
+  },
+  {
+   "en": "Paints & Coatings",
+   "zh_cn": "涂料",
+   "zh_tw": "塗料",
+   "category": "ethylene_chain",
+   "stage": "end_use",
+   "upstream": [
+    "Mono-Ethylene Glycol",
+    "Ethylene Glycol Ethers",
+    "Purified Isophthalic Acid",
+    "Acrylic Ester",
+    "Propylene Glycol Ethers"
+   ],
+   "notes": "Merged from 4 boxes: 'Paints & Coatings 涂料和油漆' (r1c3), two 'Coating 涂料' boxes (r2c3), 'Coating' (r3c3)."
+  },
+  {
+   "en": "Poly(Trimethylene Terephthalate)",
+   "abbrev": "PTT",
+   "zh_cn": "PTT（聚对苯二甲酸丙二醇酯）",
+   "zh_tw": "PTT聚酯",
+   "category": "ethylene_chain",
+   "stage": "polymer",
+   "upstream": [
+    "1,3-Propanediol"
+   ]
+  },
+  {
+   "en": "Plasticizers",
+   "zh_cn": "增塑剂",
+   "zh_tw": "塑化劑",
+   "category": "ethylene_chain",
+   "stage": "end_use",
+   "upstream": [
+    "Triethylene Glycol",
+    "Diethylene Glycol",
+    "Polyethylene Glycol",
+    "Poly(Propylene Glycol)"
+   ],
+   "notes": "Generic end-use box, merged from 3 instances; specific phthalate/ester plasticizers listed individually."
+  },
+  {
+   "en": "Lubricant",
+   "zh_cn": "润滑剂",
+   "zh_tw": "潤滑油",
+   "category": "ethylene_chain",
+   "stage": "end_use",
+   "upstream": [
+    "Polyethylene Glycol",
+    "Poly(Propylene Glycol)"
+   ],
+   "notes": "Merged from 2 boxes."
+  },
+  {
+   "en": "Polyether Polyol",
+   "zh_cn": "聚醚多元醇",
+   "zh_tw": "聚醚多元醇",
+   "category": "propylene_chain",
+   "stage": "intermediate",
+   "upstream": [
+    "Mono-Ethylene Glycol",
+    "Propylene Oxide"
+   ],
+   "notes": "Chart draws it twice: fed from MEG (r1c3) and from PO (r2c2); merged."
+  },
+  {
+   "en": "Polyurethane",
+   "abbrev": "PU",
+   "zh_cn": "聚氨酯",
+   "zh_tw": "聚胺酯",
+   "category": "benzene_chain",
+   "stage": "polymer",
+   "upstream": [
+    "Polyether Polyol",
+    "Propylene Glycol",
+    "Toluene Diisocyanate",
+    "Diphenylmethane Diisocyanate",
+    "Hexanediamine",
+    "Adipic Acid"
+   ],
+   "notes": "Merged from 6+ boxes across ethylene, propylene, toluene and benzene bands."
+  },
+  {
+   "en": "Propylene",
+   "zh_cn": "丙烯",
+   "zh_tw": "丙烯",
+   "category": "propylene_chain",
+   "stage": "primary",
+   "upstream": [
+    "Naphtha"
+   ],
+   "notes": "Ethylene cracker co-product; yellow/orange band color."
+  },
+  {
+   "en": "Polypropylene",
+   "abbrev": "PP",
+   "zh_cn": "聚丙烯",
+   "zh_tw": "聚丙烯",
+   "category": "propylene_chain",
+   "stage": "polymer",
+   "upstream": [
+    "Propylene"
+   ]
+  },
+  {
+   "en": "Butyraldehyde",
+   "zh_cn": "丁醛",
+   "zh_tw": "丁醛",
+   "category": "propylene_chain",
+   "stage": "intermediate",
+   "upstream": [
+    "Propylene"
+   ]
+  },
+  {
+   "en": "Acrylonitrile",
+   "abbrev": "ACN/AN",
+   "zh_cn": "丙烯腈",
+   "zh_tw": "丙烯腈",
+   "category": "propylene_chain",
+   "stage": "intermediate",
+   "upstream": [
+    "Propylene"
+   ]
+  },
+  {
+   "en": "N-Butanol",
+   "zh_cn": "正丁醇",
+   "zh_tw": "正丁醇",
+   "category": "propylene_chain",
+   "stage": "intermediate",
+   "upstream": [
+    "Propylene"
+   ],
+   "notes": "Chart prints 丁醇/Butanol; mainland price channels quote 正丁醇."
+  },
+  {
+   "en": "Cumene",
+   "zh_cn": "异丙苯",
+   "zh_tw": "異丙苯",
+   "category": "benzene_chain",
+   "stage": "intermediate",
+   "upstream": [
+    "Propylene",
+    "Benzene"
+   ],
+   "notes": "Chart prints 异丙基苯（枯烯）; drawn in both propylene and benzene bands, merged."
+  },
+  {
+   "en": "Acetone",
+   "zh_cn": "丙酮",
+   "zh_tw": "丙酮",
+   "category": "benzene_chain",
+   "stage": "intermediate",
+   "upstream": [
+    "Cumene"
+   ],
+   "notes": "Drawn in both propylene and benzene bands, merged."
+  },
+  {
+   "en": "Phenol",
+   "zh_cn": "苯酚",
+   "zh_tw": "苯酚",
+   "category": "benzene_chain",
+   "stage": "intermediate",
+   "upstream": [
+    "Cumene"
+   ],
+   "notes": "Drawn in both bands, merged."
+  },
+  {
+   "en": "2-Ethyl Hexanol",
+   "abbrev": "2-EH",
+   "zh_cn": "辛醇",
+   "zh_tw": "2-乙基己醇",
+   "category": "propylene_chain",
+   "stage": "intermediate",
+   "upstream": [
+    "Propylene"
+   ],
+   "notes": "Mainland trade says 辛醇."
+  },
+  {
+   "en": "Acrylic Ester",
+   "zh_cn": "丙烯酸酯",
+   "zh_tw": "丙烯酸酯",
+   "category": "propylene_chain",
+   "stage": "intermediate",
+   "upstream": [
+    "Propylene"
+   ],
+   "notes": "Generic acrylate esters box; feeds upper Coating box."
+  },
+  {
+   "en": "Acrylic Acid",
+   "abbrev": "AA",
+   "zh_cn": "丙烯酸",
+   "zh_tw": "丙烯酸",
+   "category": "propylene_chain",
+   "stage": "intermediate",
+   "upstream": [
+    "Propylene"
+   ]
+  },
+  {
+   "en": "Propylene Oxide",
+   "abbrev": "PO",
+   "zh_cn": "环氧丙烷",
+   "zh_tw": "環氧丙烷",
+   "category": "propylene_chain",
+   "stage": "intermediate",
+   "upstream": [
+    "Propylene"
+   ]
+  },
+  {
+   "en": "Bisphenol A",
+   "abbrev": "BPA",
+   "zh_cn": "双酚A",
+   "zh_tw": "雙酚A",
+   "category": "benzene_chain",
+   "stage": "intermediate",
+   "upstream": [
+    "Propylene",
+    "Acetone"
+   ],
+   "notes": "Chart draws both a direct Propylene->BPA edge (r2c2) and Acetone->BPA (r4c2); merged."
+  },
+  {
+   "en": "Epichlorohydrin",
+   "abbrev": "ECH",
+   "zh_cn": "环氧氯丙烷",
+   "zh_tw": "環氧氯丙烷",
+   "category": "propylene_chain",
+   "stage": "intermediate",
+   "upstream": [
+    "Propylene"
+   ]
+  },
+  {
+   "en": "Isopropanol",
+   "abbrev": "IPA",
+   "zh_cn": "异丙醇",
+   "zh_tw": "異丙醇",
+   "category": "propylene_chain",
+   "stage": "intermediate",
+   "upstream": [
+    "Propylene"
+   ]
+  },
+  {
+   "en": "Acrylic Acid Fiber",
+   "zh_cn": "丙烯酸纤维",
+   "zh_tw": "丙烯酸纖維",
+   "category": "propylene_chain",
+   "stage": "end_use",
+   "upstream": [
+    "Acrylonitrile"
+   ],
+   "notes": "Name as printed on chart; nonstandard (distinct box from Acrylic Fiber 腈纶)."
+  },
+  {
+   "en": "Nitrile-Butadiene Rubber",
+   "abbrev": "NBR",
+   "zh_cn": "丁腈橡胶",
+   "zh_tw": "丁腈橡膠",
+   "category": "c4_chain",
+   "stage": "polymer",
+   "upstream": [
+    "Acrylonitrile",
+    "Butadiene"
+   ],
+   "notes": "Drawn in both ACN band and butadiene rubber band; merged."
+  },
+  {
+   "en": "Adiponitrile",
+   "abbrev": "ADN",
+   "zh_cn": "己二腈",
+   "zh_tw": "己二腈",
+   "category": "propylene_chain",
+   "stage": "intermediate",
+   "upstream": [
+    "Acrylonitrile"
+   ],
+   "notes": "Chart prints 'Adipic Dinitrile' (sic)."
+  },
+  {
+   "en": "Acrylic Fiber",
+   "abbrev": "AF",
+   "zh_cn": "腈纶",
+   "zh_tw": "亞克力纖維",
+   "category": "propylene_chain",
+   "stage": "end_use",
+   "upstream": [
+    "Acrylonitrile"
+   ],
+   "notes": "Taiwan also 聚丙烯腈纖維; flagged best-effort."
+  },
+  {
+   "en": "Acrylonitrile-Butadiene-Styrene Resin",
+   "abbrev": "ABS",
+   "zh_cn": "ABS树脂",
+   "zh_tw": "ABS樹脂",
+   "category": "propylene_chain",
+   "stage": "polymer",
+   "upstream": [
+    "Acrylonitrile",
+    "Butadiene",
+    "Styrene Monomer"
+   ],
+   "notes": "Drawn on r2c2, r3c3 and r4c3; merged."
+  },
+  {
+   "en": "Styrene Acrylonitrile Resin",
+   "abbrev": "SAN",
+   "zh_cn": "SAN树脂（苯乙烯-丙烯腈塑料）",
+   "zh_tw": "SAN樹脂",
+   "category": "propylene_chain",
+   "stage": "polymer",
+   "upstream": [
+    "Acrylonitrile",
+    "Styrene Monomer"
+   ],
+   "notes": "Merged from multiple boxes."
+  },
+  {
+   "en": "Acrylamide",
+   "abbrev": "AM",
+   "zh_cn": "丙烯酰胺",
+   "zh_tw": "丙烯醯胺",
+   "category": "propylene_chain",
+   "stage": "intermediate",
+   "upstream": [
+    "Acrylonitrile"
+   ]
+  },
+  {
+   "en": "Polyacrylamide",
+   "abbrev": "PAM",
+   "zh_cn": "聚丙烯酰胺",
+   "zh_tw": "聚丙烯醯胺",
+   "category": "propylene_chain",
+   "stage": "polymer",
+   "upstream": [
+    "Acrylamide"
+   ]
+  },
+  {
+   "en": "Butyl Acrylate",
+   "abbrev": "BA",
+   "zh_cn": "丙烯酸丁酯",
+   "zh_tw": "丙烯酸丁酯",
+   "category": "propylene_chain",
+   "stage": "intermediate",
+   "upstream": [
+    "N-Butanol"
+   ]
+  },
+  {
+   "en": "Butyl Acetate",
+   "abbrev": "BAC",
+   "zh_cn": "醋酸丁酯",
+   "zh_tw": "醋酸丁酯",
+   "category": "propylene_chain",
+   "stage": "intermediate",
+   "upstream": [
+    "N-Butanol"
+   ],
+   "notes": "Solvent; 生意社 quotes 醋酸丁酯."
+  },
+  {
+   "en": "Dibutyl Sebacate",
+   "abbrev": "DBS",
+   "zh_cn": "癸二酸二丁酯",
+   "zh_tw": "癸二酸二丁酯",
+   "category": "propylene_chain",
+   "stage": "end_use",
+   "upstream": [
+    "N-Butanol"
+   ]
+  },
+  {
+   "en": "Diisobutyl Phthalate",
+   "abbrev": "DIBP",
+   "zh_cn": "邻苯二甲酸二异丁酯",
+   "zh_tw": "鄰苯二甲酸二異丁酯",
+   "category": "xylene_chain",
+   "stage": "end_use",
+   "upstream": [
+    "N-Butanol",
+    "Phthalic Anhydride"
+   ],
+   "notes": "Drawn in butanol band and PA band; merged."
+  },
+  {
+   "en": "Dibutyl Phthalate",
+   "abbrev": "DBP",
+   "zh_cn": "邻苯二甲酸二丁酯",
+   "zh_tw": "鄰苯二甲酸二丁酯",
+   "category": "xylene_chain",
+   "stage": "end_use",
+   "upstream": [
+    "N-Butanol",
+    "Phthalic Anhydride"
+   ],
+   "notes": "Merged across bands."
+  },
+  {
+   "en": "Dioctyl Phthalate",
+   "abbrev": "DOP",
+   "zh_cn": "邻苯二甲酸二辛酯（DOP）",
+   "zh_tw": "鄰苯二甲酸二辛酯",
+   "category": "xylene_chain",
+   "stage": "end_use",
+   "upstream": [
+    "2-Ethyl Hexanol",
+    "Phthalic Anhydride"
+   ],
+   "notes": "Merged across bands; Taiwan trade often just says 可塑劑DOP."
+  },
+  {
+   "en": "Diisononyl Phthalate",
+   "abbrev": "DINP",
+   "zh_cn": "邻苯二甲酸二异壬酯",
+   "zh_tw": "鄰苯二甲酸二異壬酯",
+   "category": "xylene_chain",
+   "stage": "end_use",
+   "upstream": [
+    "Phthalic Anhydride"
+   ]
+  },
+  {
+   "en": "Di(2-Ethylhexyl) Azelate",
+   "abbrev": "DOZ",
+   "zh_cn": "壬二酸二辛酯",
+   "zh_tw": "壬二酸二辛酯",
+   "category": "propylene_chain",
+   "stage": "end_use",
+   "upstream": [
+    "2-Ethyl Hexanol"
+   ]
+  },
+  {
+   "en": "Bis(2-Ethylhexyl) Sebacate",
+   "abbrev": "DOS",
+   "zh_cn": "癸二酸二辛酯",
+   "zh_tw": "癸二酸二辛酯",
+   "category": "propylene_chain",
+   "stage": "end_use",
+   "upstream": [
+    "2-Ethyl Hexanol"
+   ]
+  },
+  {
+   "en": "Dioctyl Adipate",
+   "abbrev": "DOA",
+   "zh_cn": "己二酸二辛酯",
+   "zh_tw": "己二酸二辛酯",
+   "category": "propylene_chain",
+   "stage": "end_use",
+   "upstream": [
+    "2-Ethyl Hexanol"
+   ]
+  },
+  {
+   "en": "Propylene Glycol",
+   "abbrev": "PG",
+   "zh_cn": "丙二醇",
+   "zh_tw": "丙二醇",
+   "category": "propylene_chain",
+   "stage": "intermediate",
+   "upstream": [
+    "Propylene Oxide"
+   ]
+  },
+  {
+   "en": "Poly(Propylene Glycol)",
+   "abbrev": "PPG",
+   "zh_cn": "聚丙二醇",
+   "zh_tw": "聚丙二醇",
+   "category": "propylene_chain",
+   "stage": "intermediate",
+   "upstream": [
+    "Propylene Oxide"
+   ]
+  },
+  {
+   "en": "Propylene Glycol Ethers",
+   "zh_cn": "丙二醇醚",
+   "zh_tw": "丙二醇醚",
+   "category": "propylene_chain",
+   "stage": "intermediate",
+   "upstream": [
+    "Propylene Oxide"
+   ]
+  },
+  {
+   "en": "Epoxy Resin",
+   "zh_cn": "环氧树脂",
+   "zh_tw": "環氧樹脂",
+   "category": "propylene_chain",
+   "stage": "polymer",
+   "upstream": [
+    "Bisphenol A",
+    "Epichlorohydrin"
+   ],
+   "notes": "Distinct box from BPA-Epoxy Resin on r4c3."
+  },
+  {
+   "en": "Isopropylamine",
+   "abbrev": "MIPA",
+   "zh_cn": "异丙胺",
+   "zh_tw": "異丙胺",
+   "category": "propylene_chain",
+   "stage": "intermediate",
+   "upstream": [
+    "Isopropanol"
+   ]
+  },
+  {
+   "en": "Diisopropylamine",
+   "abbrev": "DIPA",
+   "zh_cn": "二异丙胺",
+   "zh_tw": "二異丙胺",
+   "category": "propylene_chain",
+   "stage": "intermediate",
+   "upstream": [
+    "Isopropanol"
+   ]
+  },
+  {
+   "en": "Isopropyl Ether",
+   "abbrev": "DIPE",
+   "zh_cn": "异丙醚",
+   "zh_tw": "異丙醚",
+   "category": "propylene_chain",
+   "stage": "intermediate",
+   "upstream": [
+    "Isopropanol"
+   ]
+  },
+  {
+   "en": "Isopropyl Acetate",
+   "abbrev": "IPAC",
+   "zh_cn": "醋酸异丙酯",
+   "zh_tw": "醋酸異丙酯",
+   "category": "propylene_chain",
+   "stage": "intermediate",
+   "upstream": [
+    "Isopropanol"
+   ],
+   "notes": "Solvent."
+  },
+  {
+   "en": "Hexanediamine",
+   "abbrev": "HMDA",
+   "zh_cn": "己二胺",
+   "zh_tw": "己二胺",
+   "category": "propylene_chain",
+   "stage": "intermediate",
+   "upstream": [
+    "Adiponitrile"
+   ]
+  },
+  {
+   "en": "Nylon-610",
+   "zh_cn": "尼龙610",
+   "zh_tw": "尼龍610",
+   "category": "propylene_chain",
+   "stage": "polymer",
+   "upstream": [
+    "Hexanediamine"
+   ],
+   "notes": "Chart Chinese misprints 聚癸二酰已二胺 (已 for 己)."
+  },
+  {
+   "en": "Nylon-66",
+   "abbrev": "PA66",
+   "zh_cn": "尼龙66",
+   "zh_tw": "尼龍66",
+   "category": "propylene_chain",
+   "stage": "polymer",
+   "upstream": [
+    "Hexanediamine",
+    "Adipic Acid"
+   ],
+   "notes": "Merged from 3 boxes (r1c3/r2c3 seam, r3c3, r4c3)."
+  },
+  {
+   "en": "Isobutylene",
+   "zh_cn": "异丁烯",
+   "zh_tw": "異丁烯",
+   "category": "c4_chain",
+   "stage": "intermediate",
+   "upstream": [
+    "Mixed Carbon 4"
+   ]
+  },
+  {
+   "en": "Butylene",
+   "zh_cn": "正丁烯",
+   "zh_tw": "正丁烯",
+   "category": "c4_chain",
+   "stage": "intermediate",
+   "upstream": [
+    "Mixed Carbon 4"
+   ]
+  },
+  {
+   "en": "Methacrylic Acid",
+   "abbrev": "MAA",
+   "zh_cn": "甲基丙烯酸",
+   "zh_tw": "甲基丙烯酸",
+   "category": "c4_chain",
+   "stage": "intermediate",
+   "upstream": [
+    "Isobutylene"
+   ]
+  },
+  {
+   "en": "Methyl Tertiary Butyl Ether",
+   "abbrev": "MTBE",
+   "zh_cn": "甲基叔丁基醚（MTBE）",
+   "zh_tw": "甲基第三丁基醚",
+   "category": "c4_chain",
+   "stage": "intermediate",
+   "upstream": [
+    "Isobutylene"
+   ],
+   "notes": "Gasoline blending component."
+  },
+  {
+   "en": "Secondary Butyl Alcohol",
+   "abbrev": "SBA",
+   "zh_cn": "仲丁醇",
+   "zh_tw": "第二丁醇",
+   "category": "c4_chain",
+   "stage": "intermediate",
+   "upstream": [
+    "Butylene"
+   ],
+   "notes": "MEK feedstock."
+  },
+  {
+   "en": "Polybutylene",
+   "abbrev": "PB",
+   "zh_cn": "聚丁烯",
+   "zh_tw": "聚丁烯",
+   "category": "c4_chain",
+   "stage": "polymer",
+   "upstream": [
+    "Butylene"
+   ]
+  },
+  {
+   "en": "Epoxybutane",
+   "abbrev": "BO",
+   "zh_cn": "环氧丁烷",
+   "zh_tw": "環氧丁烷",
+   "category": "c4_chain",
+   "stage": "intermediate",
+   "upstream": [
+    "Butylene"
+   ]
+  },
+  {
+   "en": "Butadiene",
+   "abbrev": "BD",
+   "zh_cn": "丁二烯",
+   "zh_tw": "丁二烯",
+   "category": "c4_chain",
+   "stage": "primary",
+   "upstream": [
+    "Naphtha",
+    "Butylene"
+   ],
+   "notes": "Drawn both as cracker product (r3c1, from green line) and from Butylene (r3c2); merged."
+  },
+  {
+   "en": "2-Hydroxyethyl Methacrylate",
+   "abbrev": "HEMA",
+   "zh_cn": "甲基丙烯酸羟乙酯",
+   "zh_tw": "甲基丙烯酸羥乙酯",
+   "category": "c4_chain",
+   "stage": "intermediate",
+   "upstream": [
+    "Methacrylic Acid"
+   ]
+  },
+  {
+   "en": "2-Hydroxypropyl Methacrylate",
+   "abbrev": "HPMA",
+   "zh_cn": "甲基丙烯酸羟丙酯",
+   "zh_tw": "甲基丙烯酸羥丙酯",
+   "category": "c4_chain",
+   "stage": "intermediate",
+   "upstream": [
+    "Methacrylic Acid"
+   ]
+  },
+  {
+   "en": "Methyl Ethyl Ketone",
+   "abbrev": "MEK",
+   "zh_cn": "丁酮",
+   "zh_tw": "甲基乙基酮（丁酮）",
+   "category": "c4_chain",
+   "stage": "intermediate",
+   "upstream": [
+    "Secondary Butyl Alcohol"
+   ],
+   "notes": "生意社 quotes 丁酮 (also 甲乙酮); Taiwan trade uses MEK/甲基乙基酮."
+  },
+  {
+   "en": "Styrene-Butadiene Latex",
+   "abbrev": "SBL",
+   "zh_cn": "丁苯胶乳",
+   "zh_tw": "丁苯乳膠",
+   "category": "c4_chain",
+   "stage": "polymer",
+   "upstream": [
+    "Styrene Monomer",
+    "Butadiene"
+   ]
+  },
+  {
+   "en": "Styrene-Butadiene Rubber",
+   "abbrev": "SBR",
+   "zh_cn": "丁苯橡胶",
+   "zh_tw": "丁苯橡膠",
+   "category": "c4_chain",
+   "stage": "polymer",
+   "upstream": [
+    "Styrene Monomer",
+    "Butadiene"
+   ]
+  },
+  {
+   "en": "Styrene-Butadiene-Styrene Rubber",
+   "abbrev": "SBS",
+   "zh_cn": "SBS（热塑性丁苯橡胶）",
+   "zh_tw": "SBS熱可塑性橡膠",
+   "category": "c4_chain",
+   "stage": "polymer",
+   "upstream": [
+    "Styrene Monomer",
+    "Butadiene"
+   ]
+  },
+  {
+   "en": "Chloroprene Rubber",
+   "abbrev": "CR",
+   "zh_cn": "氯丁橡胶",
+   "zh_tw": "氯丁二烯橡膠",
+   "category": "c4_chain",
+   "stage": "polymer",
+   "upstream": [
+    "Butadiene"
+   ]
+  },
+  {
+   "en": "Polybutadiene Rubber",
+   "abbrev": "BR",
+   "zh_cn": "顺丁橡胶",
+   "zh_tw": "聚丁二烯橡膠",
+   "category": "c4_chain",
+   "stage": "polymer",
+   "upstream": [
+    "Butadiene"
+   ],
+   "notes": "Chart prints Poly(Butadiene) (BR) 顺丁橡胶."
+  },
+  {
+   "en": "Petroleum Resin",
+   "zh_cn": "石油树脂",
+   "zh_tw": "石油樹脂",
+   "category": "c5_chain",
+   "stage": "polymer",
+   "upstream": [
+    "Carbon 5"
+   ]
+  },
+  {
+   "en": "Mixed Xylene",
+   "abbrev": "MX",
+   "zh_cn": "混合二甲苯",
+   "zh_tw": "混合二甲苯",
+   "category": "xylene_chain",
+   "stage": "feedstock",
+   "upstream": [
+    "Reformed Gasoline"
+   ],
+   "notes": "Via aromatics extraction."
+  },
+  {
+   "en": "Ortho-Xylene",
+   "abbrev": "OX",
+   "zh_cn": "邻二甲苯",
+   "zh_tw": "鄰二甲苯",
+   "category": "xylene_chain",
+   "stage": "primary",
+   "upstream": [
+    "Mixed Xylene"
+   ]
+  },
+  {
+   "en": "Meta-Xylene",
+   "abbrev": "MX",
+   "zh_cn": "间二甲苯",
+   "zh_tw": "間二甲苯",
+   "category": "xylene_chain",
+   "stage": "primary",
+   "upstream": [
+    "Mixed Xylene"
+   ]
+  },
+  {
+   "en": "Para-Xylene",
+   "abbrev": "PX",
+   "zh_cn": "对二甲苯（PX）",
+   "zh_tw": "對二甲苯",
+   "category": "xylene_chain",
+   "stage": "primary",
+   "upstream": [
+    "Mixed Xylene"
+   ]
+  },
+  {
+   "en": "Phthalic Anhydride",
+   "abbrev": "PA",
+   "zh_cn": "苯酐",
+   "zh_tw": "苯酐",
+   "category": "xylene_chain",
+   "stage": "intermediate",
+   "upstream": [
+    "Ortho-Xylene"
+   ]
+  },
+  {
+   "en": "Metaxylenediamine",
+   "abbrev": "MXDA",
+   "zh_cn": "间苯二甲胺",
+   "zh_tw": "間苯二甲胺",
+   "category": "xylene_chain",
+   "stage": "intermediate",
+   "upstream": [
+    "Meta-Xylene"
+   ]
+  },
+  {
+   "en": "Purified Isophthalic Acid",
+   "abbrev": "PIA",
+   "zh_cn": "精间苯二甲酸",
+   "zh_tw": "純間苯二甲酸",
+   "category": "xylene_chain",
+   "stage": "intermediate",
+   "upstream": [
+    "Meta-Xylene"
+   ]
+  },
+  {
+   "en": "Purified Terephthalic Acid",
+   "abbrev": "PTA",
+   "zh_cn": "PTA（精对苯二甲酸）",
+   "zh_tw": "純對苯二甲酸",
+   "category": "xylene_chain",
+   "stage": "intermediate",
+   "upstream": [
+    "Para-Xylene"
+   ],
+   "notes": "郑商所 futures symbol TA; universally called PTA on the mainland."
+  },
+  {
+   "en": "Dimethyl Terephthalate",
+   "abbrev": "DMT",
+   "zh_cn": "对苯二甲酸二甲酯",
+   "zh_tw": "對苯二甲酸二甲酯",
+   "category": "xylene_chain",
+   "stage": "intermediate",
+   "upstream": [
+    "Para-Xylene"
+   ]
+  },
+  {
+   "en": "Sodium Dimethyl 5-Sulphonatoisophthalate",
+   "abbrev": "SIPM",
+   "zh_cn": "间苯二甲酸二甲酯-5-磺酸钠（三单体）",
+   "zh_tw": "間苯二甲酸二甲酯-5-磺酸鈉",
+   "category": "xylene_chain",
+   "stage": "intermediate",
+   "upstream": [
+    "Purified Isophthalic Acid"
+   ],
+   "notes": "Mainland trade nickname 三单体; zh_tw best-effort."
+  },
+  {
+   "en": "Unsaturated Polyester Resin",
+   "abbrev": "UPR",
+   "zh_cn": "不饱和聚酯树脂",
+   "zh_tw": "不飽和聚酯樹脂",
+   "category": "xylene_chain",
+   "stage": "polymer",
+   "upstream": [
+    "Mono-Ethylene Glycol",
+    "Diethylene Glycol",
+    "Propylene Glycol",
+    "Phthalic Anhydride",
+    "Maleic Anhydride",
+    "Styrene Monomer"
+   ],
+   "notes": "Merged from 5+ boxes across MEG, DEG, PG, PA, MA and SM bands."
+  },
+  {
+   "en": "Polyester Chip",
+   "abbrev": "PET",
+   "zh_cn": "聚酯切片",
+   "zh_tw": "聚酯粒",
+   "category": "polyester",
+   "stage": "polymer",
+   "upstream": [
+    "Purified Terephthalic Acid",
+    "Dimethyl Terephthalate",
+    "Mono-Ethylene Glycol"
+   ]
+  },
+  {
+   "en": "Polyester Fiber",
+   "zh_cn": "聚酯纤维（涤纶）",
+   "zh_tw": "聚酯纖維",
+   "category": "polyester",
+   "stage": "end_use",
+   "upstream": [
+    "Purified Terephthalic Acid",
+    "Dimethyl Terephthalate"
+   ],
+   "notes": "Mainland trade name for the fibre family is 涤纶; Taiwan never uses 涤纶."
+  },
+  {
+   "en": "PET Bottle Grade Chips",
+   "zh_cn": "瓶级聚酯切片（瓶片）",
+   "zh_tw": "瓶用聚酯粒",
+   "category": "polyester",
+   "stage": "polymer",
+   "upstream": [
+    "Polyester Chip"
+   ]
+  },
+  {
+   "en": "Polyester Filament Yarn",
+   "abbrev": "PFY",
+   "zh_cn": "涤纶长丝",
+   "zh_tw": "聚酯長纖",
+   "category": "polyester",
+   "stage": "end_use",
+   "upstream": [
+    "Polyester Chip"
+   ]
+  },
+  {
+   "en": "Polyester Staple Fiber",
+   "abbrev": "PSF",
+   "zh_cn": "涤纶短纤",
+   "zh_tw": "聚酯棉（聚酯短纖）",
+   "category": "polyester",
+   "stage": "end_use",
+   "upstream": [
+    "Polyester Chip"
+   ]
+  },
+  {
+   "en": "Toluene",
+   "zh_cn": "甲苯",
+   "zh_tw": "甲苯",
+   "category": "toluene_chain",
+   "stage": "primary",
+   "upstream": [
+    "Reformed Gasoline"
+   ],
+   "notes": "Via aromatics extraction."
+  },
+  {
+   "en": "Trinitrotoluene",
+   "abbrev": "TNT",
+   "zh_cn": "三硝基甲苯",
+   "zh_tw": "三硝基甲苯",
+   "category": "toluene_chain",
+   "stage": "end_use",
+   "upstream": [
+    "Toluene"
+   ]
+  },
+  {
+   "en": "Dinitrotoluene",
+   "abbrev": "DNT",
+   "zh_cn": "二硝基甲苯",
+   "zh_tw": "二硝基甲苯",
+   "category": "toluene_chain",
+   "stage": "intermediate",
+   "upstream": [
+    "Toluene"
+   ]
+  },
+  {
+   "en": "Benzoic Acid",
+   "zh_cn": "苯甲酸",
+   "zh_tw": "苯甲酸",
+   "category": "toluene_chain",
+   "stage": "intermediate",
+   "upstream": [
+    "Toluene"
+   ]
+  },
+  {
+   "en": "P-Toluenesulfonic Acid",
+   "abbrev": "PTSA",
+   "zh_cn": "对甲苯磺酸",
+   "zh_tw": "對甲苯磺酸",
+   "category": "toluene_chain",
+   "stage": "intermediate",
+   "upstream": [
+    "Toluene"
+   ]
+  },
+  {
+   "en": "Toluene Diisocyanate",
+   "abbrev": "TDI",
+   "zh_cn": "TDI（甲苯二异氰酸酯）",
+   "zh_tw": "甲苯二異氰酸酯",
+   "category": "toluene_chain",
+   "stage": "intermediate",
+   "upstream": [
+    "Dinitrotoluene"
+   ]
+  },
+  {
+   "en": "P-Cresol",
+   "zh_cn": "对甲酚",
+   "zh_tw": "對甲酚",
+   "category": "toluene_chain",
+   "stage": "intermediate",
+   "upstream": [
+    "P-Toluenesulfonic Acid"
+   ]
+  },
+  {
+   "en": "Benzene",
+   "zh_cn": "纯苯",
+   "zh_tw": "苯",
+   "category": "benzene_chain",
+   "stage": "primary",
+   "upstream": [
+    "Reformed Gasoline"
+   ],
+   "notes": "Mainland trade distinguishes 纯苯 (petroleum benzene); chart prints 纯苯."
+  },
+  {
+   "en": "Ethylbenzene",
+   "abbrev": "EB",
+   "zh_cn": "乙苯",
+   "zh_tw": "乙苯",
+   "category": "benzene_chain",
+   "stage": "intermediate",
+   "upstream": [
+    "Ethylene",
+    "Benzene"
+   ],
+   "notes": "Drawn in both the ethylene band (r1c2) and benzene band (r3c2/r4c2); merged."
+  },
+  {
+   "en": "Styrene Monomer",
+   "abbrev": "SM",
+   "zh_cn": "苯乙烯",
+   "zh_tw": "苯乙烯",
+   "category": "benzene_chain",
+   "stage": "intermediate",
+   "upstream": [
+    "Ethylbenzene"
+   ],
+   "notes": "Chart prints 苯乙烯单体; mainland price channels quote simply 苯乙烯 (大商所 EB futures)."
+  },
+  {
+   "en": "Chlorobenzene",
+   "zh_cn": "氯化苯（氯苯）",
+   "zh_tw": "氯苯",
+   "category": "benzene_chain",
+   "stage": "intermediate",
+   "upstream": [
+    "Benzene"
+   ],
+   "notes": "Chart prints Benzene Chloride 氯化苯."
+  },
+  {
+   "en": "Alkylbenzene",
+   "zh_cn": "烷基苯",
+   "zh_tw": "烷基苯",
+   "category": "benzene_chain",
+   "stage": "intermediate",
+   "upstream": [
+    "Benzene"
+   ],
+   "notes": "Separate box from Linear Alkyl Benzene (LAB) in the ethylene band."
+  },
+  {
+   "en": "Cyclohexane",
+   "zh_cn": "环己烷",
+   "zh_tw": "環己烷",
+   "category": "benzene_chain",
+   "stage": "intermediate",
+   "upstream": [
+    "Benzene"
+   ]
+  },
+  {
+   "en": "Cyclohexanone",
+   "zh_cn": "环己酮",
+   "zh_tw": "環己酮",
+   "category": "benzene_chain",
+   "stage": "intermediate",
+   "upstream": [
+    "Cyclohexane"
+   ]
+  },
+  {
+   "en": "Cyclohexanol",
+   "zh_cn": "环己醇",
+   "zh_tw": "環己醇",
+   "category": "benzene_chain",
+   "stage": "intermediate",
+   "upstream": [
+    "Benzene"
+   ]
+  },
+  {
+   "en": "Adipic Acid",
+   "abbrev": "AA",
+   "zh_cn": "己二酸",
+   "zh_tw": "己二酸",
+   "category": "benzene_chain",
+   "stage": "intermediate",
+   "upstream": [
+    "Cyclohexane",
+    "Cyclohexanol"
+   ],
+   "notes": "Two instances on r4c2 merged; feeds Nylon-66 and PU."
+  },
+  {
+   "en": "Caprolactam",
+   "abbrev": "CPL",
+   "zh_cn": "己内酰胺",
+   "zh_tw": "己內醯胺",
+   "category": "benzene_chain",
+   "stage": "intermediate",
+   "upstream": [
+    "Cyclohexane",
+    "Phenol"
+   ],
+   "notes": "Two source boxes on chart (from cyclohexane and from phenol); merged."
+  },
+  {
+   "en": "Maleic Anhydride",
+   "abbrev": "MA",
+   "zh_cn": "顺酐",
+   "zh_tw": "順丁烯二酸酐",
+   "category": "benzene_chain",
+   "stage": "intermediate",
+   "upstream": [
+    "Benzene"
+   ]
+  },
+  {
+   "en": "1,4-Butanediol",
+   "abbrev": "BDO",
+   "zh_cn": "1,4-丁二醇（BDO）",
+   "zh_tw": "1,4-丁二醇",
+   "category": "benzene_chain",
+   "stage": "intermediate",
+   "upstream": [
+    "Maleic Anhydride"
+   ]
+  },
+  {
+   "en": "Tetrahydrofuran",
+   "abbrev": "THF",
+   "zh_cn": "四氢呋喃",
+   "zh_tw": "四氫呋喃",
+   "category": "benzene_chain",
+   "stage": "intermediate",
+   "upstream": [
+    "1,4-Butanediol"
+   ]
+  },
+  {
+   "en": "Polytetrahydrofuran",
+   "abbrev": "PTMEG",
+   "zh_cn": "聚四氢呋喃（PTMEG）",
+   "zh_tw": "聚四亞甲基醚二醇",
+   "category": "benzene_chain",
+   "stage": "polymer",
+   "upstream": [
+    "Tetrahydrofuran"
+   ],
+   "notes": "Chart Chinese 四氢呋喃均聚醚 as printed."
+  },
+  {
+   "en": "Nitrobenzene",
+   "zh_cn": "硝基苯",
+   "zh_tw": "硝基苯",
+   "category": "benzene_chain",
+   "stage": "intermediate",
+   "upstream": [
+    "Benzene"
+   ]
+  },
+  {
+   "en": "Aniline",
+   "zh_cn": "苯胺",
+   "zh_tw": "苯胺",
+   "category": "benzene_chain",
+   "stage": "intermediate",
+   "upstream": [
+    "Nitrobenzene"
+   ]
+  },
+  {
+   "en": "Diphenylmethane Diisocyanate",
+   "abbrev": "MDI",
+   "zh_cn": "MDI（二苯基甲烷二异氰酸酯）",
+   "zh_tw": "二苯基甲烷二異氰酸酯",
+   "category": "benzene_chain",
+   "stage": "intermediate",
+   "upstream": [
+    "Aniline"
+   ],
+   "notes": "Feed box on r4c3 is unreadable but resolved to Aniline via r4c2 off-tile arrow."
+  },
+  {
+   "en": "Spandex",
+   "zh_cn": "氨纶",
+   "zh_tw": "彈性纖維（Spandex）",
+   "category": "benzene_chain",
+   "stage": "end_use",
+   "upstream": [
+    "Diphenylmethane Diisocyanate"
+   ]
+  },
+  {
+   "en": "Acetone Cyanohydrin",
+   "abbrev": "ACH",
+   "zh_cn": "丙酮氰醇",
+   "zh_tw": "丙酮氰醇",
+   "category": "benzene_chain",
+   "stage": "intermediate",
+   "upstream": [
+    "Acetone"
+   ]
+  },
+  {
+   "en": "Methyl Isobutyl Ketone",
+   "abbrev": "MIBK",
+   "zh_cn": "甲基异丁基酮",
+   "zh_tw": "甲基異丁基酮",
+   "category": "benzene_chain",
+   "stage": "intermediate",
+   "upstream": [
+    "Acetone"
+   ],
+   "notes": "Solvent."
+  },
+  {
+   "en": "Isophorone",
+   "zh_cn": "异佛尔酮",
+   "zh_tw": "異佛爾酮",
+   "category": "benzene_chain",
+   "stage": "intermediate",
+   "upstream": [
+    "Acetone"
+   ]
+  },
+  {
+   "en": "Isophorone Diisocyanate",
+   "abbrev": "IPDI",
+   "zh_cn": "异佛尔酮二异氰酸酯",
+   "zh_tw": "異佛爾酮二異氰酸酯",
+   "category": "benzene_chain",
+   "stage": "intermediate",
+   "upstream": [
+    "Isophorone"
+   ]
+  },
+  {
+   "en": "Methyl Methacrylate",
+   "abbrev": "MMA",
+   "zh_cn": "甲基丙烯酸甲酯",
+   "zh_tw": "甲基丙烯酸甲酯",
+   "category": "benzene_chain",
+   "stage": "intermediate",
+   "upstream": [
+    "Acetone Cyanohydrin"
+   ]
+  },
+  {
+   "en": "Poly(Methyl Methacrylate)",
+   "abbrev": "PMMA",
+   "zh_cn": "聚甲基丙烯酸甲酯（亚克力）",
+   "zh_tw": "壓克力（PMMA）",
+   "category": "benzene_chain",
+   "stage": "polymer",
+   "upstream": [
+    "Methyl Methacrylate"
+   ]
+  },
+  {
+   "en": "Rubber Antioxidant",
+   "zh_cn": "橡胶防老剂",
+   "zh_tw": "橡膠防老劑",
+   "category": "benzene_chain",
+   "stage": "end_use",
+   "upstream": [
+    "Methyl Isobutyl Ketone"
+   ]
+  },
+  {
+   "en": "BPA-Epoxy Resin",
+   "zh_cn": "双酚A型环氧树脂",
+   "zh_tw": "雙酚A型環氧樹脂",
+   "category": "benzene_chain",
+   "stage": "polymer",
+   "upstream": [
+    "Bisphenol A"
+   ]
+  },
+  {
+   "en": "Polycarbonate",
+   "abbrev": "PC",
+   "zh_cn": "聚碳酸酯（PC）",
+   "zh_tw": "聚碳酸酯",
+   "category": "benzene_chain",
+   "stage": "polymer",
+   "upstream": [
+    "Bisphenol A"
+   ]
+  },
+  {
+   "en": "Phenolic Resin",
+   "abbrev": "PF",
+   "zh_cn": "酚醛树脂",
+   "zh_tw": "酚醛樹脂",
+   "category": "benzene_chain",
+   "stage": "polymer",
+   "upstream": [
+    "Phenol"
+   ]
+  },
+  {
+   "en": "Salicylic Acid",
+   "zh_cn": "水杨酸",
+   "zh_tw": "水楊酸",
+   "category": "benzene_chain",
+   "stage": "intermediate",
+   "upstream": [
+    "Phenol"
+   ]
+  },
+  {
+   "en": "Nonyl Phenol",
+   "abbrev": "NP",
+   "zh_cn": "壬基酚",
+   "zh_tw": "壬基酚",
+   "category": "benzene_chain",
+   "stage": "intermediate",
+   "upstream": [
+    "Phenol"
+   ]
+  },
+  {
+   "en": "Polystyrene",
+   "abbrev": "PS",
+   "zh_cn": "聚苯乙烯",
+   "zh_tw": "聚苯乙烯",
+   "category": "benzene_chain",
+   "stage": "polymer",
+   "upstream": [
+    "Styrene Monomer"
+   ]
+  },
+  {
+   "en": "Nylon-6",
+   "abbrev": "PA6",
+   "zh_cn": "尼龙6",
+   "zh_tw": "尼龍6",
+   "category": "benzene_chain",
+   "stage": "polymer",
+   "upstream": [
+    "Caprolactam"
+   ],
+   "notes": "Two boxes on r4c3 (from cyclohexane-CPL and phenol-CPL routes); merged."
+  }
+ ],
+ "chains": [
+  "Crude Oil -> [Atmospheric & Vacuum Distillation 常减压蒸馏] -> Naphtha / Diesel / Kerosene / Reformed Gasoline",
+  "Naphtha -> [Ethylene Cracker 乙烯裂解装置] -> Ethylene + Propylene + Mixed C4 + Butadiene + Carbon 5",
+  "Reformed Gasoline -> [Aromatics Extraction 芳烃抽提] -> Benzene / Toluene / Mixed Xylene / N-Paraffin / Heavy Distillate Oil",
+  "Heavy Distillate Oil -> [Catalytic Cracker 催化裂化装置] -> Fuel Gas / Gasoline / Diesel / Fuel Oil / LPG",
+  "Ethylene -> HDPE / LDPE / LLDPE; Ethylene + VAM -> EVA; Ethylene + Propylene -> EPR",
+  "Ethylene -> EDC -> VCM -> PVC",
+  "Ethylene -> EO -> MEG -> Antifreeze / UPR / Alkyd Resin / PET; EO -> DEG / TEG / PEG -> Plasticizers / Lubricant",
+  "Ethylene -> Acetaldehyde -> Ethyl Acetate; Ethylene -> Alpha-Olefins -> PAO / AOS / LAB",
+  "Propylene -> PP; Propylene -> Butyraldehyde -> Butanol -> Butyl Acrylate / Butyl Acetate / DBP / DIBP",
+  "Propylene -> ACN -> Acrylic Fiber / NBR / SAN / ABS; ACN -> Acrylamide -> Polyacrylamide; ACN -> Adiponitrile -> Hexanediamine -> Nylon-66 / Nylon-610 / PU",
+  "Propylene -> 2-EH -> DOP / DOA / DOS / DOZ (plasticizer esters)",
+  "Propylene -> PO -> Polyether Polyol / PG / PPG / PG Ethers -> PU / UPR / Plasticizers / Lubricant / Coating",
+  "Propylene -> IPA -> Isopropylamine / Diisopropylamine / Isopropyl Ether / IPAC",
+  "Benzene + Propylene -> Cumene -> Phenol + Acetone; Phenol -> Phenolic Resin / CPL / Salicylic Acid / NP; Acetone -> BPA / ACH / MIBK / Isophorone",
+  "Acetone -> ACH -> MMA -> PMMA; BPA -> PC / BPA-Epoxy Resin; BPA + ECH -> Epoxy Resin",
+  "Mixed C4 -> Isobutylene -> MTBE / Methacrylic Acid -> HEMA / HPMA; Mixed C4 -> Butylene -> SBA -> MEK, Butylene -> Polybutylene / Epoxybutane / Butadiene",
+  "Ethylene + Benzene -> Ethylbenzene -> SM -> PS / SAN / UPR; SM + Butadiene -> SBL / SBR / SBS; Butadiene -> CR / BR / NBR; SM + BD + ACN -> ABS",
+  "Carbon 5 -> Petroleum Resin",
+  "Mixed Xylene -> OX -> Phthalic Anhydride -> DBP / DIBP / DINP / DOP / UPR; MX -> MXDA / PIA -> SIPM / Coating",
+  "Mixed Xylene -> PX -> PTA / DMT (+ MEG) -> Polyester Chip -> PET Bottle Grade Chips / PFY / PSF; PTA/DMT -> Polyester Fiber",
+  "Toluene -> DNT -> TDI -> PU; Toluene -> TNT / Benzoic Acid / p-TSA -> p-Cresol",
+  "Benzene -> Cyclohexane -> Cyclohexanone / CPL -> Nylon-6; Cyclohexane & Cyclohexanol -> Adipic Acid -> Nylon-66 / PU",
+  "Benzene -> MA -> BDO -> THF -> PTMEG; MA -> UPR",
+  "Benzene -> Nitrobenzene -> Aniline -> MDI -> PU / Spandex"
+ ],
+ "chartIdentity": "\"PETROCHEMICALS 石化产品流程图\" wall chart, McKinn International Pte Ltd (敏健国际), www.mckinn.com.sg, © 2014, Third Edition (publisher block and disclaimer on tiles r4c1/r4c2/r4c3; QR codes at bottom)",
+ "coverageNotes": [
+  "Tile r1c1 is mostly blank title space. An unidentified box at its right edge (~y=1560) receives a blue arrow down from Ethylene and a yellow arrow up from below; by color logic and overlap with r1c2 this is almost certainly the Ethylene-Propylene Rubber (EPR) junction, but the box itself was not legible on r1c1.",
+  "All left-edge fragments on column-3 tiles were resolved against the 140px overlap with column-2 tiles (e.g. '...es/...物' = Ethoxylates, '...ine' = Ethanolamine, '...hine' = Isopropylamine tail, unreadable box feeding MDI = Aniline, '...id' feeding Nylon-66 = Adipic Acid). One exception below.",
+  "Orange box printed '...(AE)' cut off at the left and bottom edges of r1c3 could not be matched to any box on r1c2 or r2c3; it may be a misreading of '(AF)' (Acrylic Fiber). Left out of products[]; flagged as the only unresolved box.",
+  "Chart misprints kept as-is and normalized in canonical names: 'Adipic Dinitrile' (= adiponitrile), 'Liquified Petroleum Gas', 'PTA )' with stray space, Nylon-610 Chinese printed 聚癸二酰已二胺 (已 for 己).",
+  "'Acrylic Acid Fiber 丙烯酸纤维' is a nonstandard name as printed (separate box from Acrylic Fiber 腈纶); recorded verbatim.",
+  "Boxes drawn multiple times were merged into single products: PU (6+ boxes), UPR (5+), Plasticizers (3), Coatings (4), Nylon-66 (3), CPL (2 routes), Adipic Acid (2), NBR, ABS, SAN, Cumene/Acetone/Phenol/BPA (propylene vs benzene bands), Ethylbenzene, SM, Butadiene, Polyether Polyol(s), DIBP/DBP/DOP (butanol/2-EH vs phthalic anhydride feeds), Diesel (distillation vs cat cracker).",
+  "PET appears twice by design: 'Polyethylene Terephthalate (PET)' fed from MEG (r1c3) and 'Polyester Chip (PET) 聚酯切片' in the polyester band (r3c3). Both kept because mainland pricing treats 聚酯切片 as its own commodity.",
+  "The chart draws a direct Propylene -> Bisphenol A edge (r2c2); chemically this runs via cumene/acetone — both feeds recorded.",
+  "Process units excluded from products[] and used as 'via' steps in chains[]: 常减压蒸馏 Atmospheric & Vacuum Distillation, 乙烯裂解装置 Ethylene Cracker, 芳烃抽提 Aromatics Extraction, 催化裂化装置 Catalytic Cracker.",
+  "zh_tw names for niche items (SIPM, AOS, Ethoxylates, Acrylic Acid Fiber, Spandex 彈性纖維, MEK 甲基乙基酮, Reformed Gasoline 重組汽油, PSF 聚酯棉) are best-effort standard Taiwan usage and flagged in per-product notes where uncertain.",
+  "No legend appears anywhere on the poster; band colors were inferred from usage (blue = ethylene, orange/yellow = propylene & refinery, purple = C4, green = cracker feed / C5 / benzene, pink = xylene)."
+ ]
+}

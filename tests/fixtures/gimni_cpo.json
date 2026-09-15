@@ -1,0 +1,66 @@
+{
+ "name": "Harga Referensi CPO Indonesia (HR, Bea Keluar, Pungutan Ekspor) — GIMNI",
+ "license": "https://creativecommons.org/licenses/by/4.0/",
+ "observations": [
+  {
+   "date": "2026-08-01",
+   "series": "CPO — Harga Referensi Kemendag",
+   "slug": "cpo-hr",
+   "value": 996.52,
+   "unit": "US$/MT",
+   "source": "Keputusan Menteri Perdagangan RI tentang Harga Patokan Ekspor dan Harga Referensi (JDIH Kemendag)",
+   "dasar_hukum": "Kepmendag No. 1667 Tahun 2026",
+   "source_url": "https://gimni.org/kepmendag-1667-2026-hpe-hr-produk-pertanian-kehutanan"
+  },
+  {
+   "date": "2026-07-01",
+   "series": "CPO — Harga Referensi Kemendag",
+   "slug": "cpo-hr",
+   "value": 1000.9,
+   "unit": "US$/MT",
+   "source": "Keputusan Menteri Perdagangan RI tentang Harga Patokan Ekspor dan Harga Referensi (JDIH Kemendag)",
+   "dasar_hukum": "Kepmendag No. 1502 Tahun 2026",
+   "source_url": "https://jdih.kemendag.go.id/peraturan/keputusan-menteri-perdagangan-republik-indonesia-nomor-1502-tahun-2026-tentang-harga-patokan-ekspor-dan-harga-referensi-atas-produk-pertanian-dan-kehutanan-yang-dikenakan-bea-keluar-dan-tarif-layanan-badan-layanan-umum"
+  },
+  {
+   "date": "2026-06-01",
+   "series": "CPO — Harga Referensi Kemendag",
+   "slug": "cpo-hr",
+   "value": 1029.51,
+   "unit": "US$/MT",
+   "source": "Keputusan Menteri Perdagangan RI tentang Harga Patokan Ekspor dan Harga Referensi (JDIH Kemendag)",
+   "dasar_hukum": "Kepmendag No. 1414 Tahun 2026 (HR, PDF JDIH memuat HR CPO US$1.029,51); BK: PMK 38/2024 s.t.d.d PMK 68/2025 kolom 8 Lamp. C; PE: PMK 69/2025 s.t.d.d PMK 9/2026 (12,5% dari HR)",
+   "source_url": "https://www.agricom.id/news/4828/harga-referensi-cpo-juni-turun-1-91-persen--pe-dipatok-usd-128-69-per-mt-dan-bk-usd-148-per-mt"
+  },
+  {
+   "date": "2026-05-01",
+   "series": "CPO — Harga Referensi Kemendag",
+   "slug": "cpo-hr",
+   "value": 1049.58,
+   "unit": "US$/MT",
+   "source": "Keputusan Menteri Perdagangan RI tentang Harga Patokan Ekspor dan Harga Referensi (JDIH Kemendag)",
+   "dasar_hukum": "Kepmendag No. 1028 Tahun 2026 (HR); BK: PMK 38/2024 s.t.d.d PMK 68/2025 kolom 9 Lamp. C; PE: PMK 69/2025 s.t.d.d PMK 9/2026 (12,5% dari HR)",
+   "source_url": "https://www.agricom.id/news/4699/harga-referensi-cpo-mei-2026-naik-jadi-usd-1-049-58-mt--bea-keluar-dipatok-usd-178"
+  },
+  {
+   "date": "2026-08-01",
+   "series": "CPO — Bea Keluar",
+   "slug": "cpo-bk",
+   "value": 148,
+   "unit": "US$/MT",
+   "source": "Keputusan Menteri Perdagangan RI tentang Harga Patokan Ekspor dan Harga Referensi (JDIH Kemendag)",
+   "dasar_hukum": "Kepmendag No. 1667 Tahun 2026",
+   "source_url": "https://gimni.org/kepmendag-1667-2026-hpe-hr-produk-pertanian-kehutanan"
+  },
+  {
+   "date": "2026-07-01",
+   "series": "CPO — Bea Keluar",
+   "slug": "cpo-bk",
+   "value": 148,
+   "unit": "US$/MT",
+   "source": "Keputusan Menteri Perdagangan RI tentang Harga Patokan Ekspor dan Harga Referensi (JDIH Kemendag)",
+   "dasar_hukum": "Kepmendag No. 1502 Tahun 2026",
+   "source_url": "https://jdih.kemendag.go.id/peraturan/keputusan-menteri-perdagangan-republik-indonesia-nomor-1502-tahun-2026-tentang-harga-patokan-ekspor-dan-harga-referensi-atas-produk-pertanian-dan-kehutanan-yang-dikenakan-bea-keluar-dan-tarif-layanan-badan-layanan-umum"
+  }
+ ]
+}

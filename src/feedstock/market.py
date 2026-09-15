@@ -1,0 +1,590 @@
+"""Snapshot price queries shared by desktop charts and workbook reports.
+
+Only stored observations are returned: no resampling, interpolation or quantity conversion.
+The caller owns the SQLite read transaction, including its knowledge-time snapshot.
+Chart and spreadsheet libraries are deliberately absent from the import graph.
+"""
+from __future__ import annotations
+
+import calendar
+import json
+import re
+import sqlite3
+from collections import defaultdict
+from dataclasses import dataclass, field, replace
+from datetime import date, timedelta
+from decimal import Decimal
+from functools import cached_property
+
+from . import catalogs
+from .product_names import EN_NAMES, SHORT_NAMES, english_display_name, source_free_name
+
+INDUSTRY_ORDER = ("petrochem", "grease", "coalchem", "fertilizer", "chloralkali", "battery", "inorganic")
+
+
+def _quote_basis(p: Point, s: Series) -> tuple:
+    """Economic identity, excluding parser/lookback and other technical settings."""
+    return (p.unit, p.currency,
+            p.config.get("basis", s.basis), p.config.get("grade", s.grade),
+            p.config.get("region", s.region),
+            *(p.config.get(k) for k in ("hs_code", "flow", "reporter", "partner", "specification")))
+
+QUOTE_TYPES = {
+    "spot": ("現貨", "Spot"), "futures": ("期貨", "Futures"),
+    "producer": ("廠商參考價", "Producer reference"),
+    "customs": ("海關均價", "Customs unit value"),
+    "benchmark": ("月度基準", "Monthly benchmark"),
+    "assessment": ("評估價", "Assessment"), "adjustment": ("調價公告", "Price adjustment"),
+}
+STATES = {
+    "current": ("當期報價", "Current quote"),
+    "valid": ("報價仍在有效期", "Within validity period"),
+    "unpublished": ("資料尚未發布", "Awaiting publication"),
+    "stale": ("等待新報價", "Awaiting new quote"),
+    "failed": ("抓取失敗（保留既有價）", "Fetch failed · stored price retained"),
+    "disabled": ("來源未啟用", "Source disabled"),
+    "key_required": ("待設定金鑰", "API key required"),
+    "closed": ("最近交易日（週末休市）", "Last trading day · weekend"),
+}
+REGIONS = {"cn": ("中國", "China"), "us": ("美國", "United States"),
+           "eu": ("歐洲", "Europe"), "asia": ("亞洲", "Asia"),
+           "na": ("北美", "North America"), "kr": ("韓國", "South Korea"),
+           "jp": ("日本", "Japan"), "tw": ("台灣", "Taiwan"),
+           "my": ("馬來西亞", "Malaysia"), "id": ("印尼", "Indonesia"),
+           "th": ("泰國", "Thailand"), "ph": ("菲律賓", "Philippines"),
+           "intl": ("國際", "International")}
+
+SOURCE_NAMES = {
+    "fred_csv": ("EIA / FRED", "EIA / FRED"), "methanex": ("Methanex", "Methanex"),
+    "comext": ("Eurostat 歐盟海關", "Eurostat Comext"), "census_trade": ("美國 Census", "US Census"),
+    "mpob_daily": ("馬來西亞 MPOB", "MPOB Malaysia"), "comtrade": ("UN Comtrade", "UN Comtrade"),
+    "krcustoms": ("韓國海關", "Korea Customs"), "estat_customs": ("日本海關（地區）", "Japan Customs (regional)"),
+    "estat_hinbetsu": ("日本海關（全國）", "Japan Customs (national)"),
+    "worldbank_pinksheet": ("世界銀行", "World Bank"), "yahoo_chart": ("Yahoo Finance", "Yahoo Finance"),
+    "ppi_board": ("生意社基準", "SunSirs benchmark"), "ppi_quotes": ("生意社報價", "SunSirs quotes"),
+    "cpc_price": ("台灣中油", "CPC Taiwan"), "cpc_lpg_notice": ("台灣中油調價公告", "CPC price announcements"),
+    "baiinfo_lead": ("百川盈孚", "Baiinfo"), "cctd_echarts": ("中國煤炭市場網", "CCTD"),
+    "cngold_price": ("金投價格網", "Cngold"), "gimni_json": ("印尼 GIMNI", "GIMNI Indonesia"),
+    "icc_weekly": ("中國煤炭資源網", "ICC weekly"), "moea_oil": ("台灣經濟部", "Taiwan MOEA"),
+    "mofcom_intl_price": ("中國商務部", "China MOFCOM"), "opinet": ("韓國 Opinet", "Opinet Korea"),
+    "nbs_bulk_price": ("中國國家統計局", "China NBS"), "qianzhan_xdata": ("前瞻資料", "Qianzhan"),
+    "oilchem_channel": ("隆眾資訊", "OilChem"), "sci99_infolist": ("卓創資訊", "SCI99"),
+    "shfe_daily": ("上海期貨交易所", "SHFE"), "czce_daily": ("鄭州商品交易所", "CZCE"),
+    "sgx_settle": ("新加坡交易所", "SGX"), "sina_futures": ("新浪期貨", "Sina Futures"),
+    **{key: ("上海鋼聯", "Mysteel") for key in ("mysteel_hot", "mysteel_nenghua", "mysteel_quote", "mysteel_summary", "mysteel_tip")},
+}
+
+
+def label(values: dict, key: str, language: str = "zh-TW") -> str:
+    return values.get(key, (key, key))[language == "en"]
+
+
+def quote_type(key: str, source: str, price_type: str) -> str:
+    if source in {"krcustoms", "estat_customs", "comtrade", "comext", "census_trade"}:
+        return "customs"
+    if ".fut." in key or source in {"czce_daily", "shfe_daily", "sina_futures"}:
+        return "futures"
+    if source == "worldbank_pinksheet":
+        return "benchmark"
+    if price_type == "adjustment":
+        return "adjustment"
+    if source in {"methanex", "cpc_price"} or price_type == "producer_bulletin":
+        return "producer"
+    if price_type in QUOTE_TYPES:
+        return price_type
+    if ".spot." in key or source == "fred_csv":
+        return "spot"
+    return "assessment"
+
+
+@dataclass(frozen=True)
+class Series:
+    key: str
+    series_id: int
+    name: str
+    english: str
+    industry: str
+    category: str
+    grade: str
+    region: str
+    basis: str
+    source: str
+    source_label: str
+    frequency: str
+    quote_type: str
+    active: bool
+    config: dict
+    last_attempt: str | None = None
+    last_success: str | None = None
+    last_status: str | None = None
+    error: str = ""
+    fills: tuple[str, ...] = ()
+
+    @cached_property
+    def search_text(self) -> str:
+        # Aliases are search aids only; never identity or merge keys.
+        return " ".join((self.key, self.name, self.english, self.grade, self.basis,
+                         self.source_label, str(self.config.get("aliases", "")),
+                         *SOURCE_NAMES.get(self.source, (self.source,)),
+                         *REGIONS.get(self.region, (self.region,)))).casefold().replace("硅", "矽")
+
+
+@dataclass(frozen=True)
+class Point:
+    key: str
+    day: str
+    value: Decimal
+    unit: str
+    currency: str
+    frequency: str
+    price_type: str
+    point_key: str
+    revision: int
+    known_from: str
+    source_url: str
+    locator: str
+    blob_sha256: str | None
+    version: int
+    config: dict
+    confirmed_on: str | None = None
+    confirmed_through: str | None = None
+    confirmation_url: str | None = None
+    source_type: str = ""
+
+    @property
+    def display_day(self) -> str:
+        return self.confirmed_on or self.day
+
+    @property
+    def valid_through(self) -> str:
+        if self.confirmed_through:
+            return self.confirmed_through
+        day = date.fromisoformat(self.day)
+        # Explicit effective periods, if asserted by the source, are authoritative.
+        if match := re.search(r"valid_through=(\d{4}-\d{2}-\d{2})", self.locator):
+            return match[1]
+        if self.frequency == "Q":
+            month = (day.month - 1) // 3 * 3 + 3
+            return date(day.year, month, calendar.monthrange(day.year, month)[1]).isoformat()
+        if self.frequency == "M":
+            return day.replace(day=calendar.monthrange(day.year, day.month)[1]).isoformat()
+        cap = int(self.config.get("cap_days", {"W": 7, "I": 11}.get(self.frequency, 1)))
+        return (day + timedelta(days=max(cap - 1, 0))).isoformat()
+
+
+@dataclass(frozen=True)
+class Quote:
+    series: Series
+    latest: Point | None
+    previous: Point | None
+    state: str
+
+    @property
+    def source(self) -> str:
+        return (self.latest.source_type if self.latest else "") or self.series.source
+
+    @property
+    def change_pct(self) -> Decimal | None:
+        a, b = self.latest, self.previous
+        if not a or not b or not b.value or (a.unit, a.currency) != (b.unit, b.currency):
+            return None
+        if _quote_basis(a, self.series) != _quote_basis(b, self.series):
+            return None
+        return (a.value / b.value - 1) * 100
+
+
+_POINT_SQL = """
+SELECT s.series_key, o.obs_date, o.value_text, v.unit, v.currency, v.frequency,
+       v.price_type, o.point_key, o.revision, o.known_from_utc, f.url_redacted,
+       o.row_locator, o.blob_sha256, o.sv_id, v.config_json, s.source_type
+FROM observation o JOIN series s USING(series_id)
+JOIN series_version v USING(sv_id) JOIN fetch f ON f.fetch_id=o.known_from_fetch
+WHERE o.series_id=? AND o.known_to_utc IS NULL AND o.status='ok'
+"""
+
+
+def _point(row) -> Point:
+    return Point(row[0], row[1], Decimal(row[2]), *row[3:14], json.loads(row[14]), source_type=row[15])
+
+
+def _select_points(rows, futures: bool) -> list[Point]:
+    picked: dict[str, Point] = {}
+    for row in rows:
+        p = _point(row)
+        previous = picked.get(p.day)
+        if previous is None or (futures and previous.point_key <= p.day[:7] < p.point_key) or (not futures and not p.point_key):
+            picked[p.day] = p
+    return [picked[d] for d in sorted(picked)]
+
+
+def catalog_metadata(rows) -> tuple[dict, dict]:
+    """Read the existing editable book names and approved fill lists without copying them.
+
+    Called only by the export/desktop extra, never during crawler startup.
+    """
+    from . import books, export
+
+    names = {r["series_key"]: r["display_name"] for r in rows}
+    english = export._english_by_head(rows)
+    meta, fills = {}, {}
+    for book in books.BOOKS:
+        view, scope = book.VIEW, book.SCOPE
+        primary = scope.name == "petrochem"
+        tree = export.TREE if primary else view.tree
+        short = export.SHORT if primary else view.short
+        family = export.FAMILY if primary else view.family
+        en = export.EN_OVERRIDE if primary else view.en
+
+        def key_of(k, scope=scope, view=view):
+            if scope.name == "petrochem":
+                return export._series_key_of(k)
+            return k if view.key_mode == "full" else scope.prefixes[0] + k
+
+        for category, keys in tree:
+            for k in keys:
+                key = key_of(k)
+                display = names.get(key, "")
+                meta.setdefault(key, {
+                    "industry": scope.name, "category": export._t(category),
+                    "name": export._ov_name(k, display or k, short),
+                    "english": export._pick_en(display, english, k, override=en),
+                    "grade": export._t(family.get(k, "")),
+                    "basis": export._basis(k, display, short),
+                })
+        # Editable concise names also cover independent companions outside TREE.
+        # Add display fields only; never inherit another series' quote identity.
+        for k in short.keys() | en.keys():
+            key = key_of(k)
+            entry = meta.setdefault(key, {})
+            if k in short:
+                entry.setdefault("name", export._ov_name(k, names.get(key, ""), short))
+            if k in en:
+                entry.setdefault("english", export._pick_en(names.get(key, ""), english, k, override=en))
+        for spine, sources in (export.HISTORY_FILL if primary else view.history_fill).items():
+            fills.setdefault(key_of(spine), tuple(key_of(f) for f in sources))
+    # These are already approved catalog precedences, not new inferred matches.
+    fills.setdefault("tw.crude.dubai", ("intl.spot.crude_dubai",))
+    fills.setdefault("cn.spot.jet_kerosene_official",
+                     ("cn.spot.jet_kerosene_official_petro", "cn.spot.jet_kerosene_ndrc"))
+    # Independent sources outside the historical book tree still need English
+    # names. This is a display fallback, never an identity or merge decision.
+    for row in rows:
+        entry = meta.setdefault(row["series_key"], {})
+        if not entry.get("english"):
+            key = row["series_key"].rsplit(".", 1)[-1]
+            entry["english"] = export._pick_en(row["display_name"], english, key) or key.replace("_", " ").title()
+    return meta, fills
+
+
+class MarketData:
+    def __init__(self, conn: sqlite3.Connection, *, today: date | None = None,
+                 metadata: bool = True):
+        self.conn = conn
+        self.today = today or date.today()
+        self.series: dict[str, Series] = {}
+        self._latest: dict[str, list[Point]] = {}
+        self._history: dict[tuple, list[Point]] = {}
+        self._fx_cache = {}
+        self._notices = None
+        rows = conn.execute("""
+            SELECT s.*, v.frequency, v.price_type, v.config_json,
+                   rs.status last_status, rs.error_msg last_error
+            FROM series s JOIN series_version v ON v.sv_id=(
+                SELECT sv_id FROM series_version WHERE series_id=s.series_id ORDER BY version DESC LIMIT 1)
+            LEFT JOIN run_series rs ON rs.series_id=s.series_id AND rs.run_id=(
+                SELECT max(run_id) FROM run_series WHERE series_id=s.series_id)
+            ORDER BY s.series_key
+        """).fetchall()
+        meta, fills = catalog_metadata(rows) if metadata else ({}, {})
+        self.source_health = {}
+        for row in rows:
+            if not row["active"]:
+                continue
+            health = self.source_health.setdefault(row["source_type"], {"last_success": "", "failed": 0, "errors": []})
+            health["last_success"] = max(health["last_success"], row["last_success_utc"] or "")
+            health["failed"] += row["last_status"] == "failed"
+            if row["last_status"] == "failed" and row["last_error"]:
+                health["errors"].append(row["last_error"])
+        from .config import load, load_secrets
+        from .market_settings import load as load_preferences
+        configured = {s.key: s for s in load().series}
+        self.preferences = load_preferences()
+        self.secret_names = set(load_secrets())
+        for r in rows:
+            key = r["series_key"]
+            if key.startswith("intl.fx.") or r["price_type"] == "adjustment":
+                continue
+            cfg = json.loads(r["config_json"])
+            m = meta.get(key, {})
+            parts = key.split(".")
+            region = str(cfg.get("region", next((p for p in parts if p in REGIONS), "intl")))
+            industry = m.get("industry") or next(
+                (b.name for b in catalogs.BOOKS if b.prefixes and key.startswith(b.prefixes)), "petrochem")
+            spec = configured.get(key)
+            self.series[key] = Series(
+                key, r["series_id"], source_free_name(m.get("name", SHORT_NAMES.get(key, r["display_name"]))).replace("硅", "矽"),
+                english_display_name(key, str(cfg.get("english_name", EN_NAMES.get(key, m.get("english", "")))) or r["display_name"]),
+                industry, m.get("category", ""), str(cfg.get("grade", m.get("grade", ""))),
+                region, str(cfg.get("basis", m.get("basis", ""))), r["source_type"],
+                r["source_type"], r["frequency"],
+                quote_type(key, r["source_type"], r["price_type"]),
+                bool(r["active"]) and (spec.active if spec else True), cfg,
+                r["last_attempt_utc"], r["last_success_utc"], r["last_status"],
+                r["last_error"] or "", fills.get(key, ()))
+        for key, spec in configured.items():
+            if key in self.series or not spec.active or key.startswith("intl.fx.") or spec.price_type == "adjustment":
+                continue
+            cfg = spec.adapter_config
+            industry = next((b.name for b in catalogs.BOOKS if b.prefixes and key.startswith(b.prefixes)), "petrochem")
+            m = meta.get(key, {})
+            self.series[key] = Series(key, 0, source_free_name(m.get("name", SHORT_NAMES.get(key, spec.display_name))).replace("硅", "矽"),
+                english_display_name(key, str(cfg.get("english_name", EN_NAMES.get(key, m.get("english", spec.display_name))))), industry, "", str(cfg.get("grade", "")),
+                str(cfg.get("region", "intl")), str(cfg.get("basis", "")), spec.source, spec.source,
+                spec.frequency, quote_type(key, spec.source, spec.price_type), True, cfg)
+        self.snapshot_id = str(conn.execute(
+            "SELECT coalesce(max(fetch_id),0) FROM fetch").fetchone()[0])
+
+    def raw_latest(self, key: str) -> list[Point]:
+        if key not in self._latest:
+            s = self.series.get(key)
+            if s is None:
+                return []
+            # Two distinct dates, including ALL contracts for those dates.
+            cutoff = self.conn.execute("""
+                SELECT DISTINCT obs_date FROM observation
+                WHERE series_id=? AND known_to_utc IS NULL AND status='ok' AND obs_date<=?
+                ORDER BY obs_date DESC LIMIT 2
+            """, (s.series_id, self.today.isoformat())).fetchall()
+            rows = self.conn.execute(_POINT_SQL +
+                " AND o.obs_date BETWEEN ? AND ? ORDER BY o.obs_date,o.point_key",
+                (s.series_id, cutoff[-1][0], self.today.isoformat())) if cutoff else []
+            self._latest[key] = _select_points(rows, s.quote_type == "futures")
+        return self._latest[key]
+
+    def history(self, key: str, start: str, end: str, *, merged: bool = True) -> list[Point]:
+        date.fromisoformat(start)
+        date.fromisoformat(end)
+        if start > end:
+            raise ValueError("start date must be on or before end date")
+        token = (key, start, end, merged)
+        if token in self._history:
+            return self._history[token]
+        s = self.series[key]
+        rows = self.conn.execute(_POINT_SQL +
+            " AND o.obs_date BETWEEN ? AND ? ORDER BY o.obs_date,o.point_key",
+            (s.series_id, start, min(end, self.today.isoformat())))
+        points = _select_points(rows, s.quote_type == "futures")
+        if merged and s.fills:
+            from .export import _merge_fills
+            raw = {key: points}
+            raw.update({f: self.history(f, start, end, merged=False)
+                        for f in s.fills if f in self.series})
+            values = defaultdict(dict, {k: {p.day: p.value for p in pp} for k, pp in raw.items()})
+            lookup = {(k, p.day): p for k, pp in raw.items() for p in pp}
+            monthly = {(k, p.day) for k, pp in raw.items() for p in pp
+                       if re.fullmatch(r"\d{4}-\d{2}", p.point_key)}
+            origins = {}
+            _merge_fills(values, {key: s.fills}, monthly, origins=origins,
+                         replace_monthly=key != "cn.spot.jet_kerosene_official")
+            points = [lookup[(origins.get(key, {}).get(d, key), d)] for d in sorted(values[key])]
+        self._history[token] = points
+        return points
+
+    def quote(self, key: str) -> Quote:
+        s = self.series[key]
+        pp = self.raw_latest(key)
+        if s.fills:
+            latest = [p.day for k in (key, *s.fills) for p in self.raw_latest(k)]
+            if latest:
+                start = (date.fromisoformat(min(latest)) - timedelta(days=31)).isoformat()
+                pp = self.history(key, start, self.today.isoformat())
+        latest, previous = (pp[-1] if pp else None), (pp[-2] if len(pp) > 1 else None)
+        # An unchanged-price announcement is evidence of validity, never a new
+        # observation. Keep the original quote date and lineage on the Point.
+        if latest and key in {"tw.spot.propane_cpc", "tw.spot.butane_cpc", "tw.spot.lpg_mix_cpc"}:
+            from .export import _cpc_lpg_confirmed, _cpc_lpg_notices
+            if self._notices is None:
+                self._notices = {d: through for d, through in _cpc_lpg_notices(self.conn).items()
+                                 if d <= self.today.isoformat()}
+            _, confirmed = _cpc_lpg_confirmed({latest.day: latest.value}, self._notices)
+            if confirmed:
+                days = sorted(confirmed)
+                previous = replace(latest, confirmed_on=days[-2] if len(days) > 1 else None)
+                event = self.conn.execute("""SELECT o.row_locator FROM observation o JOIN series s USING(series_id)
+                    WHERE s.series_key='tw.event.lpg_industrial_cpc' AND o.obs_date=?
+                    AND o.status='ok' AND o.known_to_utc IS NULL ORDER BY o.revision DESC LIMIT 1""", (days[-1],)).fetchone()
+                latest = replace(latest, confirmed_on=days[-1], confirmed_through=confirmed[days[-1]],
+                                 confirmation_url=json.loads(event[0]).get("source_url") if event else None)
+        state = "unpublished"
+        if latest:
+            if latest.display_day == self.today.isoformat():
+                state = "current"
+            elif latest.valid_through >= self.today.isoformat():
+                state = "valid"
+            elif latest.frequency == "B" and self.today.weekday() >= 5 and (self.today - date.fromisoformat(latest.day)).days <= 2:
+                state = "closed"
+            elif latest.frequency in {"M", "Q"} and s.quote_type in {"customs", "benchmark"}:
+                # Historical reference months are NOT current executable quotations.
+                state = "unpublished"
+            else:
+                state = "stale"
+        if s.last_status == "failed":
+            state = "failed"
+        if not s.active or not self.preferences.sources.get(s.source, True):
+            state = "disabled"
+        if state != "disabled" and s.config.get("api_key_name") and s.config["api_key_name"] not in self.secret_names:
+            state = "key_required"
+        return Quote(s, latest, previous, state)
+
+    def quotes(self) -> list[Quote]:
+        return [self.quote(k) for k in self.series if self.series[k].active]
+
+    def at(self, key: str, day: str) -> Point | None:
+        """Exact catalog date, with approved source precedence and its original unit."""
+        start = day[:7] + "-01"
+        end = date.fromisoformat(start)
+        end = end.replace(day=calendar.monthrange(end.year, end.month)[1]).isoformat()
+        points = self.history(key, start, end) if key in self.series else []
+        return next((p for p in points if p.day == day), None)
+
+    def fx(self, point: Point, target: str = "USD") -> tuple[Decimal | None, str]:
+        # Legacy SGX/MOFCOM observations identify the currency as USD but quote
+        # its minor unit explicitly. Keep the native quote and scale only here.
+        if target == "USD" and (point.currency == "UScent" or point.unit.startswith("UScent/")):
+            return point.value / 100, "100 UScent = 1 USD"
+        if point.currency == target:
+            return point.value, "original"
+        if target != "USD":
+            return None, ""
+        key = f"intl.fx.usd{point.currency.lower()}"
+        inverse = point.currency == "EUR"
+        if inverse:
+            key = "intl.fx.eurusd"
+        token = (point.currency, point.display_day)
+        if token not in self._fx_cache:
+            self._fx_cache[token] = self.conn.execute("""
+            SELECT p.obs_date,p.value_text FROM v_price p
+            WHERE p.series_key=? AND p.obs_date<=? AND p.value_num>0
+            ORDER BY p.obs_date DESC LIMIT 1
+            """, (key, point.display_day)).fetchone()
+        row = self._fx_cache[token]
+        if row is None:
+            return None, ""
+        rate = Decimal(row[1])
+        value = point.value * rate if inverse else point.value / rate
+        return value, f"{key} {row[0]} = {rate}"
+
+
+def filter_quotes(quotes: list[Quote], *, search: str = "", industry: str = "",
+                  region: str = "", source: str = "", kind: str = "", grade: str = "",
+                  favorites: set[str] | None = None) -> list[Quote]:
+    terms = search.casefold().replace("硅", "矽").split()
+    return [q for q in quotes if
+            all(t in q.series.search_text for t in terms)
+            and (not industry or q.series.industry == industry)
+            and (not region or q.series.region == region)
+            and (not source or q.source == source)
+            and (not kind or q.series.quote_type == kind)
+            and (not grade or grade.casefold() in q.series.search_text)
+            and (favorites is None or q.series.key in favorites)]
+
+
+@dataclass(frozen=True)
+class Comparison:
+    mode: str
+    series: dict[str, list[tuple[Point, Decimal]]]
+    base_date: str | None
+    spread: tuple[str, Decimal] | None = None
+    base_dates: dict[str, str] = field(default_factory=dict)
+    unavailable: dict[str, str] = field(default_factory=dict)
+    native_fallback: bool = False
+
+
+def compare(data: MarketData, keys: list[str], start: str, end: str,
+            mode: str = "indexed") -> Comparison:
+    if not 1 <= len(keys) <= 4 or len(set(keys)) != len(keys):
+        raise ValueError("Select one to four distinct series")
+    if mode not in {"indexed", "absolute"}:
+        raise ValueError("Unknown comparison mode")
+    if date.fromisoformat(start) > date.fromisoformat(end):
+        raise ValueError("Start date must precede end date")
+    history, unavailable = {}, {}
+    for k in keys:
+        if k not in data.series:
+            unavailable[k] = "unknown_series"
+            continue
+        pp = data.history(k, start, end)
+        if not pp:
+            unavailable[k] = "no_observations"
+        elif len({_quote_basis(p, data.series[k]) for p in pp}) != 1:
+            # A real unit/specification change must never become a false index.
+            unavailable[k] = "basis_changed"
+        else:
+            history[k] = pp
+    fallback = mode == "absolute" and len({(pp[0].unit, pp[0].currency) for pp in history.values()}) > 1
+    if fallback:
+        mode = "indexed"
+    if mode == "indexed":
+        result, bases = {}, {}
+        for k, pp in history.items():
+            # Each series starts at its first REAL quote within the chosen period.
+            # Report each baseline date; do not invent a shared daily observation.
+            base = pp[0]
+            if base.value == 0:
+                unavailable[k] = "zero_base"
+                continue
+            bases[k] = base.day
+            result[k] = [(p, p.value / base.value * 100) for p in pp]
+        days = set(bases.values())
+        return Comparison(mode, result, next(iter(days)) if len(days) == 1 else None,
+                          base_dates=bases, unavailable=unavailable, native_fallback=fallback)
+    # Native price overlays do not assert equivalence of products or trade terms.
+    # A numerical spread still requires an explicitly verified comparability group.
+    signatures = {(_quote_basis(p, data.series[k]), p.frequency, p.price_type,
+                   data.series[k].quote_type, data.series[k].config.get("comparison_group", k))
+                  for k, pp in history.items() for p in pp}
+    spread = None
+    if len(history) == 2 and len(keys) == 2 and len(signatures) == 1:
+        common = set.intersection(*(set(p.day for p in pp) for pp in history.values()))
+        if common:
+            day = max(common)
+            a, b = [next(p.value for p in history[k] if p.day == day) for k in keys]
+            spread = (day, a - b)
+    return Comparison(mode, {k: [(p, p.value) for p in pp] for k, pp in history.items()}, None,
+                      spread, unavailable=unavailable)
+
+
+def _ranking_quotes(quotes: list[Quote], industry: str) -> list[Quote]:
+    shared = catalogs.book(industry).shared
+    return [q for q in quotes if (q.series.industry == industry or q.series.key in shared)
+            and q.state not in {"disabled", "key_required"} and q.latest
+            and q.change_pct is not None]
+
+
+def ranking_frequencies(quotes: list[Quote], industry: str) -> set[str]:
+    """Publication frequencies with comparable quotes in this industry."""
+    return {q.latest.frequency for q in _ranking_quotes(quotes, industry)}
+
+
+def monthly_ranking_cutoff(today: date) -> date:
+    """Inclusive quote-date boundary, two calendar months before the viewing date."""
+    year, month = divmod(today.year * 12 + today.month - 1 - 2, 12)
+    month += 1
+    return date(year, month, min(today.day, calendar.monthrange(year, month)[1]))
+
+
+def rankings(quotes: list[Quote], frequency: str = "daily", limit: int = 10,
+             *, today: date | None = None) -> dict:
+    """Native movers by frequency; monthly rankings require a recent actual quote."""
+    frequencies = {"B", "D"} if frequency == "daily" else {frequency}
+    cutoff = monthly_ranking_cutoff(today or date.today()).isoformat() if frequency == "M" else None
+    result = {}
+    for industry in INDUSTRY_ORDER:
+        eligible = [q for q in _ranking_quotes(quotes, industry) if q.latest.frequency in frequencies
+                    and (cutoff is None or q.latest.day >= cutoff)]
+        gains = sorted((q for q in eligible if q.change_pct > 0),
+                       key=lambda q: (-q.change_pct, q.series.key))[:limit]
+        losses = sorted((q for q in eligible if q.change_pct < 0),
+                        key=lambda q: (q.change_pct, q.series.key))[:limit]
+        result[industry] = (gains, losses)
+    return result

@@ -1,0 +1,6 @@
+{
+  "mode": "built-in imagegen",
+  "approved_design": "N3 / P3 / D3",
+  "reference": "Approved P3 compass with the pi shape from pyadon.logo2.jpg",
+  "prompt": "Use case: precise-object-edit. Asset type: final MateriaCompass desktop application icon. Input image is the approved edit target. Enlarge ONLY the golden central regular hexagon and its navy pi emblem together by approximately 20 percent, keeping the hub centered at exactly the same point. The pi should retain the reference's rounded long top bar, gently slanted left leg and curled right leg, as already shown. Preserve the exterior blue compass circle, four broad compass arms and gold northeast pointer, and their outer silhouette and orientation. Keep a narrow clean white separation between the enlarged hub and adjacent arms; shorten only their inner tips minimally if needed. Retain the current navy-blue and warm-gold palette, simplify subtle surface texture to clean flat fills suitable for small application icons. Flat pure white background in the whole square and all gaps. No numbers, no checkerboard, no grid, no letters except the single centered pi emblem, no shadow, no border, no mockup, no extra decorative elements. Show the single mark, centered with the same comfortable padding as the original. This is a solid-white icon preview, not a transparency illustration."
+}

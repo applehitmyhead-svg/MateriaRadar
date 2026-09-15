@@ -1,0 +1,210 @@
+"""Price identity, original units, reference periods, comparison and saved preferences."""
+from __future__ import annotations
+
+from dataclasses import replace
+from datetime import date, timedelta
+from decimal import Decimal
+
+import pytest
+
+from feedstock import market, market_settings
+from test_ppi_history import _seed
+
+
+def test_configured_adjustment_events_never_become_empty_price_series(conn):
+    data = market.MarketData(conn)
+    assert "tw.event.lpg_industrial_cpc" not in data.series
+    assert all(q.series.quote_type != "adjustment" for q in data.quotes())
+
+
+def test_native_quote_fx_and_weekend_do_not_create_a_daily_price(conn):
+    _seed(conn, "cn.spot.methanol", values=[("2026-09-10", "", "700"), ("2026-09-11", "", "770")])
+    _seed(conn, "intl.fx.usdcny", values=[("2026-09-10", "", "7"), ("2026-09-12", "", "8")])
+    data = market.MarketData(conn, today=date(2026, 9, 12))
+    q = data.quote("cn.spot.methanol")
+    assert q.latest.value == Decimal("770")
+    assert q.latest.unit == "CNY/MT"
+    assert q.change_pct == 10
+    assert q.latest.day == "2026-09-11" and q.state == "closed"
+    usd, basis = data.fx(q.latest)
+    assert usd == 110
+    assert "2026-09-10" in basis and "2026-09-12" not in basis
+    assert data.history(q.series.key, "2026-09-12", "2026-09-12") == []
+    assert market.filter_quotes([q], search="Methanol") == [q]
+    assert market.filter_quotes([q], search="甲醇") == [q]
+
+
+def test_unit_change_suppresses_percent_and_futures_keep_existing_near_month_rule(conn):
+    key = "cn.fut.ine.crude"
+    _seed(conn, key, unit="CNY/bbl", values=[("2026-09-11", "2026-09", "100"),
+                                           ("2026-09-11", "2026-10", "703.3"),
+                                           ("2026-09-11", "2026-11", "710")])
+    q = market.MarketData(conn, today=date(2026, 9, 12)).quote(key)
+    assert (q.latest.value, q.latest.unit, q.latest.point_key) == (Decimal("703.3"), "CNY/bbl", "2026-10")
+    previous = replace(q.latest, day="2026-09-10", unit="CNY/MT")
+    assert market.Quote(q.series, q.latest, previous, "current").change_pct is None
+
+
+def test_quarter_validity_is_not_mislabelled_monthly(conn):
+    key = "intl.eu.reference.methanol_methanex"
+    _seed(conn, key, frequency="Q", price_type="producer", unit="EUR/MT", currency="EUR",
+          values=[("2026-07-01", "2026-Q3", "915")])
+    data = market.MarketData(conn, today=date(2026, 9, 12))
+    q = data.quote(key)
+    assert (q.latest.frequency, q.latest.valid_through, q.state) == ("Q", "2026-09-30", "valid")
+    assert data.fx(q.latest) == (None, "")
+
+
+def test_index_keeps_real_baseline_dates_and_spreads_require_verified_basis(conn):
+    for key, prices in [("cn.spot.a", [("2026-09-08", "", "100"), ("2026-09-10", "", "200")]),
+                        ("cn.spot.b", [("2026-09-09", "", "50"), ("2026-09-10", "", "60")])]:
+        _seed(conn, key, values=prices)
+    data = market.MarketData(conn, today=date(2026, 9, 12), metadata=False)
+    keys = ["cn.spot.a", "cn.spot.b"]
+    result = market.compare(data, keys, "2026-09-01", "2026-09-12")
+    assert result.base_date is None
+    assert result.base_dates == {keys[0]: "2026-09-08", keys[1]: "2026-09-09"}
+    assert all(points[0][1] == 100 for points in result.series.values())
+    assert [v for _, v in result.series[keys[0]]] == [100, 200]
+    native = market.compare(data, keys, "2026-09-01", "2026-09-12", "absolute")
+    assert native.mode == "absolute" and native.spread is None
+    for key in keys:
+        data.series[key] = replace(data.series[key], config={"comparison_group": "verified_same_grade"})
+    result = market.compare(data, keys, "2026-09-01", "2026-09-12", "absolute")
+    assert result.spread == ("2026-09-10", Decimal("140"))
+    with pytest.raises(ValueError, match="four distinct"):
+        market.compare(data, keys * 3, "2026-09-01", "2026-09-12")
+    result = market.compare(data, keys, "2026-09-08", "2026-09-09")
+    assert len(result.series) == 2 and all(points[0][1] == 100 for points in result.series.values())
+
+
+def test_mixed_frequency_and_units_use_real_quotes_without_blocking_available_series(conn):
+    _seed(conn, "cn.spot.daily", values=[("2026-08-28", "", "100"), ("2026-09-11", "", "120")])
+    _seed(conn, "intl.spot.monthly", unit="USD/gal", currency="USD", frequency="M",
+          values=[("2026-08-01", "2026-08", "2"), ("2026-09-01", "2026-09", "3")])
+    _seed(conn, "intl.spot.empty", values=[])
+    data = market.MarketData(conn, today=date(2026, 9, 12), metadata=False)
+    keys = ["cn.spot.daily", "intl.spot.monthly", "intl.spot.empty", "missing"]
+    result = market.compare(data, keys, "2026-08-01", "2026-09-12", "absolute")
+    assert result.mode == "indexed" and result.native_fallback
+    assert result.unavailable == {"intl.spot.empty": "no_observations", "missing": "unknown_series"}
+    assert result.base_dates == {keys[0]: "2026-08-28", keys[1]: "2026-08-01"}
+    assert [(p.day, v) for p, v in result.series[keys[1]]] == [("2026-08-01", 100), ("2026-09-01", 150)]
+    assert result.spread is None
+
+
+def test_technical_version_changes_do_not_hide_trends_but_economic_changes_do(conn):
+    key = "cn.spot.a"
+    _seed(conn, key, values=[("2026-09-01", "", "100")])
+    data = market.MarketData(conn, today=date(2026, 9, 12), metadata=False)
+    a = data.quote(key).latest
+    b = replace(a, day="2026-09-11", value=Decimal("120"), version=a.version+1, config={"lookback_days": 400})
+    data._history[(key, "2026-09-01", "2026-09-12", True)] = [a, b]
+    assert market.Quote(data.series[key], b, a, "current").change_pct == 20
+    result = market.compare(data, [key], "2026-09-01", "2026-09-12")
+    assert [v for _, v in result.series[key]] == [100, 120]
+    # A source's publication cadence is retained on its points, not resampled
+    # into invented daily quotes or treated as a specification change.
+    weekly = replace(a, frequency="W", price_type="producer_bulletin")
+    data._history[(key, "2026-09-01", "2026-09-12", True)] = [weekly, b]
+    result = market.compare(data, [key], "2026-09-01", "2026-09-12")
+    assert [(p.frequency, v) for p, v in result.series[key]] == [("W", 100), ("B", 120)]
+    b = replace(b, config={"basis": "Another port FOB"})
+    data._history[(key, "2026-09-01", "2026-09-12", True)] = [a, b]
+    assert market.Quote(data.series[key], b, a, "current").change_pct is None
+    assert market.compare(data, [key], "2026-09-01", "2026-09-12").unavailable == {key: "basis_changed"}
+
+
+def test_rankings_separate_industries_frequency_and_changes_without_filling_gaps(conn):
+    keys = [f"cn.spot.rank{i}" for i in range(24)]
+    for i, key in enumerate(keys):
+        _seed(conn, key, frequency="M" if i == 23 else "B", values=[
+            ("2026-09-01", "", "100"), ("2026-09-11", "", str(112-i))])
+    data = market.MarketData(conn, today=date(2026, 9, 12), metadata=False)
+    quotes = [data.quote(k) for k in keys]
+    ranked = market.rankings(quotes)
+    assert tuple(ranked) == market.INDUSTRY_ORDER
+    gains, losses = ranked["petrochem"]
+    assert len(gains) == len(losses) == 10
+    assert gains[0].change_pct == 12 and losses[0].change_pct == -10
+    assert keys[12] not in {q.series.key for q in gains + losses}  # Unchanged prices are not movers.
+    assert all(not g and not d for k, (g, d) in ranked.items() if k != "petrochem")
+    assert market.rankings(quotes, "M", today=data.today)["petrochem"][1][0].series.key == keys[23]
+
+
+@pytest.mark.parametrize(("today", "cutoff"), [
+    (date(2026, 9, 14), date(2026, 7, 14)),
+    (date(2026, 3, 31), date(2026, 1, 31)),
+    (date(2026, 4, 30), date(2026, 2, 28)),
+    (date(2024, 4, 30), date(2024, 2, 29)),
+    (date(2026, 1, 31), date(2025, 11, 30)),
+])
+def test_monthly_rankings_use_an_inclusive_calendar_boundary_in_all_industries(conn, today, cutoff):
+    identities = []
+    for industry in market.INDUSTRY_ORDER:
+        for age, day, value in (("old_gain", cutoff - timedelta(days=1), "200"),
+                                ("old_loss", cutoff - timedelta(days=1), "10"),
+                                ("boundary_gain", cutoff, "110"),
+                                ("boundary_loss", cutoff, "90"),
+                                ("recent_gain", today, "105")):
+            key = f"cn.spot.{industry}_{age}"
+            _seed(conn, key, frequency="M", values=[
+                ((cutoff - timedelta(days=40)).isoformat(), "", "100"), (day.isoformat(), "", value)])
+            identities.append((key, industry))
+    data = market.MarketData(conn, today=today, metadata=False)
+    quotes = []
+    for key, industry in identities:
+        quote = data.quote(key)
+        quotes.append(replace(quote, series=replace(quote.series, industry=industry),
+                              latest=replace(quote.latest, confirmed_on=today.isoformat())))
+    assert market.monthly_ranking_cutoff(today) == cutoff
+    ranked = market.rankings(quotes, "M", limit=1, today=today)
+    counts = market.rankings(quotes, "M", limit=len(quotes), today=today)
+    for industry, (gains, losses) in ranked.items():
+        assert [q.series.key for q in gains] == [f"cn.spot.{industry}_boundary_gain"]
+        assert [q.series.key for q in losses] == [f"cn.spot.{industry}_boundary_loss"]
+        assert tuple(map(len, counts[industry])) == (2, 1)
+    old = quotes[0]
+    # Filtering rankings preserves stored history, search results and older comparison points.
+    assert market.filter_quotes([old], search=old.series.key) == [old]
+    assert len(data.history(old.series.key, old.previous.day, today.isoformat())) == 2
+    assert ranked["petrochem"][0][0].previous.day < cutoff.isoformat()
+
+
+def test_monthly_age_filter_does_not_change_other_frequency_rankings(conn):
+    quotes = []
+    for frequency in ("B", "D", "I", "W", "Q"):
+        key = f"cn.spot.old_{frequency}"
+        _seed(conn, key, frequency=frequency, values=[("2025-01-01", "", "100"), ("2025-02-01", "", "110")])
+        quotes.append(market.MarketData(conn, today=date(2026, 9, 14), metadata=False).quote(key))
+    assert len(market.rankings(quotes, today=date(2026, 9, 14))["petrochem"][0]) == 2
+    for frequency in ("I", "W", "Q"):
+        assert market.rankings(quotes, frequency, today=date(2026, 9, 14))["petrochem"][0][0].latest.frequency == frequency
+
+
+def test_other_ranking_frequencies_require_comparable_quotes_in_the_selected_industry(conn):
+    quotes = []
+    for frequency in ("B", "W", "I", "Q"):
+        key = f"cn.spot.cadence_{frequency}"
+        _seed(conn, key, frequency=frequency, values=[("2026-09-01", "", "100"), ("2026-09-11", "", "110")])
+        quotes.append(market.MarketData(conn, today=date(2026, 9, 14), metadata=False).quote(key))
+    assert market.ranking_frequencies(quotes, "petrochem") == {"B", "W", "I", "Q"}
+    assert market.ranking_frequencies(quotes, "inorganic") == set()
+    unavailable = [replace(quotes[1], state="disabled"), replace(quotes[2], state="key_required"),
+                   replace(quotes[3], previous=None)]
+    assert market.ranking_frequencies([quotes[0], *unavailable], "petrochem") == {"B"}
+    shared = replace(quotes[2], series=replace(quotes[2].series, key="cn.spot.methanol"))
+    assert market.ranking_frequencies([shared], "coalchem") == {"I"}
+
+
+def test_saved_comparison_and_favorites_roundtrip_does_not_change_legacy_settings(data_dir):
+    legacy = data_dir / "settings.json"
+    legacy.write_text('{"language":"en"}')
+    preset = market_settings.Preset("Methanol", ("one", "two"), days=90)
+    prefs = market_settings.Preferences(("one",), (preset,), {"census_trade": False})
+    market_settings.save(prefs)
+    assert market_settings.load() == prefs
+    assert legacy.read_text() == '{"language":"en"}'
+    with pytest.raises(ValueError):
+        market_settings.save(replace(prefs, comparisons=(market_settings.Preset("bad", ("a",) * 5),)))
+    assert market_settings.load() == prefs

@@ -1,0 +1,240 @@
+{
+ "1,4-Butanediol": [
+  "cn.spot.bdo"
+ ],
+ "2-Hydroxyethyl Methacrylate": [
+  "cn.spot.hema"
+ ],
+ "Acetone": [
+  "cn.spot.acetone"
+ ],
+ "Acrylamide": [
+  "cn.spot.am"
+ ],
+ "Acrylic Acid": [
+  "cn.spot.acrylic_acid"
+ ],
+ "Acrylonitrile": [
+  "cn.spot.acn_an"
+ ],
+ "Acrylonitrile-Butadiene-Styrene Resin": [
+  "cn.spot.abs"
+ ],
+ "Adipic Acid": [
+  "cn.spot.adipic_acid"
+ ],
+ "Aniline": [
+  "cn.spot.aniline"
+ ],
+ "Benzene": [
+  "cn.spot.benzene"
+ ],
+ "Bis(2-Ethylhexyl) Sebacate": [
+  "cn.spot.dos"
+ ],
+ "Bisphenol A": [
+  "cn.spot.bpa"
+ ],
+ "Butadiene": [
+  "cn.spot.bd"
+ ],
+ "Butyl Acetate": [
+  "cn.spot.bac"
+ ],
+ "Butyl Acrylate": [
+  "cn.spot.ba"
+ ],
+ "Caprolactam": [
+  "cn.spot.cpl"
+ ],
+ "Chlorobenzene": [
+  "cn.spot.chlorobenzene"
+ ],
+ "Cyclohexane": [
+  "cn.spot.cyclohexane"
+ ],
+ "Cyclohexanone": [
+  "cn.spot.cyclohexanone"
+ ],
+ "Dibutyl Phthalate": [
+  "cn.spot.dbp"
+ ],
+ "Diesel": [
+  "cn.spot.diesel"
+ ],
+ "Diethylene Glycol": [
+  "cn.spot.deg"
+ ],
+ "Diisopropylamine": [
+  "cn.spot.dipa"
+ ],
+ "Dioctyl Phthalate": [
+  "cn.spot.dop"
+ ],
+ "Diphenylmethane Diisocyanate": [
+  "cn.spot.mdi"
+ ],
+ "Epichlorohydrin": [
+  "cn.spot.ech"
+ ],
+ "Epoxy Resin": [
+  "cn.spot.epoxy_resin"
+ ],
+ "Ethanol": [
+  "cn.spot.ethanol"
+ ],
+ "Ethyl Acetate": [
+  "cn.spot.ea"
+ ],
+ "Ethylene Oxide": [
+  "cn.spot.eo"
+ ],
+ "Ethylene-Vinyl Acetate Copolymer": [
+  "cn.spot.eva"
+ ],
+ "Fuel Oil": [
+  "cn.spot.fuel_oil"
+ ],
+ "Gasoline": [
+  "cn.spot.gasoline"
+ ],
+ "High-Density Polyethylene": [
+  "cn.spot.hdpe"
+ ],
+ "Isopropanol": [
+  "cn.spot.ipa"
+ ],
+ "Isopropyl Acetate": [
+  "cn.spot.ipac"
+ ],
+ "Linear Low-Density Polyethylene": [
+  "cn.spot.lldpe"
+ ],
+ "Liquefied Petroleum Gas": [
+  "cn.spot.lpg"
+ ],
+ "Low-Density Polyethylene": [
+  "cn.spot.ldpe"
+ ],
+ "Maleic Anhydride": [
+  "cn.spot.ma"
+ ],
+ "Meta-Xylene": [
+  "cn.spot.mx"
+ ],
+ "Methacrylic Acid": [
+  "cn.spot.maa"
+ ],
+ "Methanol": [
+  "cn.spot.methanol"
+ ],
+ "Methyl Ethyl Ketone": [
+  "cn.spot.mek"
+ ],
+ "Methyl Isobutyl Ketone": [
+  "cn.spot.mibk"
+ ],
+ "Methyl Tertiary Butyl Ether": [
+  "cn.spot.mtbe"
+ ],
+ "Mixed Xylenes": [
+  "cn.spot.mixed_xylene"
+ ],
+ "Mono-Ethylene Glycol": [
+  "cn.spot.meg"
+ ],
+ "N-Butanol": [
+  "cn.spot.n_butanol"
+ ],
+ "Naphtha": [
+  "cn.spot.naphtha"
+ ],
+ "Nitrile-Butadiene Rubber": [
+  "cn.spot.nbr"
+ ],
+ "Nylon-6": [
+  "cn.spot.pa6"
+ ],
+ "Nylon-66": [
+  "cn.spot.pa66"
+ ],
+ "P-Toluenesulfonic Acid": [
+  "cn.spot.ptsa"
+ ],
+ "Para-Xylene": [
+  "cn.spot.px"
+ ],
+ "Phenol": [
+  "cn.spot.phenol"
+ ],
+ "Phthalic Anhydride": [
+  "cn.spot.pa"
+ ],
+ "Poly(Methyl Methacrylate)": [
+  "cn.spot.pmma"
+ ],
+ "Polyacrylamide": [
+  "cn.spot.pam"
+ ],
+ "Polybutadiene Rubber": [
+  "cn.spot.br"
+ ],
+ "Polycarbonate": [
+  "cn.spot.pc"
+ ],
+ "Polyester Chip": [
+  "cn.spot.pet"
+ ],
+ "Polyester Staple Fiber": [
+  "cn.spot.psf"
+ ],
+ "Polyethylene Terephthalate": [
+  "cn.spot.pet"
+ ],
+ "Polypropylene": [
+  "cn.spot.pp",
+  "cn.spot.pp_fiber"
+ ],
+ "Polystyrene": [
+  "cn.spot.ps"
+ ],
+ "Polyvinyl Chloride": [
+  "cn.spot.pvc"
+ ],
+ "Propylene": [
+  "cn.spot.propylene"
+ ],
+ "Propylene Glycol": [
+  "cn.spot.pg"
+ ],
+ "Propylene Oxide": [
+  "cn.spot.po"
+ ],
+ "Purified Terephthalic Acid": [
+  "cn.spot.pta"
+ ],
+ "Secondary Butyl Alcohol": [
+  "cn.spot.sba"
+ ],
+ "Spandex": [
+  "cn.spot.spandex"
+ ],
+ "Styrene Monomer": [
+  "cn.spot.styrene"
+ ],
+ "Styrene-Butadiene Rubber": [
+  "cn.spot.sbr"
+ ],
+ "Tetrahydrofuran": [
+  "cn.spot.thf"
+ ],
+ "Toluene": [
+  "cn.spot.toluene"
+ ],
+ "Toluene Diisocyanate": [
+  "cn.spot.tdi"
+ ],
+ "Triethylene Glycol": [
+  "cn.spot.teg"
+ ]
+}

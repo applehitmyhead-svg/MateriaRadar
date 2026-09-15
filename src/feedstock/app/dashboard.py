@@ -1,0 +1,1235 @@
+"""The everyday price dashboard. Data work runs in a separate read-only worker."""
+from __future__ import annotations
+
+import queue
+import re
+import threading
+import tkinter as tk
+from contextlib import closing
+from dataclasses import replace
+from datetime import date, timedelta
+from decimal import Decimal
+from tkinter import font as tkfont
+from tkinter import messagebox, simpledialog, ttk
+
+from .. import catalogs, db, market, market_settings, paths
+from .i18n import tr
+from .market_views import ComparisonPicker, Rankings, display_unit, series_label, star_images
+
+NAVY, TEAL, PAPER, WHITE, INK = "#142B3B", "#087F75", "#F2F5F5", "#FFFFFF", "#223B49"
+COLORS = ("#087F75", "#2563A6", "#CE8330", "#8953A6")
+
+
+def number(value: Decimal | None) -> str:
+    return "—" if value is None else f"{value:,.4f}".rstrip("0").rstrip(".")
+
+
+def item_label(value: str) -> str:
+    """Hide the workbook's family marker in the interactive item filter."""
+    return value.removeprefix("★").lstrip()
+
+
+def usd_unit(unit: str) -> str:
+    """Keep the quote quantity when showing the USD comparison price."""
+    return "USD/" + unit.split("/", 1)[1] if "/" in unit else "USD"
+
+
+def fx_label(basis: str, tx) -> str:
+    """Turn the internal FX trace into a concise user-facing exchange rate."""
+    if not basis or basis == "original":
+        return ""
+    if basis == "100 UScent = 1 USD":
+        return tx("換算: 100 UScent = 1 USD", "Conversion: 100 US cents = 1 USD")
+    match = re.fullmatch(r"intl\.fx\.(usd([a-z]{3})|eurusd) \d{4}-\d{2}-\d{2} = (.+)", basis)
+    if not match:
+        return ""
+    key, quote, rate = match.groups()
+    pair = "EUR/USD" if key == "eurusd" else f"USD/{display_unit(quote.upper())}"
+    return tx(f"匯率: {pair} = {rate}", f"Exchange rate: {pair} = {rate}")
+
+
+class Dashboard(ttk.Frame):
+    def __init__(self, parent, owner):
+        super().__init__(parent)
+        self.owner = owner
+        self.language = owner.language
+        self.quotes: list[market.Quote] = []
+        self.by_key: dict[str, market.Quote] = {}
+        self.source_health = {}
+        self.summary_file_state = tk.StringVar()
+        self.selected: list[str] = []
+        self.results = queue.Queue()
+        self.generation = 0
+        self.detail_generation = 0
+        self.compare_generation = 0
+        self.sort_column, self.sort_reverse = "name", False
+        self.chart_canvas = None
+        self.detail_canvas = None
+        self._filter_timer = None
+        self.prefs = market_settings.Preferences()
+        if not owner.smoke:
+            try:
+                self.prefs = market_settings.load()
+            except (OSError, ValueError) as exc:
+                self.after(100, lambda error=str(exc): messagebox.showerror(self.owner.app_name, error, parent=self))
+        self.nav = tk.Frame(self, background=NAVY, width=185)
+        self.nav.pack(side="left", fill="y")
+        self.nav.pack_propagate(False)
+        tk.Label(self.nav, text="MARKETS", background=NAVY, foreground="#81D3CA",
+                 font=("Arial", 10, "bold"), anchor="w", padx=19, pady=21).pack(fill="x")
+        content = ttk.Frame(self, padding=(20, 16))
+        content.pack(side="left", fill="both", expand=True)
+        self.pages = {name: ttk.Frame(content) for name in ("market", "search", "compare", "reports", "sources")}
+        self.report_page = self.pages["reports"]
+        ttk.Label(self.report_page, textvariable=self.summary_file_state, style="Muted.TLabel").pack(anchor="w")
+        self.nav_buttons = {}
+        for key, zh, en in (("market", "市場總覽", "Market overview"),
+                            ("search", "商品查詢", "Find commodities"),
+                            ("compare", "走勢比較", "Compare trends"),
+                            ("reports", "Excel 報表", "Excel reports"),
+                            ("sources", "來源與排程", "Sources & schedule")):
+            b = tk.Button(self.nav, text=self.tx(zh, en), command=lambda k=key: self.show(k),
+                          background=NAVY, foreground="#DDE7ED", activebackground=TEAL,
+                          activeforeground=WHITE, anchor="w", padx=19, pady=15,
+                          relief="flat", borderwidth=0, cursor="hand2")
+            b.pack(fill="x", padx=8, pady=3)
+            self.nav_buttons[key] = b
+        self.sidebar_footer = tk.Frame(self.nav, background=NAVY)
+        self.sidebar_footer.pack(side="bottom", fill="x")
+        self.settings_button = tk.Button(
+            self.sidebar_footer, text=self.tx("設定", "Settings"), command=self.owner._settings,
+            background="#1D3A4C", foreground="#DDE7ED", activebackground=TEAL,
+            activeforeground=WHITE, anchor="w", padx=19, pady=11,
+            relief="flat", borderwidth=0, cursor="hand2",
+        )
+        self.settings_button.pack(fill="x", padx=8, pady=(3, 0))
+        self.local_data_label = tk.Label(
+            self.sidebar_footer,
+            text=self.tx("本機資料 · 可追溯來源", "Local data · Source history"),
+            background=NAVY, foreground="#A2BAC8", wraplength=155, justify="left",
+            anchor="w", padx=18, pady=18,
+        )
+        self.local_data_label.pack(fill="x")
+        self.owner.settings_button = self.settings_button
+        self._market_page()
+        self._search_page()
+        self._comparison_page()
+        self._sources_page()
+        self.show("market")
+        self.after(90, self._poll)
+
+    def tx(self, zh: str, en: str) -> str:
+        return en if self.language == "en" else zh
+
+    def show(self, page: str) -> None:
+        for frame in self.pages.values():
+            frame.pack_forget()
+        self.pages[page].pack(fill="both", expand=True)
+        for key, button in self.nav_buttons.items():
+            button.configure(background=TEAL if key == page else NAVY)
+        if page == "search":
+            self.search_entry.focus_set()
+        elif page == "compare":
+            self.after_idle(self._position_remove_buttons)
+        elif page == "sources":
+            self._render_sources()
+
+    def _market_page(self):
+        page = self.pages["market"]
+        title = ttk.Frame(page)
+        title.pack(fill="x")
+        ttk.Label(title, text=self.tx("市場總覽", "Market overview"), font=("Arial", 22, "bold")).pack(side="left")
+        ttk.Button(title, text=self.tx("立即更新", "Update prices"), style="Primary.TButton",
+                   command=self.update_all).pack(side="right")
+        self.last_success = tk.StringVar()
+        ttk.Label(title, textvariable=self.last_success, style="Muted.TLabel").pack(
+            side="right", padx=(0, 14))
+        self.rankings = Rankings(page, self.tx, self.language, self._open_quote)
+        self.rankings.pack(fill="both", expand=True, pady=(14, 0))
+
+    def _search_page(self):
+        page = self.pages["search"]
+        title = ttk.Frame(page)
+        title.pack(fill="x", pady=(0, 8))
+        ttk.Label(title, text=self.tx("商品查詢", "Find commodities"), font=("Arial", 22, "bold")).pack(side="left")
+        ttk.Button(title, text=self.tx("立即更新", "Update prices"), command=self.update_all,
+                   style="Primary.TButton").pack(side="right")
+        self.search = tk.StringVar()
+        self.search_entry = ttk.Entry(page, textvariable=self.search)
+        self.search_entry.pack(fill="x", ipady=6)
+        ttk.Label(page, text=self.tx("搜尋中英文商品、別名、品項或來源 · 點選星星收藏", "Search names, aliases, items or sources · Click a star to save"),
+                  style="Muted.TLabel").pack(anchor="w", pady=(4, 12))
+        self.search.trace_add("write", self._debounce)
+        filters = ttk.Frame(page)
+        filters.pack(fill="x", pady=(0, 12))
+        self.filters = {}
+        self.filter_values = {}
+        for key, zh, en in (("industry", "產業", "Industry"), ("region", "地區", "Region"),
+                            ("source", "來源", "Source"), ("kind", "價格類型", "Quote type"),
+                            ("grade", "品項", "Item")):
+            frame = ttk.Frame(filters)
+            frame.pack(side="left", fill="x", expand=True, padx=(0, 8))
+            ttk.Label(frame, text=self.tx(zh, en), style="Muted.TLabel").pack(anchor="w")
+            var = tk.StringVar(value=self.tx("全部", "All"))
+            combo = ttk.Combobox(frame, textvariable=var, state="readonly", width=12)
+            combo.pack(fill="x", pady=(4, 0))
+            combo.bind("<<ComboboxSelected>>", self._filter)
+            self.filters[key] = (var, combo)
+        self.favorites_only = tk.BooleanVar()
+        self.favorites_check = ttk.Checkbutton(
+            filters, text=self.tx("顯示收藏", "Show favorites"),
+            variable=self.favorites_only, command=self._filter, style="Large.TCheckbutton", cursor="hand2",
+        )
+        self.favorites_check.pack(side="right", anchor="s", pady=4)
+        split = ttk.Panedwindow(page, orient="horizontal")
+        split.pack(fill="both", expand=True)
+        table_frame = ttk.Frame(split, width=680)
+        table_frame.pack_propagate(False)
+        detail = ttk.Frame(split, style="Card.TFrame", padding=14, width=365)
+        detail.pack_propagate(False)
+        split.add(table_frame, weight=4)
+        split.add(detail, weight=2)
+        cols = (("name", "商品／品項", "Commodity / item", 225),
+                ("price", "價格", "Price", 110), ("unit", "單位", "Unit", 100),
+                ("date", "報價日期", "Quote date", 105), ("change", "漲跌", "Change", 90),
+                ("type", "價格類型", "Quote type", 125), ("state", "更新狀態", "Status", 170),
+                ("source", "來源", "Source", 125))
+        self.table = ttk.Treeview(table_frame, columns=[c[0] for c in cols], show="tree headings", selectmode="browse")
+        self.stars = star_images(self.table)
+        self.table.heading("#0", text=self.tx("收藏", "Save"), command=lambda: self._sort("star"))
+        self.table.column("#0", width=60, minwidth=60, stretch=False, anchor="center")
+        for key, zh, en, width in cols:
+            self.table.heading(key, text=self.tx(zh, en), command=lambda k=key: self._sort(k))
+            self.table.column(key, width=width, minwidth=width, stretch=key == "name",
+                              anchor="e" if key == "price" else "center" if key == "change" else "w")
+        ybar = ttk.Scrollbar(table_frame, command=self.table.yview)
+        xbar = ttk.Scrollbar(table_frame, orient="horizontal", command=self.table.xview)
+        self.table.configure(yscrollcommand=ybar.set, xscrollcommand=xbar.set)
+        ybar.pack(side="right", fill="y")
+        xbar.pack(side="bottom", fill="x")
+        self.table.pack(fill="both", expand=True)
+        self.table.tag_configure("even", background=WHITE)
+        self.table.tag_configure("odd", background="#F3F7F8")
+        self.table.tag_configure("up", foreground="#A63C45")
+        self.table.tag_configure("down", foreground="#087F75")
+        self.table.bind("<<TreeviewSelect>>", self._select)
+        self.table.bind("<Button-1>", self._star_clicked)
+        self.table.bind("<space>", lambda _: self._favorite())
+        self.detail_title = tk.StringVar(value=self.tx("選取商品查看走勢", "Select a commodity"))
+        ttk.Label(detail, textvariable=self.detail_title, style="Value.TLabel", wraplength=325).pack(anchor="w")
+        self.detail_price = tk.StringVar(value="—")
+        ttk.Label(detail, textvariable=self.detail_price, style="Value.TLabel").pack(anchor="w", pady=10)
+        buttons = ttk.Frame(detail, style="Card.TFrame")
+        buttons.pack(fill="x")
+        ttk.Button(buttons, text=self.tx("收藏／取消", "Toggle favorite"), command=self._favorite).pack(side="left")
+        ttk.Button(buttons, text=self.tx("加入比較", "Compare"), command=self._add_compare).pack(side="right")
+        tabs = ttk.Notebook(detail)
+        tabs.pack(fill="both", expand=True, pady=(12, 0))
+        trend = ttk.Frame(tabs, style="Card.TFrame", padding=6)
+        provenance = ttk.Frame(tabs, style="Card.TFrame", padding=12)
+        tabs.add(trend, text=self.tx("價格走勢", "Trend"))
+        tabs.add(provenance, text=self.tx("報價與來源", "Quote & source"))
+        self.detail_period = tk.StringVar(value="90")
+        self.detail_start = tk.StringVar(value=(date.today() - timedelta(days=90)).isoformat())
+        self.detail_end = tk.StringVar(value=date.today().isoformat())
+        period_row = ttk.Frame(trend, style="Card.TFrame")
+        period_row.pack(fill="x", pady=(12, 2))
+        for period in ("30", "90", "365"):
+            ttk.Radiobutton(period_row, text=period + self.tx(" 日", " days"), value=period,
+                            variable=self.detail_period, command=self._detail_period_changed).pack(side="left")
+        custom = ttk.Frame(trend, style="Card.TFrame")
+        custom.pack(fill="x", pady=(4, 2))
+        for var in (self.detail_start, self.detail_end):
+            ttk.Entry(custom, textvariable=var, width=11).pack(side="left", padx=(0, 4))
+        ttk.Button(custom, text=self.tx("套用", "Apply"), command=self._select).pack(side="left")
+        self.detail_plot = ttk.Frame(trend, style="Card.TFrame", height=210)
+        self.detail_plot.pack(fill="both", expand=True, pady=5)
+        self.detail_plot.pack_propagate(False)
+        self.detail_info = tk.StringVar()
+        ttk.Label(provenance, textvariable=self.detail_info, style="Card.TLabel", wraplength=310,
+                  justify="left").pack(anchor="w", pady=8)
+
+    def _comparison_page(self):
+        page = self.pages["compare"]
+        title = ttk.Frame(page)
+        title.pack(fill="x")
+        ttk.Label(title, text=self.tx("走勢比較", "Compare trends"), font=("Arial", 22, "bold")).pack(side="left")
+        self.zoom_button = ttk.Button(title, text=self.tx("放大圖表", "Expand chart"),
+                                      command=self._zoom_comparison, state="disabled")
+        self.zoom_button.pack(side="right")
+        ttk.Label(page, text=self.tx("直接選商品，最多四項；不同單位使用起點＝100。", "Choose up to four commodities. Different units use Start = 100."),
+                  style="Muted.TLabel").pack(anchor="w", pady=(8, 14))
+        split = ttk.Panedwindow(page, orient="horizontal")
+        split.pack(fill="both", expand=True)
+        self.compare_picker = ComparisonPicker(split, self.tx, self.language, self._toggle_compare)
+        self.compare_picker.configure(width=340)
+        self.compare_picker.pack_propagate(False)
+        split.add(self.compare_picker, weight=1)
+        body = ttk.Frame(split, width=760)
+        split.add(body, weight=3)
+        row = ttk.Frame(body)
+        row.pack(fill="x", pady=(0, 6))
+        self.period = tk.StringVar(value="365")
+        for days, zh, en in (("30", "30 日", "30 days"), ("90", "90 日", "90 days"),
+                            ("365", "1 年", "1 year"), ("1095", "3 年", "3 years")):
+            ttk.Radiobutton(row, text=self.tx(zh, en), value=days, variable=self.period,
+                            command=self._period_changed).pack(side="left", padx=(0, 8))
+        self.start = tk.StringVar(value=(date.today() - timedelta(days=365)).isoformat())
+        self.end = tk.StringVar(value=date.today().isoformat())
+        dates = ttk.Frame(body)
+        dates.pack(fill="x", pady=(4, 8))
+        for var, zh, en in ((self.start, "開始", "From"), (self.end, "結束", "To")):
+            ttk.Label(dates, text=self.tx(zh, en)).pack(side="left", padx=(0, 5))
+            entry = ttk.Entry(dates, textvariable=var, width=11)
+            entry.pack(side="left", padx=(0, 10))
+            entry.bind("<Return>", lambda _: self._draw_comparison())
+        ttk.Button(dates, text=self.tx("套用", "Apply"), command=self._draw_comparison).pack(side="left")
+        self.mode = tk.StringVar(value="indexed")
+        ttk.Radiobutton(row, text=self.tx("起點＝100", "Start = 100"), value="indexed", variable=self.mode,
+                        command=self._draw_comparison).pack(side="right", padx=8)
+        ttk.Radiobutton(row, text=self.tx("原價走勢", "Native prices"), value="absolute", variable=self.mode,
+                        command=self._draw_comparison).pack(side="right")
+        actions = ttk.Frame(body)
+        actions.pack(fill="x", pady=(0, 8))
+        ttk.Button(actions, text=self.tx("儲存組合", "Save group"), command=self._save_comparison).pack(side="left", padx=(0, 6))
+        ttk.Button(actions, text=self.tx("清空選取", "Clear selection"), command=self._clear_compare).pack(side="left")
+        self.preset = tk.StringVar()
+        self.preset_combo = ttk.Combobox(actions, textvariable=self.preset, state="readonly",
+                                         values=[p.name for p in self.prefs.comparisons], width=18)
+        self.preset_combo.pack(side="right")
+        self.preset_combo.bind("<<ComboboxSelected>>", self._load_comparison)
+        ttk.Label(actions, text=self.tx("已儲存：", "Saved: ")).pack(side="right")
+        self.compare_details = ttk.Treeview(body, columns=("name", "market", "count", "base", "unit", "remove"),
+                                            show="headings", height=4, selectmode="browse", style="Compact.Treeview")
+        for key, zh, en, width in (("name", "已選商品", "Commodity", 230),
+                                  ("market", "地區／類型", "Market / type", 145),
+                                  ("count", "筆數", "Count", 55), ("base", "起點日期／狀態", "Base / status", 140),
+                                  ("unit", "原始單位", "Native unit", 95), ("remove", "移除", "Remove", 60)):
+            self.compare_details.heading(key, text=self.tx(zh, en))
+            self.compare_details.column(key, width=width, minwidth=100 if key == "name" else width, stretch=key == "name")
+        self.compare_details.pack(fill="x", pady=(0, 8))
+        self.remove_buttons = {}
+        self.compare_details.bind("<ButtonRelease-1>", self._remove_clicked)
+        self.compare_details.bind("<Delete>", self._remove_clicked)
+        self.compare_details.bind("<Configure>", self._position_remove_buttons, add="+")
+        self.compare_details.bind("<Motion>", self._compare_preview)
+        self.compare_details.bind("<Leave>", lambda _: self.compare_info.set(getattr(self, "compare_note", "")))
+        self.compare_details.tag_configure("unavailable", foreground="#A63C45")
+        self.compare_info = tk.StringVar()
+        ttk.Label(body, textvariable=self.compare_info, wraplength=730, style="Muted.TLabel").pack(anchor="w")
+        self.compare_plot = ttk.Frame(body, style="Card.TFrame")
+        self.compare_plot.pack(fill="both", expand=True, pady=(12, 0))
+        self._comparison_empty()
+
+    def _sources_page(self):
+        page = self.pages["sources"]
+        row = ttk.Frame(page)
+        row.pack(fill="x")
+        ttk.Label(row, text=self.tx("來源與排程", "Sources & schedule"), font=("Arial", 22, "bold")).pack(side="left")
+        ttk.Button(row, text=self.tx("排程設定", "Schedule settings"), command=self.owner._schedule_dialog).pack(side="right")
+        ttk.Button(row, text=self.tx("完整檢查所有來源", "Check every source"), command=self.check_all).pack(side="right", padx=8)
+        ttk.Label(page, text=self.tx("日價成功檢查後一小時內略過；旬、週、月、季價為 24 小時。失敗來源可再次重試，完整檢查可略過時間限制。",
+                  "Successful daily checks are reused for one hour; other frequencies for 24 hours. Failed sources can retry. Check every source bypasses these intervals."),
+                  style="Muted.TLabel", wraplength=980).pack(anchor="w", pady=14)
+        source_table = ttk.Frame(page)
+        source_table.pack(fill="both", expand=True)
+        self.sources = ttk.Treeview(source_table, columns=("source", "count", "success", "failed", "state"),
+                                    show="headings", selectmode="browse")
+        for key, zh, en, width in (("source", "來源", "Source", 210), ("count", "序列數", "Series", 75),
+                                  ("success", "最近成功抓取（UTC）", "Last successful fetch (UTC)", 220),
+                                  ("failed", "失敗序列", "Failed series", 95), ("state", "啟用狀態", "Enabled", 140)):
+            self.sources.heading(key, text=self.tx(zh, en))
+            self.sources.column(key, width=width, anchor="w")
+        scrollbar = ttk.Scrollbar(source_table, command=self.sources.yview)
+        scrollbar.pack(side="right", fill="y")
+        self.sources.configure(yscrollcommand=scrollbar.set)
+        self.sources.pack(side="left", fill="both", expand=True)
+        actions = ttk.Frame(page)
+        actions.pack(fill="x", pady=12)
+        ttk.Button(actions, text=self.tx("啟用／停用來源", "Enable / disable source"), command=self._toggle_source).pack(side="left")
+        ttk.Button(actions, text=self.tx("設定來源金鑰", "Configure API key"), command=self._source_key).pack(side="left", padx=8)
+        self.source_note = tk.StringVar()
+        ttk.Label(page, textvariable=self.source_note, wraplength=980, style="Muted.TLabel").pack(anchor="w")
+        self.sources.bind("<<TreeviewSelect>>", self._source_selected)
+
+    def update_all(self):
+        self.owner.scope.set(tr("全套報表"))
+        self.owner._start_job("refresh", True)
+
+    def check_all(self):
+        self.owner.scope.set(tr("全套報表"))
+        self.owner._start_job("refresh", False)
+
+    def reload(self):
+        if self.owner.smoke:
+            return
+        self.generation += 1
+        generation = self.generation
+
+        def work():
+            with closing(db.connect(readonly=True)) as conn:
+                conn.execute("BEGIN")
+                data = market.MarketData(conn)
+                return data.quotes(), data.snapshot_id, data.source_health
+        self._work("quotes", generation, work)
+
+    def _work(self, kind, generation, operation):
+        def run():
+            try:
+                self.results.put((kind, generation, operation(), None))
+            except Exception as exc:
+                self.results.put((kind, generation, None, str(exc)))
+        threading.Thread(target=run, name=f"feedstock-read-{kind}", daemon=True).start()
+
+    def _poll(self):
+        while not self.results.empty():
+            kind, generation, value, error = self.results.get_nowait()
+            expected = {"quotes": self.generation, "compare": self.compare_generation,
+                        "detail": self.detail_generation}[kind]
+            if generation != expected:
+                continue
+            if error:
+                message = self._error_message(error)
+                if kind == "quotes":
+                    self.owner.stage_text.set(message)
+                else:
+                    variable = self.compare_info if kind == "compare" else self.detail_info
+                    variable.set(message)
+                    container = self.compare_plot if kind == "compare" else self.detail_plot
+                    self._empty_plot(container, message)
+                continue
+            if kind == "quotes":
+                self.quotes, self.snapshot_id, self.source_health = value
+                self.by_key = {q.series.key: q for q in self.quotes}
+                self._fill_filters()
+                self._filter()
+                self.rankings.update_quotes(self.quotes)
+                self.compare_picker.update_quotes(self.quotes, self.selected, self.prefs.favorites)
+                if self.selected:
+                    self._draw_comparison()
+                self._render_sources()
+            else:
+                self._plot(value, detail=kind == "detail")
+        if self.winfo_exists():
+            self.after(90, self._poll)
+
+    def _fill_filters(self):
+        values = {"industry": {q.series.industry for q in self.quotes}, "region": {q.series.region for q in self.quotes},
+                  "source": {q.source for q in self.quotes}, "kind": {q.series.quote_type for q in self.quotes},
+                  "grade": {q.series.grade for q in self.quotes if q.series.grade}}
+        for key, identifiers in values.items():
+            mapping = {self.tx("全部", "All"): ""}
+            if key in {"source", "grade"}:
+                grouped = {}
+                for value in identifiers:
+                    display = (market.label(market.SOURCE_NAMES, value, self.language)
+                               if key == "source" else item_label(value))
+                    grouped.setdefault(display, []).append(value)
+                mapping.update({display: tuple(sorted(grouped[display]))
+                                for display in sorted(grouped, key=str.casefold)})
+            else:
+                ordered = market.INDUSTRY_ORDER if key == "industry" else sorted(identifiers)
+                for value in ordered:
+                    display = (tr(catalogs.book(value).label) if key == "industry" else
+                               market.label(market.REGIONS if key == "region" else market.QUOTE_TYPES,
+                                            value, self.language))
+                    mapping[display] = value
+            self.filter_values[key] = mapping
+            self.filters[key][1].configure(values=list(mapping))
+
+    def _debounce(self, *_):
+        if self._filter_timer:
+            self.after_cancel(self._filter_timer)
+        self._filter_timer = self.after(160, self._filter)
+
+    def _filter(self, *_):
+        self._filter_timer = None
+        selected = {key: self.filter_values.get(key, {}).get(var.get(), "")
+                    for key, (var, _) in self.filters.items()}
+        source_values, grade_values = selected.pop("source", ""), selected.pop("grade", "")
+        rows = market.filter_quotes(self.quotes, search=self.search.get(),
+            favorites=set(self.prefs.favorites) if self.favorites_only.get() else None,
+            **selected)
+        if source_values:
+            rows = [q for q in rows if q.source in source_values]
+        if grade_values:
+            rows = [q for q in rows if q.series.grade in grade_values]
+        def sort_value(q):
+            p = q.latest
+            fields = {"star": q.series.key in self.prefs.favorites, "name": self._quote_name(q),
+                      "price": p.value if p else None, "unit": p.unit if p else "",
+                      "date": p.display_day if p else "", "change": q.change_pct,
+                      "type": q.series.quote_type, "state": q.state, "source": q.source}
+            value = fields.get(self.sort_column, self._quote_name(q))
+            return (value is None, value if value is not None else "")
+        rows.sort(key=sort_value, reverse=self.sort_reverse)
+        selected = self.table.selection()
+        scroll = self.table.yview()
+        self.table.delete(*self.table.get_children())
+        for i, q in enumerate(rows):
+            p = q.latest
+            pct = q.change_pct
+            self.table.insert("", "end", iid=q.series.key, image=self.stars[q.series.key in self.prefs.favorites], values=(
+                self._quote_name(q),
+                number(p.value if p else None), display_unit(p.unit) if p else "—", p.display_day if p else "—",
+                f"{pct:+.2f}%" if pct is not None else "—",
+                market.label(market.QUOTE_TYPES, q.series.quote_type, self.language),
+                market.label(market.STATES, q.state, self.language), market.label(market.SOURCE_NAMES, q.source, self.language)),
+                tags=("even" if i % 2 == 0 else "odd", "up" if pct and pct > 0 else "down" if pct and pct < 0 else "flat"))
+        if selected and self.table.exists(selected[0]):
+            self.table.selection_set(selected)
+        if scroll:
+            self.table.yview_moveto(scroll[0])
+
+    def _sort(self, key):
+        self.sort_reverse = not self.sort_reverse if key == self.sort_column else False
+        self.sort_column = key
+        self._filter()
+
+    def _quote_name(self, q):
+        return q.series.english if self.language == "en" else q.series.name
+
+    def _detail_period_changed(self):
+        self.detail_start.set((date.today() - timedelta(days=int(self.detail_period.get()))).isoformat())
+        self.detail_end.set(date.today().isoformat())
+        self._select()
+
+    def _current(self):
+        selected = self.table.selection()
+        return self.by_key.get(selected[0]) if selected else None
+
+    def _open_quote(self, key):
+        self.search.set("")
+        self.favorites_only.set(False)
+        for var, _ in self.filters.values():
+            var.set(self.tx("全部", "All"))
+        self._filter()
+        if self.table.exists(key):
+            self.table.selection_set(key)
+            self.table.see(key)
+            self.show("search")
+            self._select()
+
+    def _select(self, *_):
+        q = self._current()
+        if not q:
+            return
+        p = q.latest
+        self.detail_title.set(self._quote_name(q))
+        self.detail_price.set(f"{number(p.value)}  {display_unit(p.unit)}" if p else "—")
+        basis = q.series.basis
+        if self.language == "en" and any("\u4e00" <= c <= "\u9fff" for c in basis):
+            terms = " / ".join(t for t in ("EXW", "FOB", "CFR", "CIF", "DAP") if t in basis)
+            basis = market.label(market.REGIONS, q.series.region, self.language) + " " + terms
+        lines = [basis, market.label(market.QUOTE_TYPES, q.series.quote_type, self.language),
+                 market.label(market.STATES, q.state, self.language)]
+        if p:
+            lines += [self.tx(f"報價日期：{p.day}", f"Quote date: {p.day}"),
+                      self.tx(f"有效期間至：{p.valid_through or '—'}", f"Valid through: {p.valid_through or '—'}"),
+                      self.tx("來源：", "Source: ") + market.label(market.SOURCE_NAMES, q.source, self.language)]
+            if p.confirmed_on:
+                lines += [self.tx(f"不調價公告確認：{p.confirmed_on}", f"Unchanged-price confirmation: {p.confirmed_on}")]
+        self.detail_info.set("\n".join(lines))
+        self.detail_generation += 1
+        generation = self.detail_generation
+        start, end = self.detail_start.get(), self.detail_end.get()
+        self._empty_plot(self.detail_plot, self.tx("正在讀取走勢…", "Loading trend…"))
+        def work():
+            if date.fromisoformat(start) > date.fromisoformat(end):
+                raise ValueError("Start date must precede end date")
+            with closing(db.connect(readonly=True)) as conn:
+                conn.execute("BEGIN")
+                data = market.MarketData(conn)
+                points = data.history(q.series.key, start, end)
+                converted, fx = data.fx(p) if p else (None, "")
+                return (market.Comparison("absolute", {q.series.key: [(p, p.value) for p in points]}, None),
+                        fx, converted, p.unit if p else "")
+        if not self.owner.smoke:
+            self._work("detail", generation, work)
+
+    def _star_clicked(self, event):
+        key = self.table.identify_row(event.y)
+        if key and self.table.identify_column(event.x) == "#0":
+            self.table.selection_set(key)
+            self._favorite(key)
+            return "break"
+        return None
+
+    def _favorite(self, key=None):
+        q = self.by_key.get(key) if key else self._current()
+        if not q:
+            return
+        keys = list(self.prefs.favorites)
+        keys.remove(q.series.key) if q.series.key in keys else keys.append(q.series.key)
+        self._save_preferences(replace(self.prefs, favorites=tuple(keys)))
+        self._filter()
+        self.compare_picker.update_quotes(self.quotes, self.selected, self.prefs.favorites)
+
+    def _save_preferences(self, preferences):
+        if not self.owner.smoke:
+            market_settings.save(preferences)
+        self.prefs = preferences
+
+    def _add_compare(self):
+        q = self._current()
+        if q:
+            self._toggle_compare(q.series.key, add_only=True)
+        self.show("compare")
+
+    def _toggle_compare(self, key, *, add_only=False):
+        if key in self.selected:
+            if not add_only:
+                self.selected.remove(key)
+        elif len(self.selected) < 4:
+            self.selected.append(key)
+        else:
+            self.compare_info.set(self.tx("已選四項，請先點選「移除」再加入另一項。",
+                                          "Four series selected. Remove one before adding another."))
+            return
+        self._draw_comparison()
+
+    def _remove_clicked(self, event):
+        key = self.compare_details.identify_row(event.y) if event.keysym != "Delete" else next(iter(self.compare_details.selection()), "")
+        if key and (event.keysym == "Delete" or self.compare_details.identify_column(event.x) == "#6"):
+            self._remove_comparison(key)
+            return "break"
+        return None
+
+    def _remove_comparison(self, key):
+        if key in self.selected:
+            self.selected.remove(key)
+            self._draw_comparison()
+
+    def _refresh_remove_buttons(self):
+        for button in self.remove_buttons.values():
+            button.destroy()
+        self.remove_buttons = {}
+        for key in self.selected:
+            self.remove_buttons[key] = tk.Button(
+                self.compare_details,
+                text="×",
+                command=lambda item=key: self._remove_comparison(item),
+                font=("Arial", 16, "bold"),
+                foreground="#A63C45",
+                background=WHITE,
+                activeforeground="#7F1D2D",
+                activebackground="#FBEAEC",
+                borderwidth=0,
+                relief="flat",
+                cursor="hand2",
+                takefocus=True,
+            )
+        self.after_idle(self._position_remove_buttons)
+
+    def _position_remove_buttons(self, _event=None):
+        for key, button in self.remove_buttons.items():
+            bounds = self.compare_details.bbox(key, "remove")
+            if not bounds:
+                button.place_forget()
+                continue
+            x, y, width, height = bounds
+            button.place(x=x + 2, y=y + 2, width=width - 4, height=height - 4)
+
+    def _compare_preview(self, event):
+        q = self.by_key.get(self.compare_details.identify_row(event.y))
+        if q:
+            self.compare_info.set(series_label(q, self.language))
+
+    def _empty_plot(self, container, message):
+        for child in container.winfo_children():
+            child.destroy()
+        ttk.Label(container, text=message, style="Card.TLabel", justify="center",
+                  wraplength=480).pack(expand=True, padx=18, pady=16)
+
+    def _comparison_empty(self):
+        self.compare_info.set(self.tx("在左側點選商品即可開始，選取清單可逐項移除。",
+                                      "Click commodities on the left to begin. Remove individual items from the selection."))
+        self.compare_note = self.compare_info.get()
+        self._empty_plot(self.compare_plot, self.tx("選擇商品，查看市場走勢\n支援日價、月價與季價，最多四條線。",
+                                                   "Choose commodities to explore trends\nDaily, monthly and quarterly quotes, up to four lines."))
+
+    def _error_message(self, error):
+        if "Invalid isoformat" in error:
+            return self.tx("請輸入有效日期，格式為 YYYY-MM-DD。", "Enter a valid date in YYYY-MM-DD format.")
+        return self.tx("開始日期必須早於或等於結束日期。", "Start date must precede end date.") if error == "Start date must precede end date" else error
+
+    def _clear_compare(self):
+        self.selected.clear()
+        self._draw_comparison()
+
+    def _period_changed(self):
+        self.start.set((date.today() - timedelta(days=int(self.period.get()))).isoformat())
+        self.end.set(date.today().isoformat())
+        self._draw_comparison()
+
+    def _draw_comparison(self):
+        self.compare_generation += 1
+        self.zoom_button.configure(state="disabled")
+        self.compare_picker.update_quotes(self.quotes, self.selected, self.prefs.favorites)
+        self._comparison_rows()
+        if not self.selected:
+            self._comparison_empty()
+            return
+        keys, start, end, mode = self.selected[:], self.start.get(), self.end.get(), self.mode.get()
+        try:
+            if date.fromisoformat(start) > date.fromisoformat(end):
+                raise ValueError("Start date must precede end date")
+        except ValueError as exc:
+            message = self._error_message(str(exc))
+            self._comparison_rows(market.Comparison(mode, {}, None,
+                                  unavailable={k: "invalid_period" for k in keys}))
+            self.compare_info.set(message)
+            self.compare_note = message
+            self._empty_plot(self.compare_plot, message)
+            return
+        self.compare_info.set(self.tx("正在讀取走勢…", "Loading trends…"))
+        self.compare_note = self.compare_info.get()
+        self._empty_plot(self.compare_plot, self.tx("正在讀取走勢…", "Loading trends…"))
+        def work():
+            with closing(db.connect(readonly=True)) as conn:
+                conn.execute("BEGIN")
+                return market.compare(market.MarketData(conn), keys, start, end, mode), "", None
+        if not self.owner.smoke:
+            self._work("compare", self.compare_generation, work)
+
+    def _comparison_rows(self, result=None):
+        reasons = {"no_observations": self.tx("本期間無報價", "No period quotes"),
+                   "unknown_series": self.tx("來源已移除", "Series unavailable"),
+                   "basis_changed": self.tx("報價口徑改變", "Basis changed"),
+                   "invalid_period": self.tx("期間無效", "Invalid dates"),
+                   "zero_base": self.tx("起點價格為零", "Zero base price")}
+        self.compare_details.delete(*self.compare_details.get_children())
+        for i, key in enumerate(self.selected):
+            q = self.by_key.get(key)
+            points = result.series.get(key, []) if result else []
+            status = reasons.get(result.unavailable.get(key), "") if result else self.tx("讀取中…", "Loading…")
+            base = result.base_dates.get(key, "") if result else ""
+            if result and points and not base:
+                base = points[0][0].day
+            tag = f"line{i}"
+            self.compare_details.tag_configure(tag, foreground=COLORS[i])
+            self.compare_details.insert("", "end", iid=key, values=(
+                f"{i + 1}. " + (self._quote_name(q) if q else key),
+                (market.label(market.REGIONS, q.series.region, self.language) + " / " +
+                 market.label(market.QUOTE_TYPES, q.series.quote_type, self.language)) if q else "—",
+                len(points) if result else "…",
+                status or base, display_unit(q.latest.unit) if q and q.latest else "—", "×"),
+                tags=("unavailable" if status and result else tag,))
+        self._refresh_remove_buttons()
+
+    def _plot(self, payload, *, detail, target=None):
+        from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg
+        from matplotlib.dates import AutoDateLocator, ConciseDateFormatter, date2num
+        from matplotlib.figure import Figure
+
+        result, fx, converted = payload[:3]
+        native_unit = payload[3] if len(payload) > 3 else next(
+            (p.unit for pp in result.series.values() for p, _ in pp), "")
+        container = target if target is not None else self.detail_plot if detail else self.compare_plot
+        if not detail and target is None:
+            self._comparison_rows(result)
+            if result.native_fallback:
+                self.mode.set("indexed")
+        if not any(result.series.values()):
+            message = self.tx("所選期間沒有可繪製的同口徑報價。\n請延長期間，或移除清單中無資料的商品。",
+                              "No comparable quotes to plot in this period.\nExtend the period or remove unavailable commodities.")
+            self._empty_plot(container, message)
+            if not detail:
+                self.compare_info.set(message)
+                self.compare_note = message
+                ttk.Button(container, text=self.tx("查看近三年", "Show last 3 years"),
+                           command=lambda: (self.period.set("1095"), self._period_changed())).pack(pady=(0, 15))
+            return
+        for child in container.winfo_children():
+            child.destroy()
+        fig = Figure(figsize=(4, 2.6) if detail else (9, 4.5), dpi=100, facecolor=WHITE,
+                     layout="constrained")
+        ax = fig.add_subplot()
+        ax.spines[["top", "right"]].set_visible(False)
+        ax.spines[["left", "bottom"]].set_color("#DCE5E9")
+        ax.grid(axis="y", color="#EAF0F3")
+        hover = []
+        for i, (key, values) in enumerate(result.series.items()):
+            if not values:
+                continue
+            x = [date.fromisoformat(p.day) for p, _ in values]
+            y = [float(v) for _, v in values]
+            # Plot actual quote dates only. Monthly/quarterly data retains its cadence.
+            index = self.selected.index(key) if not detail and key in self.selected else i
+            q = self.by_key.get(key)
+            name = series_label(q, "en") if q else key
+            ax.plot(x, y, color=COLORS[index], linewidth=1.8, label=f"{index + 1}. {name}",
+                    marker="o" if len(x) < 25 else None, markersize=4)
+            for d, v, (p, _) in zip(x, y, values, strict=True):
+                hover.append((date2num(d), v, p.day, f"{number(p.value)} {display_unit(p.unit)}".strip()))
+        locator = AutoDateLocator(minticks=3, maxticks=5 if detail else 9)
+        ax.xaxis.set_major_locator(locator)
+        ax.xaxis.set_major_formatter(ConciseDateFormatter(locator))
+        ax.tick_params(labelsize=8 if detail else 10, colors=INK)
+        ax.set_ylabel("Index (start = 100)" if result.mode == "indexed" else
+                      display_unit(next((p.unit for pp in result.series.values() for p, _ in pp), "Price")), fontsize=9)
+        # The colored, numbered selection table is the legend and stays readable
+        # even when several markets have identical commodity names.
+        tooltip_width = max((len(line) for point in hover for line in point[2:]), default=0)
+        annotation = ax.annotate("", xy=(0, 0), xytext=(10, 10), textcoords="offset points",
+                                 bbox={"boxstyle": "round,pad=0.4", "fc": WHITE, "ec": "#CADADB"},
+                                 fontsize=8, fontfamily="monospace", zorder=10)
+        annotation.set_visible(False)
+        # Hover text must not participate in constrained-layout measurements. A changing
+        # text box would otherwise resize the axes while the pointer crosses data points.
+        annotation.set_in_layout(False)
+        canvas = FigureCanvasTkAgg(fig, master=container)
+        canvas.draw()
+        canvas.get_tk_widget().pack(fill="both", expand=True)
+        hover_state = {"point": None, "position": None}
+
+        def motion(event):
+            if event.inaxes is not ax or event.xdata is None or not hover or event.x is None or event.y is None:
+                if not annotation.get_visible():
+                    return
+                annotation.set_visible(False)
+                hover_state.update(point=None, position=None)
+            else:
+                def distance(entry):
+                    px, py = ax.transData.transform(entry[:2])
+                    return (px - event.x) ** 2 + (py - event.y) ** 2
+
+                point_index, (x, y, day, price) = min(enumerate(hover), key=lambda item: distance(item[1]))
+                position = (event.x > ax.bbox.x0 + ax.bbox.width / 2,
+                            event.y > ax.bbox.y0 + ax.bbox.height / 2)
+                if (annotation.get_visible() and hover_state["point"] == point_index
+                        and hover_state["position"] == position):
+                    return
+                annotation.xy = (x, y)
+                annotation.set_text(f"{day:<{tooltip_width}}\n{price:<{tooltip_width}}")
+                annotation.set_position((-10 if position[0] else 10, -10 if position[1] else 10))
+                annotation.set_horizontalalignment("right" if position[0] else "left")
+                annotation.set_verticalalignment("top" if position[1] else "bottom")
+                annotation.set_visible(True)
+                hover_state.update(point=point_index, position=position)
+            canvas.draw_idle()
+
+        canvas.mpl_connect("motion_notify_event", motion)
+        canvas.feedstock_hover = {"annotation": annotation, "motion": motion, "points": hover}
+        if target is not None:
+            return canvas
+        if detail:
+            self.detail_canvas = canvas
+            if fx and converted is not None:
+                details = [f"USD: {number(converted)} {usd_unit(native_unit)}"]
+                if rate := fx_label(fx, self.tx):
+                    details.append(rate)
+                self.detail_info.set(self.detail_info.get() + "\n" + "\n".join(details))
+        else:
+            self.chart_canvas = canvas
+            self.compare_payload = payload
+            self.zoom_button.configure(state="normal")
+            note = self.tx("僅畫實際報價；表格顏色與編號對應各條線。", "Actual quotes only; table colors and numbers identify each line.")
+            if result.mode == "indexed":
+                note += self.tx(" 每項首筆報價＝100，起點日期列於上表。", " Each first quote = 100; baseline dates are listed above.")
+            else:
+                note += self.tx(" 原價同單位疊圖；不同規格或條件不計價差。", " Native prices share units; different specifications or terms have no spread.")
+            if result.native_fallback:
+                note = self.tx("單位或幣別不同，已自動改用起點＝100。 ", "Different units or currencies: switched to Start = 100. ") + note
+            if any(len(pp) == 1 for pp in result.series.values()):
+                note += self.tx(" 單筆報價以圓點表示，可延長期間。", " A single quote appears as a dot; extend the period for more history.")
+            if result.spread:
+                note += self.tx(f"  價差（前者－後者）：{number(result.spread[1])} · {result.spread[0]}",
+                                f"  Spread (first − second): {number(result.spread[1])} · {result.spread[0]}")
+            self.compare_info.set(note)
+            self.compare_note = note
+        return canvas
+
+    def _zoom_comparison(self):
+        from matplotlib.backends.backend_tkagg import NavigationToolbar2Tk
+
+        if not hasattr(self, "compare_payload"):
+            return None
+        window = tk.Toplevel(self)
+        window.title(self.tx("走勢比較圖表", "Trend comparison chart"))
+        window.geometry(f"{min(1150, window.winfo_screenwidth() - 80)}x{min(760, window.winfo_screenheight() - 100)}")
+        window.minsize(720, 480)
+        legend = ttk.Frame(window, padding=12)
+        legend.pack(fill="x")
+        result = self.compare_payload[0]
+        for i, key in enumerate(self.selected):
+            if key in result.series:
+                q = self.by_key.get(key)
+                ttk.Label(legend, text=f"{i + 1}. " + (series_label(q, self.language) if q else key),
+                          foreground=COLORS[i], wraplength=1050).pack(anchor="w")
+        plot = ttk.Frame(window, style="Card.TFrame")
+        plot.pack(fill="both", expand=True)
+        canvas = self._plot(self.compare_payload, detail=False, target=plot)
+
+        class Toolbar(NavigationToolbar2Tk):
+            toolitems = tuple(t for t in NavigationToolbar2Tk.toolitems if t[0] in {"Home", "Pan", "Zoom", "Save"})
+
+            def save_figure(self, *args):
+                # The screen legend is a Tk widget; include its information in
+                # exported images, then restore the uncluttered interactive plot.
+                labels = [line.get_label() for line in self.canvas.figure.axes[0].lines]
+                dates = [result.base_dates.get(key, "") for key, values in result.series.items() if values]
+                if result.mode == "indexed":
+                    labels = [f"{label} · start {day}" for label, day in zip(labels, dates, strict=True)]
+                image_legend = self.canvas.figure.legend(labels=labels, loc="outside lower left",
+                                                         fontsize=8, frameon=False)
+                try:
+                    return super().save_figure(*args)
+                finally:
+                    image_legend.remove()
+                    self.canvas.draw_idle()
+
+        toolbar = Toolbar(canvas, window, pack_toolbar=False)
+        translations = {"Home": self.tx("重設", "Reset"), "Pan": self.tx("移動", "Pan"),
+                        "Zoom": self.tx("縮放", "Zoom"), "Save": self.tx("存圖", "Save image")}
+        for child in toolbar.winfo_children():
+            options = child.keys()
+            if "text" in options and child.cget("text") in translations:
+                child.configure(text=translations[child.cget("text")])
+        toolbar.pack(side="bottom", fill="x")
+        window.canvas = canvas
+        window.toolbar = toolbar
+        return window
+
+    def _save_comparison(self):
+        if not self.selected:
+            return
+        name = simpledialog.askstring(self.owner.app_name, self.tx("比較名稱", "Comparison name"), parent=self)
+        if not name:
+            return
+        try:
+            days = int(self.period.get())
+            rolling = (self.start.get() == (date.today() - timedelta(days=days)).isoformat()
+                       and self.end.get() == date.today().isoformat())
+            preset = market_settings.Preset(name.strip(), tuple(self.selected), self.mode.get(), days,
+                                            "" if rolling else self.start.get(), "" if rolling else self.end.get())
+            comparisons = (*(p for p in self.prefs.comparisons if p.name != preset.name), preset)
+            self._save_preferences(replace(self.prefs, comparisons=comparisons))
+            self.preset_combo.configure(values=[p.name for p in comparisons])
+            self.preset.set(preset.name)
+        except (ValueError, OSError) as exc:
+            messagebox.showerror(self.owner.app_name, str(exc), parent=self)
+
+    def _load_comparison(self, *_):
+        preset = next((p for p in self.prefs.comparisons if p.name == self.preset.get()), None)
+        if preset:
+            self.selected = list(preset.keys)
+            self.mode.set(preset.mode)
+            self.period.set(str(preset.days))
+            self.start.set(preset.start or (date.today() - timedelta(days=preset.days)).isoformat())
+            self.end.set(preset.end or date.today().isoformat())
+            self._draw_comparison()
+
+    def _render_sources(self):
+        from ..config import load, load_secrets
+        specs = load().series
+        keys = load_secrets()
+        groups = {}
+        for spec in specs:
+            if spec.active:
+                groups.setdefault(spec.source, []).append(spec)
+        self.sources.delete(*self.sources.get_children())
+        for source, group in sorted(groups.items()):
+            health = self.source_health.get(source, {})
+            last = health.get("last_success", "")
+            missing_key = any(s.adapter_config.get("api_key_name") not in keys
+                              for s in group if s.adapter_config.get("api_key_name"))
+            enabled = self.prefs.sources.get(source, True)
+            state = self.tx("已停用", "Disabled") if not enabled else self.tx("需要金鑰", "API key required") if missing_key else self.tx("已啟用", "Enabled")
+            self.sources.insert("", "end", iid=source, values=(market.label(market.SOURCE_NAMES, source, self.language), len(group), last[:19] or "—",
+                                                               health.get("failed", 0), state))
+
+    def _source_selected(self, *_):
+        selected = self.sources.selection()
+        if selected:
+            failed = self.source_health.get(selected[0], {}).get("errors", [])
+            self.source_note.set("\n".join(dict.fromkeys(failed))[:600] or self.tx("來源金鑰僅儲存在此電腦。", "API keys are stored only on this computer."))
+
+    def _toggle_source(self):
+        selected = self.sources.selection()
+        if selected:
+            source = selected[0]
+            self._save_preferences(replace(self.prefs, sources={**self.prefs.sources,
+                                       source: not self.prefs.sources.get(source, True)}))
+            self._render_sources()
+            self.reload()
+
+    def _source_key(self):
+        from ..config import load
+        selected = self.sources.selection()
+        if not selected:
+            return
+        names = {s.adapter_config.get("api_key_name") for s in load().series if s.source == selected[0]} - {None}
+        if not names:
+            messagebox.showinfo(self.owner.app_name, self.tx("此公開來源不需要金鑰。", "This public source does not require an API key."), parent=self)
+            return
+        for name in sorted(names):
+            value = simpledialog.askstring(self.owner.app_name, self.tx(f"{name}（留空移除）", f"{name} (leave empty to remove)"),
+                                           show="•", parent=self)
+            if value is not None and not self.owner.smoke:
+                market_settings.save_source_key(name, value)
+        self._render_sources()
+        self.reload()
+
+    def open_summary(self):
+        target = self.owner.preferences.resolved_output_dir() / "原物料價格總表.xlsx"
+        if target.is_file():
+            paths.open_path(target)
+        else:
+            messagebox.showinfo(self.owner.app_name, self.tx("請先重建全套 Excel。", "Rebuild all Excel reports first."), parent=self)
+
+    def verify_widgets(self):
+        """Exercise real table callbacks and TkAgg in explicit installer smoke mode.
+
+        Synthetic points never enter SQLite or an ordinary application session.
+        """
+        if not self.owner.smoke:
+            raise RuntimeError("Widget verification requires smoke mode")
+        self.update_idletasks()
+        if (self.owner.settings_button is not self.settings_button
+                or self.settings_button.master is not self.sidebar_footer
+                or self.settings_button.winfo_y() >= self.local_data_label.winfo_y()):
+            raise ValueError("Settings must be in the sidebar above the local-data note")
+        if hasattr(self, "summary") or hasattr(self, "search_summary"):
+            raise ValueError("Overview and search count subtitles must stay removed")
+        quotes = []
+        chart = {}
+        sources = ("baiinfo_lead", "mysteel_hot", "mysteel_tip", "fixture")
+        grades = ("★Shared item", "Shared item", "★Steel item", "Plain item")
+        for n in range(4):
+            key = f"smoke.series.{n}"
+            unit, currency = ("TWD/MT", "TWD") if n == 0 else ("USD/bbl", "USD")
+            s = market.Series(key, n, f"Sample {n}", f"Sample {n}", "petrochem", "", grades[n],
+                              "us", "Test", sources[n], "Fixture", "B", "spot", True, {})
+            a = market.Point(key, "2026-09-01", Decimal(100+n), unit, currency, "B", "spot",
+                             "", 1, "2026-09-02T00:00:00Z", "", "", None, n, {})
+            b = replace(a, day="2026-09-02",
+                        value=a.value + (Decimal("1000.25") if n == 0 else Decimal(10)))
+            quotes.append(market.Quote(s, b, a, "current"))
+            chart[key] = [(a, Decimal(100)), (b, b.value / a.value * 100)]
+        self.quotes = quotes
+        self.by_key = {q.series.key: q for q in quotes}
+        self._fill_filters()
+        source_options = tuple(self.filters["source"][1]["values"])
+        grade_options = tuple(self.filters["grade"][1]["values"])
+        mysteel = market.label(market.SOURCE_NAMES, "mysteel_hot", self.language)
+        if (any("(" in value or "baiinfo_lead" in value for value in source_options)
+                or self.filter_values["source"].get(mysteel) != ("mysteel_hot", "mysteel_tip")
+                or any(value.startswith("★") for value in grade_options)
+                or self.filter_values["grade"].get("Shared item") != ("Shared item", "★Shared item")):
+            raise ValueError("Source and item filters must hide internal codes and family stars")
+        self.rankings.update_quotes(quotes)
+        if tuple(self.rankings.buttons) != market.INDUSTRY_ORDER or len(self.rankings.tables[0].get_children()) != 4:
+            raise ValueError("Industry rankings failed")
+        first_ranking = self.rankings.tables[0].item(self.rankings.tables[0].get_children()[0], "values")
+        if (self.rankings.tables[0].heading("price", "text") != self.tx("價格", "Price")
+                or self.rankings.tables[0].heading("change", "text") != self.tx("漲跌", "Change")
+                or str(self.rankings.tables[0].column("change", "anchor")) != "center"
+                or first_ranking[4] != "NTD/MT"):
+            raise ValueError(
+                "Overview price headings, alignment or NTD unit are incorrect: "
+                f"price={self.rankings.tables[0].heading('price', 'text')!r}, "
+                f"change={self.rankings.tables[0].heading('change', 'text')!r}, "
+                f"anchor={self.rankings.tables[0].column('change', 'anchor')!r}, "
+                f"unit={first_ranking[4]!r}"
+            )
+        if tuple(self.rankings.primary_frequencies) != ("daily", "M"):
+            raise ValueError("Overview must expose only daily and monthly shortcuts")
+        self.rankings.primary_frequencies["M"].invoke()
+        if self.rankings.tables[0].get_children():
+            raise ValueError("Monthly ranking included daily quotes")
+        today = date.today().isoformat()
+        monthly = []
+        for n, (day, value) in enumerate(((today, "110"), (today, "90"), ("2000-01-01", "200"), ("2000-01-01", "10"))):
+            key = f"smoke.monthly.{n}"
+            monthly.append(replace(quotes[0], series=replace(quotes[0].series, key=key, frequency="M"),
+                                   latest=replace(quotes[0].latest, key=key, day=day, value=Decimal(value),
+                                                  frequency="M", confirmed_on=today),
+                                   previous=replace(quotes[0].previous, key=key, day="1999-12-01", frequency="M")))
+        self.rankings.update_quotes(quotes + monthly)
+        if (self.rankings.tables[0].get_children() != (monthly[0].series.key,)
+                or self.rankings.tables[1].get_children() != (monthly[1].series.key,)
+                or tuple(map(len, self.rankings.counts["petrochem"])) != (1, 1)
+                or self.tx("近兩個月", "Past two months") not in self.rankings.heading.get()):
+            raise ValueError("Monthly rankings must exclude old quotes despite a recent confirmation")
+        self.rankings.choose("inorganic")
+        if self.rankings.empty_notes[0].get() != self.tx("近兩個月沒有可比較的上漲月報價。",
+                                                         "No comparable monthly gainers in the past two months."):
+            raise ValueError("Empty monthly rankings must explain the two-month period")
+        self.rankings.choose("petrochem")
+        self.rankings.update_quotes(quotes)
+        self.rankings.primary_frequencies["daily"].invoke()
+        periodic = [replace(quotes[0], series=replace(quotes[0].series, key=f"smoke.{f}", frequency=f),
+                            latest=replace(quotes[0].latest, frequency=f),
+                            previous=replace(quotes[0].previous, frequency=f)) for f in ("I", "W", "Q")]
+        self.rankings.update_quotes(quotes + periodic)
+        if self.rankings.other_menu.index("end") != 2:
+            raise ValueError("Other frequencies must show available ten-day, weekly and quarterly quotes")
+        self.rankings.other_menu.invoke(0)
+        if self.rankings.frequency.get() != "I" or len(self.rankings.tables[0].get_children()) != 1:
+            raise ValueError("Other-frequency menu did not select ten-day quotes")
+        self.rankings.choose("inorganic")
+        if self.rankings.frequency.get() != "daily" or self.rankings.other_button.winfo_manager():
+            raise ValueError("Unavailable frequencies should hide and fall back to daily quotes")
+        self.rankings.choose("petrochem")
+        self.rankings.update_quotes(quotes)
+        actions, start_job = [], self.owner._start_job
+        try:
+            self.owner._start_job = lambda kind, daily: actions.append((kind, daily))
+            self.update_all()
+            self.check_all()
+        finally:
+            self.owner._start_job = start_job
+        if actions != [("refresh", True), ("refresh", False)]:
+            raise ValueError("Routine update and full check must use different refresh modes")
+        if self.pages["market"] is self.pages["search"]:
+            raise ValueError("Overview and commodity search must be separate pages")
+        source_var = self.filters["source"][0]
+        source_var.set(mysteel)
+        self._filter()
+        if set(self.table.get_children()) != {quotes[1].series.key, quotes[2].series.key}:
+            raise ValueError("Grouped source filter dropped identically named source adapters")
+        source_var.set(self.tx("全部", "All"))
+        grade_var = self.filters["grade"][0]
+        grade_var.set("Shared item")
+        self._filter()
+        if set(self.table.get_children()) != {quotes[0].series.key, quotes[1].series.key}:
+            raise ValueError("Clean item filter did not retain all matching family values")
+        grade_var.set(self.tx("全部", "All"))
+        self.search.set("Sample")
+        self._filter()
+        if len(self.table.get_children()) != 4:
+            raise ValueError("Dashboard search did not render four rows")
+        first_search = self.table.item(quotes[0].series.key, "values")
+        if (self.table.heading("price", "text") != self.tx("價格", "Price")
+                or self.table.heading("change", "text") != self.tx("漲跌", "Change")
+                or str(self.table.column("change", "anchor")) != "center"
+                or first_search[2] != "NTD/MT"
+                or self.favorites_check.cget("text") != self.tx("顯示收藏", "Show favorites")
+                or self.compare_picker.favorites_check.cget("text") != self.tx("顯示收藏", "Show favorites")):
+            raise ValueError("Search price headings, alignment, NTD unit or favorite copy are incorrect")
+        for control, variable in (
+            (self.favorites_check, self.favorites_only),
+            (self.compare_picker.favorites_check, self.compare_picker.only_favorites),
+        ):
+            if control.cget("style") != "Large.TCheckbutton":
+                raise ValueError("Favorite filters must use the large tick checkbox style")
+            control.invoke()
+            if not variable.get():
+                raise ValueError("Large favorite checkbox did not select")
+            control.invoke()
+            if variable.get():
+                raise ValueError("Large favorite checkbox did not clear")
+        self._sort("price")
+        self.table.selection_set(quotes[0].series.key)
+        self._select()
+        info_lines = self.detail_info.get().splitlines()
+        if (self.detail_price.get() != f"{number(quotes[0].latest.value)}  NTD/MT"
+                or info_lines[3:] != [self.tx("報價日期：2026-09-02", "Quote date: 2026-09-02"),
+                                      self.tx("有效期間至：2026-09-02", "Valid through: 2026-09-02"),
+                                      self.tx("來源：百川盈孚", "Source: Baiinfo")]
+                or any(word in self.detail_info.get() for word in ("修訂", "revision", "資料取得", "Retrieved"))):
+            raise ValueError("Quote details must use the concise date, validity and source order")
+        self.show("search")
+        self.update_idletasks()
+        from types import SimpleNamespace
+        bounds = self.table.bbox(quotes[0].series.key, "#0")
+        if not bounds:
+            raise ValueError("Favorite star is not visible")
+        x, y, w, h = bounds
+        self._star_clicked(SimpleNamespace(x=x+w//2, y=y+h//2))
+        if quotes[0].series.key not in self.prefs.favorites or self.table.bind("<Double-1>"):
+            raise ValueError("Single-click favorite failed")
+        self._toggle_compare(quotes[0].series.key)
+        self._toggle_compare(quotes[1].series.key)
+        self._toggle_compare(quotes[0].series.key)
+        if self.selected != [quotes[1].series.key]:
+            raise ValueError("Individual comparison removal failed")
+        self.show("compare")
+        self.update_idletasks()
+        self._position_remove_buttons()
+        self.update_idletasks()
+        remove_button = self.remove_buttons.get(quotes[1].series.key)
+        remove_font = tkfont.Font(font=remove_button.cget("font")) if remove_button else None
+        if (remove_button is None or remove_button.cget("text") != "×"
+                or remove_font.actual("weight") != "bold"
+                or abs(int(remove_font.actual("size"))) < 16
+                or not remove_button.winfo_ismapped()):
+            raise ValueError(
+                "Comparison remove control must be a visible large bold button: "
+                f"button={remove_button is not None}, "
+                f"text={remove_button.cget('text') if remove_button else None!r}, "
+                f"font={remove_font.actual() if remove_font else None!r}, "
+                f"mapped={remove_button.winfo_ismapped() if remove_button else None}, "
+                f"manager={remove_button.winfo_manager() if remove_button else None!r}, "
+                f"tree_mapped={self.compare_details.winfo_ismapped()}, "
+                f"page_mapped={self.pages['compare'].winfo_ismapped()}, "
+                f"bounds={self.compare_details.bbox(quotes[1].series.key, 'remove')!r}"
+            )
+        remove_button.invoke()
+        if self.selected:
+            raise ValueError("Comparison remove button did not remove its item")
+        self.selected = [q.series.key for q in quotes]
+        self.compare_picker.update_quotes(quotes, self.selected, self.prefs.favorites)
+        self._plot((market.Comparison("indexed", chart, "2026-09-01"), "", None), detail=False)
+        if len(self.chart_canvas.figure.axes[0].lines) != 4:
+            raise ValueError("Four-series chart failed")
+        self.results.put(("compare", self.compare_generation,
+                          (market.Comparison("indexed", chart, "2026-09-01"), "", None), None))
+        self._select()
+        self._poll()
+        if len(self.chart_canvas.figure.axes[0].lines) != 4:
+            raise ValueError("Detail query cancelled the comparison chart")
+        zoom = self._zoom_comparison()
+        if zoom is None or len(zoom.canvas.figure.axes[0].lines) != 4:
+            raise ValueError("Expanded comparison chart failed")
+        zoom.destroy()
+        self._plot((market.Comparison("absolute", {quotes[0].series.key: chart[quotes[0].series.key]}, None),
+                    "intl.fx.usdtwd 2026-09-15 = 30", Decimal("36.675"), "TWD/MT"), detail=True)
+        expected_rate = self.tx("匯率: USD/NTD = 30", "Exchange rate: USD/NTD = 30")
+        if ("USD: 36.675 USD/MT" not in self.detail_info.get()
+                or expected_rate not in self.detail_info.get()
+                or "intl.fx" in self.detail_info.get()
+                or fx_label("intl.fx.usdcny 2026-09-15 = 6.7125", self.tx)
+                != self.tx("匯率: USD/CNY = 6.7125", "Exchange rate: USD/CNY = 6.7125")):
+            raise ValueError("USD quote and exchange rate details are not user-facing")
+        hover = self.detail_canvas.feedstock_hover
+        annotation = hover["annotation"]
+        if annotation.get_in_layout():
+            raise ValueError("Chart tooltip must not resize the axes")
+        axes = self.detail_canvas.figure.axes[0]
+        self.update_idletasks()
+        self.detail_canvas.draw()
+        point = hover["points"][0]
+        pixel = axes.transData.transform(point[:2])
+        event = SimpleNamespace(inaxes=axes, xdata=point[0], ydata=point[1],
+                                x=pixel[0], y=pixel[1])
+        redraws, draw_idle = [], self.detail_canvas.draw_idle
+        try:
+            self.detail_canvas.draw_idle = lambda: redraws.append(True)
+            hover["motion"](event)
+            hover["motion"](event)
+        finally:
+            self.detail_canvas.draw_idle = draw_idle
+        tooltip_lines = [line.rstrip() for line in annotation.get_text().splitlines()]
+        if tooltip_lines != [point[2], point[3]] or not tooltip_lines[1].endswith("NTD/MT") or len(redraws) != 1:
+            raise ValueError("Chart tooltip must show only date and price without redundant redraws")
+        self.detail_canvas.draw()
+        axes_bounds = axes.get_position().bounds
+        first_size = annotation.get_window_extent(self.detail_canvas.get_renderer()).size
+        other = hover["points"][1]
+        other_pixel = axes.transData.transform(other[:2])
+        hover["motion"](SimpleNamespace(inaxes=axes, xdata=other[0], ydata=other[1],
+                                        x=other_pixel[0], y=other_pixel[1]))
+        self.detail_canvas.draw()
+        other_size = annotation.get_window_extent(self.detail_canvas.get_renderer()).size
+        if (any(abs(a - b) > 1e-9 for a, b in zip(axes_bounds, axes.get_position().bounds, strict=True))
+                or any(abs(a - b) > 0.1 for a, b in zip(first_size, other_size, strict=True))):
+            raise ValueError(f"Chart and tooltip dimensions changed between hover points: "
+                             f"axes={axes_bounds}/{axes.get_position().bounds}, "
+                             f"tooltip={tuple(first_size)}/{tuple(other_size)}")
+        return ["search", "sorting", "quote-details", "four-series-chart", "TkAgg",
+                "industry-rankings", "recent-monthly-rankings", "simplified-quote-frequencies", "due-update-action", "full-update-action",
+                "single-click-favorite", "comparison-picker", "individual-removal", "expanded-chart", "independent-chart-queries",
+                "large-remove-button", "large-tick-checkboxes", "sidebar-settings", "clean-page-headings",
+                "stable-chart-hover", "concise-price-copy"]

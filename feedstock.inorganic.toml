@@ -1,0 +1,642 @@
+# feedstock.inorganic.toml — 無機酸鹼鹽／工業氣體特氣／顏料填料目錄 companion config（2026-09-06）
+# 鍵前綴 inorg.cn.* ；不在 catalogs.BOOKS 註冊前 feedstock.config.load() 不會併入本檔（本任務只離線
+# 驗證，不寫入真實 DB，不改 config.py／catalogs.py）。
+#
+# 範圍：本書 S6a 段只建「非卓創」通道（生意社板14 ／ 金投 cngold ／ 百川盈孚 ／ 隆众 oilchem_channel）；
+# 全程零 *.sci99.com 請求；cngold ≤1 req/s；百川／隆众各品項一頁一 GET。S6b 段補上卓創 sci99（工業氣體／
+# 特氣分頁全部由此建立，另有雙氧水／氧化鋅兩個companion 併入既有分頁）；全程 ≤3 req/s，0 次 403。
+#
+# 分頁二、工業氣體／特氣：S6a 未建（全部走卓創但留給後續切片），S6b 已補上 5 個序列（氧氣／氮氣／
+# 二氧化碳／乙炔／六氟化硫），見下方分頁區塊與 legend。
+#
+# 借用既有脊柱（本檔不重建，仍走 shared key，見對應書）：
+#   硫酸／硝酸／液氨       fert.*（肥料化工書擁有）
+#   燒鹼／鹽酸／純鹼／白炭黑（precipitated silica）  chlor.*（feedstock.chloralkali.toml 擁有）
+#   炭黑                   coal.cn.spot.carbon_black*（煤化工書擁有）
+#   電石／乙炔             coal.*（煤化工書擁有）
+#
+# 生意社板14 2026-09-06 現抓核對存在（top.100ppi.com/zdb/detail-day---14.html，327 個商品名，經
+# HW_CHECK cookie 回放；board14.html 快照沿用 S3a/S5a 同日現抓，複用不重抓）；ppid 取自
+# docs/ppi-catalog.json，本書全部品項板面文字與 catalog key 逐字相同，無落差（不同於 S5a 碳酸鋰的情況）。
+#
+# 查過但未建（catalog／board14 均無對應品項，且無金投／百川／隆众等免費非卓創通道，純卓創覆蓋或無報）：
+#   硝酸鈉（board14／catalog 只有「亞硝酸鈉」，兩者是不同化合物不可互代）、硫酸鋁（catalog／board14 均
+#   無「硫酸鋁」，只有「聚合硫酸鐵」「聚合氯化鋁」等衍生品，非同一品項）、硫酸錳、碳酸鋇、硝酸鈣、
+#   氧化鋅、硫酸鋇、碳酸鈣（輕質／重質，两者均無）、立德粉、氧化鐵紅、鉻綠、鉻黃、高嶺土、滑石粉、
+#   二氧化矽(沉澱法)（＝白炭黑 precipitated silica，已是 chlor.cn.spot.silica_white 共用鍵，本書不重建）。
+
+
+# ============================== 一、無機酸鹼鹽 ==============================
+
+[[series]]
+key = "inorg.cn.spot.hydrogen_peroxide"
+source = "ppi_board"
+display_name = "雙氧水 27.5%min Hydrogen Peroxide 生意社基准价 (板 14, CNY/MT)"
+board = 14
+commodity = "双氧水"
+ppid = 758
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+lookback_days = 3
+
+[[series]]
+key = "inorg.cn.spot.hydrogen_peroxide_cngold"
+source = "cngold_price"
+display_name = "雙氧水 27.5%min Hydrogen Peroxide 金投价格网全国参考价 (jiage.cngold.org 日度, CNY/MT)"
+section = "shuangyangshui"
+list_id = "4363"
+grade_match = "27.5%min"
+daily = true
+title_match = "双氧水"
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+max_pages = 6
+lookback_days = 10
+initial_days = 402
+# 2026-09-06 現抓：/c/2026-09-04/c10738692.html 唯一行「双氧水｜27.5% min｜636.67｜（元/吨）」（adapter
+# 去空白後儲存格為「27.5%min」，grade_match 需去空白書寫），無牌號歧義；list_id=4363 於 shuangyangshui/
+# 根頁現場核對（brief 給定值與現場一致）。
+
+# 雙氧水（卓創companion，S6b）：ioc.sci99.com/product/hydrogen_peroxide，navDictId=12609，「本網觀察」
+# tag T03b477178cdb448f8294a513719395a4 為市場價格評估日度報告（同日發文），句型「今日27.5%双氧水全国
+# 均价为761.36元/吨」，直接是帶小數的全國均價，非區間。總 247 篇。離線驗證 2026-09-06：page1(20篇) →
+# 20 parsed / 20 titled，0 warnings；與同日 ppi_board／cngold 口徑同數量級（均為27.5%min全國價）。
+[[series]]
+key = "inorg.cn.spot.hydrogen_peroxide_sci"
+source = "sci99_infolist"
+display_name = "雙氧水 27.5%min 全國均價 (卓創 ioc 本網觀察, CNY/MT)"
+host = "https://ioc.sci99.com"
+product_id = 12609
+tag = "T03b477178cdb448f8294a513719395a4"
+title_regex = '双氧水市场价格评估日度报告[（(](?P<ymd>\d{8})[）)]'
+value_regex = '27\.5%双氧水全国均价为(\d{3,4}(?:\.\d{1,2})?)元/吨'
+prev_session = false
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+lookback_days = 10
+initial_days = 402
+
+[[series]]
+key = "inorg.cn.spot.sodium_sulfate_anhydrous"
+source = "ppi_board"
+display_name = "元明粉 Anhydrous Sodium Sulfate 生意社基准价 (板 14, CNY/MT)"
+board = 14
+commodity = "元明粉"
+ppid = 1504
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+lookback_days = 3
+
+[[series]]
+key = "inorg.cn.spot.sodium_sulfide"
+source = "ppi_board"
+display_name = "硫化鈉 Sodium Sulfide 生意社基准价 (板 14, CNY/MT)"
+board = 14
+commodity = "硫化钠"
+ppid = 1538
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+lookback_days = 3
+
+[[series]]
+key = "inorg.cn.spot.sodium_nitrite"
+source = "ppi_board"
+display_name = "亞硝酸鈉 Sodium Nitrite 生意社基准价 (板 14, CNY/MT)"
+board = 14
+commodity = "亚硝酸钠"
+ppid = 1585
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+lookback_days = 3
+# 硝酸鈉：board14／catalog 均只有「亞硝酸鈉」，兩者非同一化合物，不建（見檔頭）。
+
+[[series]]
+key = "inorg.cn.spot.zinc_chloride"
+source = "ppi_board"
+display_name = "氯化鋅 Zinc Chloride 生意社基准价 (板 14, CNY/MT)"
+board = 14
+commodity = "氯化锌"
+ppid = 1726
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+lookback_days = 3
+
+[[series]]
+key = "inorg.cn.spot.borax"
+source = "ppi_board"
+display_name = "硼砂 Borax 生意社基准价 (板 14, CNY/MT)"
+board = 14
+commodity = "硼砂"
+ppid = 1521
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+lookback_days = 3
+# 同板另有「五水硼砂」(ppid 1744) 獨立一行 —— 兩者是不同水合度的商品名，各自獨立報價，本書只建
+# 「硼砂」（brief 指定品名）；五水硼砂如日後需要可比照擴充。
+
+[[series]]
+key = "inorg.cn.spot.iodine"
+source = "ppi_board"
+display_name = "碘 Iodine 生意社基准价 (板 14, CNY/MT)"
+board = 14
+commodity = "碘"
+ppid = 1660
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+lookback_days = 3
+
+[[series]]
+key = "inorg.cn.spot.sodium_pyrophosphate"
+source = "ppi_board"
+display_name = "焦磷酸鈉 Sodium Pyrophosphate 生意社基准价 (板 14, CNY/MT)"
+board = 14
+commodity = "焦磷酸钠"
+ppid = 1515
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+lookback_days = 3
+
+[[series]]
+key = "inorg.cn.spot.trisodium_phosphate"
+source = "ppi_board"
+display_name = "磷酸三鈉 Trisodium Phosphate 生意社基准价 (板 14, CNY/MT)"
+board = 14
+commodity = "磷酸三钠"
+ppid = 1493
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+lookback_days = 3
+
+[[series]]
+key = "inorg.cn.spot.sodium_persulfate"
+source = "ppi_board"
+display_name = "過硫酸鈉 Sodium Persulfate 生意社基准价 (板 14, CNY/MT)"
+board = 14
+commodity = "过硫酸钠"
+ppid = 1486
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+lookback_days = 3
+
+[[series]]
+key = "inorg.cn.spot.ammonium_persulfate"
+source = "ppi_board"
+display_name = "過硫酸銨 Ammonium Persulfate 生意社基准价 (板 14, CNY/MT)"
+board = 14
+commodity = "过硫酸铵"
+ppid = 1474
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+lookback_days = 3
+
+[[series]]
+key = "inorg.cn.spot.calcium_hydroxide"
+source = "ppi_board"
+display_name = "氫氧化鈣 Calcium Hydroxide 生意社基准价 (板 14, CNY/MT)"
+board = 14
+commodity = "氢氧化钙"
+ppid = 1498
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+lookback_days = 3
+
+[[series]]
+key = "inorg.cn.spot.activated_carbon"
+source = "ppi_board"
+display_name = "活性炭 Activated Carbon 生意社基准价 (板 14, CNY/MT)"
+board = 14
+commodity = "活性炭"
+ppid = 736
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+lookback_days = 3
+# 同板另有「煤质柱状活性炭」(ppid 1632) 獨立一行；本書只建「活性炭」通用品名（brief 指定）。
+
+[[series]]
+key = "inorg.cn.spot.diatomite"
+source = "ppi_board"
+display_name = "矽藻土 Diatomite 生意社基准价 (板 14, CNY/MT)"
+board = 14
+commodity = "硅藻土"
+ppid = 1559
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+lookback_days = 3
+# 硫酸鋁：catalog／board14 均無「硫酸铝」品項（只有衍生品「聚合硫酸鐵」「聚合氯化鋁」，非同一品項），不建。
+
+[[series]]
+key = "inorg.cn.spot.pac"
+source = "ppi_board"
+display_name = "聚合氯化鋁 Polyaluminum Chloride 生意社基准价 (板 14, CNY/MT)"
+board = 14
+commodity = "聚合氯化铝"
+ppid = 1284
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+lookback_days = 3
+
+[[series]]
+key = "inorg.cn.spot.copper_sulfate"
+source = "ppi_board"
+display_name = "硫酸銅 五水 Copper Sulfate Pentahydrate 生意社基准价 (板 14, CNY/MT)"
+board = 14
+commodity = "五水硫酸铜"
+ppid = 1523
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+lookback_days = 3
+# board14 现场品名是「五水硫酸铜」（catalog 同名同 ppid，無落差），未帶「五水」的裸「硫酸铜」板面／
+# catalog 均無此行，本書以五水（商品化常見水合形式）承擔「硫酸銅」。
+
+[[series]]
+key = "inorg.cn.spot.zinc_sulfate"
+source = "ppi_board"
+display_name = "硫酸鋅 七水 Zinc Sulfate Heptahydrate 生意社基准价 (板 14, CNY/MT)"
+board = 14
+commodity = "七水硫酸锌"
+ppid = 1582
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+lookback_days = 3
+# 硫酸錳：catalog／board14 均無「硫酸锰」品項，不建。
+
+[[series]]
+key = "inorg.cn.spot.calcium_chloride"
+source = "ppi_board"
+display_name = "氯化鈣 無水 Calcium Chloride Anhydrous 生意社基准价 (板 14, CNY/MT)"
+board = 14
+commodity = "无水氯化钙"
+ppid = 1491
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+lookback_days = 3
+# board14 同時列「無水氯化鈣」(ppid 1491) 與「二水氯化鈣」(ppid 1500) 兩個獨立品項；本書以無水（較高
+# 純度、較常見的工業參考規格）承擔「氯化鈣」，二水如日後需要可比照擴充為 _dihydrate 序列。
+# 碳酸鋇／硝酸鈣：catalog／board14 均無對應品項，不建。
+
+
+# ============================== 二、工業氣體／特氣 ==============================
+
+# 工業氣體 見 S6b（卓創 ig）— 氧氣／氮氣／氬氣／二氧化碳／六氟化硫等特氣無免費非卓創通道，本書不建。
+
+
+# ============================== 三、顏料填料 ==============================
+
+[[series]]
+key = "inorg.cn.spot.titanium_dioxide"
+source = "ppi_board"
+display_name = "鈦白粉 Titanium Dioxide 生意社基准价 (板 14, CNY/MT)"
+board = 14
+commodity = "钛白粉"
+ppid = 645
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+lookback_days = 3
+
+[[series]]
+key = "inorg.cn.spot.titanium_dioxide_cngold"
+source = "cngold_price"
+display_name = "鈦白粉 硫酸法金紅石型 Titanium Dioxide 金投价格网全国参考价 (jiage.cngold.org 日度, CNY/MT)"
+section = "taibaifen"
+list_id = "4375"
+grade_match = "硫酸法"
+daily = true
+title_match = "钛白粉"
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+max_pages = 6
+lookback_days = 10
+initial_days = 402
+# 2026-09-06 現抓：/c/2026-09-04/c10738681.html 唯一行「钛白粉｜晶型:金红石型(R2型);生产工艺:硫酸法｜
+# 14060.00｜（元/吨）」，grade_match="硫酸法" 精準命中（brief 給定 list_id=4375 現場核對一致）。
+
+[[series]]
+key = "inorg.cn.spot.titanium_dioxide_sulfate_rutile_baiinfo"
+source = "baiinfo_lead"
+display_name = "鈦白粉 硫酸法金紅石型 國內市場均價 (百川盈孚日評, CNY/MT)"
+path = "qitawuji/taibaifen"
+value_regex = '硫酸法金红石型钛白粉市场主流报价为(\d{4,6})-(\d{4,6})元/吨'
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+lookback_days = 5
+initial_days = 10
+# 2026-09-06 現抓 www.baiinfo.com/qitawuji/taibaifen 提示句：「9月4日，硫酸法金红石型钛白粉市场主流
+# 报价为12900-15500元/吨，市场均价为14029元/吨，较上一工作日下降34元/吨；锐钛型钛白粉市场主流报价为
+# 12300-12800元/吨，较上一工作日持平；氯化法钛白粉市场主流报价为14500-18100元/吨，较上一工作日持平。」
+# 同一句含三個牌號（硫酸法金紅石／銳鈦／氯化法）各自的報價區間，故三檔序列共用同一 path、各自
+# value_regex 精準定位各自區間（不可用預設 regex，否則三檔都會抓到句中第一個區間）；adapter 對兩個
+# capture group 取中點（本檔取 12900-15500 中點 14200，與句中另給的均價 14029 同數量級，差異屬區間
+# 中點 vs 加權均價的正常落差）。
+
+[[series]]
+key = "inorg.cn.spot.titanium_dioxide_anatase_baiinfo"
+source = "baiinfo_lead"
+display_name = "鈦白粉 銳鈦型 國內市場均價 (百川盈孚日評, CNY/MT)"
+path = "qitawuji/taibaifen"
+value_regex = '锐钛型钛白粉市场主流报价为(\d{4,6})-(\d{4,6})元/吨'
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+lookback_days = 5
+initial_days = 10
+
+[[series]]
+key = "inorg.cn.spot.titanium_dioxide_chloride_baiinfo"
+source = "baiinfo_lead"
+display_name = "鈦白粉 氯化法 國內市場均價 (百川盈孚日評, CNY/MT)"
+path = "qitawuji/taibaifen"
+value_regex = '氯化法钛白粉市场主流报价为(\d{4,6})-(\d{4,6})元/吨'
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+lookback_days = 5
+initial_days = 10
+
+[[series]]
+key = "inorg.cn.spot.titanium_dioxide_lz_shandong"
+source = "oilchem_channel"
+display_name = "鈦白粉 山東 Titanium Dioxide 隆众市场价 (隆众日度, CNY/MT)"
+channel_id = 352
+mode = "market"
+item = "山东"
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+lookback_days = 5
+initial_days = 10
+
+[[series]]
+key = "inorg.cn.spot.titanium_dioxide_lz_huadong"
+source = "oilchem_channel"
+display_name = "鈦白粉 華東 Titanium Dioxide 隆众市场价 (隆众日度, CNY/MT)"
+channel_id = 352
+mode = "market"
+item = "华东"
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+lookback_days = 5
+initial_days = 10
+# chem.oilchem.net/chemical/352.shtml market widget 2026-09-06 現抓 6 檔皆有數字：山东13800／
+# 华东14200／华中14500／华南（锐钛型）12600／西南13600／钛精矿（46%，10矿）1210（元/吨）；只建
+# 山東／華東兩檔（brief 指定），華中／華南（銳鈦型）／西南／鈦精礦留白，日後如需可比照擴充。
+
+# ---- 卓創 sci99 (S6b) ----
+# 氧化鋅（S6a 判定「board14／catalog 均無對應品項」的缺口，卓創補上）：ct.sci99.com/product/zinc_oxide，
+# navDictId=12380，「企業動態」tag T01ed623b98f34cba9766ef9683bfd665 每日一篇「山东氧化锌市场动态
+# （YYYYMMDD）」，句型「山东市场锌锭产氧化锌主流意向价格为22900—23300元/吨」（區間取中點；另有牌號
+# 「锌渣产氧化锌」同句未取，見下方單位／牌號註記）。總 241 篇。離線驗證 2026-09-06：page1(20篇) →
+# 20 parsed / 20 titled，0 warnings。
+# 2026-09-07 首次深度回填（initial_days=402）ParseError修正：page1(近期)驗證只看到全形（），但
+# 約 2025-09（archive 尾端）舊檔標題用半形括號「山东氧化锌市场动态(20250908)」，title_regex 改用
+# [（(]…[）)] 兩者皆收，value_regex 不受影響（現場核對 page1／page10／page13 三段皆命中）。
+[[series]]
+key = "inorg.cn.spot.zinc_oxide_sci"
+source = "sci99_infolist"
+display_name = "氧化鋅 鋅錠產 山東市場 Zinc Oxide (卓創 ct 企業動態, CNY/MT)"
+host = "https://ct.sci99.com"
+product_id = 12380
+tag = "T01ed623b98f34cba9766ef9683bfd665"
+title_regex = '山东氧化锌市场动态[（(](?P<ymd>\d{8})[）)]'
+value_regex = '锌锭产氧化锌主流意向价格为(\d{4,6})[—-](\d{4,6})元/吨'
+prev_session = false
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+lookback_days = 10
+initial_days = 402
+
+# 硫酸鋇、碳酸鈣（輕質／重質）、立德粉、氧化鐵紅、鉻綠、鉻黃：ct.sci99.com 各頁 navDictId 皆現場核對存在
+# （barium_sulfate=12779, calcium_carbonate=12774），但頁面 0 個 infocolumn 分頁按鈕（非漲跌敘述問題，
+# 本來就沒有文字報告分頁），純卓創覆蓋亦無法建欄；塗料聚酯樹脂（polyester_resin，navDictId=12675）同樣
+# 0 個分頁按鈕，不建。高嶺土／滑石粉／矽藻土：sci99 全站導覽（wanjia 首頁 /product/ 連結清單）查無對應
+# slug，非「查頁面無分頁」而是本來就沒有該產品頁，故未進一步探頁。二氧化矽(沉澱法) 即白炭黑
+# precipitated silica，已是 chlor.cn.spot.silica_white（feedstock.chloralkali.toml 擁有）；本書不重複建立。
+
+# 氧化鋅、硫酸鋇、碳酸鈣（輕質／重質）、立德粉、氧化鐵紅、鉻綠、鉻黃、高嶺土、滑石粉、二氧化矽(沉澱法)：
+# 2026-09-06 現抓 board14（327 個商品名）與 docs/ppi-catalog.json（452 個 key）均查無對應品項，且無
+# 金投／百川／隆众等免費非卓創通道（S6a 判定）——氧化鋅已於上方由卓創 sci99 companion 補上（S6b），
+# 其餘仍無免費源。
+
+
+# ============================== 二、工業氣體／特氣 ==============================
+# S6a 未建本分頁（卓創 ig 主機的探頁與序列建置留給後續切片）；S6b 現場核對 ig.sci99.com 導覽頁（wanjia
+# 首頁 /product/ 連結清單）取得 14 個特氣品項的真實 slug（氧氣 oxygen／氮氣 nitrogen／氬氣 argon_gas／
+# 氦氣 helium／二氧化碳 carbon_dioxide／氫氣 hydrogen（體積單位，跳過）／乙炔 acetylene／一氧化碳
+# carbon_monoxide／三氟化氮 nitrogen_trifluoride／六氟化硫 sulfur_hexafluoride／矽烷 silane／超純氨
+# ultra_pure_ammonia／氖 neon／氙 xenon／氪 krypton），逐一探頁後只有 5 項可解析出 CNY/MT 或 CNY/KG
+# 絕對值：
+#   氧氣／氮氣：「本網觀察」市場價格評估日度報告，黑龍江市場句型有絕對值（其餘省份僅漲跌敘述）。
+#   二氧化碳：「本網觀察」吉林市場句型有絕對值（部分較長篇幅日期因 summary ~200 字截斷漏字，故非
+#     100% 命中，屬真實資料缺口非 regex 錯誤）。
+#   乙炔：「市場快訊」混省份雜訊欄，用 search_key="江苏" 篩出江蘇省日度句型（CNY/KG，各省牌號單位
+#     不一，只取江蘇一致口徑）。
+#   六氟化硫：navDictId=12231／indexTag T551238929dce4e69b7180077c9050313（brief 提示核對成功），
+#     「山东市场六氟化硫价格动态」不定期發文（總 50 篇，約月度頻率、常與「成都科美特」快報交錯發文），
+#     句型「山东市场六氟化硫工业级六氟化硫自提报价44000元/吨」（部分較舊篇章多一個「-」連字號，regex
+#     已容此變體）。價格數月持平屬真實市況（特氣淡季報價慣性），非解析錯誤。
+# 未建（記錄理由）：
+#   氬氣：「本網觀察」／「早間提示」兩欄的絕對值句型（黑龍江市場）都被前段長串省份漲跌列表擠出 200 字
+#     summary 截斷範圍外，無法穩定解析，不建。
+#   氦氣：「本網觀察」單位為元/瓶（40L瓶裝規格非重量／體積換算慣例），「周評」單位為元/立方米（體積），
+#     依規則跳過。
+#   氫氣：任務指示體積單位跳過，未探頁。
+#   一氧化碳／三氟化氮／矽烷／超純氨：product 頁 navDictId 存在（分別 12236／41105／37129，超純氨
+#     navDictId 見任務清單）但 0 個 infocolumn 分頁按鈕，純卓創覆蓋亦無法建欄。
+#   氖：「本網觀察」句型「氖气市场主流成交价在80-130元/立方米」為體積單位，依規則跳過；氙／氪同一
+#     host 結構，budget 內未逐一探頁，比照氖氣的體積單位慣例跳過（未逐一驗證）。
+
+# 液氧（黑龍江市場口徑）：ig.sci99.com/product/oxygen，navDictId=12235，「本網觀察」tag
+# T2e81baef735f4788ab89abcb21f220aa 為市場價格評估日度報告（同日發文），句型「黑龙江市场：今日黑龙江
+# 市场液氧主流成交价格在480元/吨」。總 360 篇。離線驗證 2026-09-06：page1(20篇) → 14 parsed / 14
+# titled（其餘6篇為無日期的「收盘表」標題，title_regex 不匹配，非解析錯誤），0 warnings；黑龍江市場
+# 480元/吨 數月持平（特氣區域報價慣性，非解析錯誤）。
+[[series]]
+key = "inorg.cn.spot.oxygen_sci"
+source = "sci99_infolist"
+display_name = "氧氣 液氧 黑龍江市場 Oxygen (卓創 ig 本網觀察, CNY/MT)"
+host = "https://ig.sci99.com"
+product_id = 12235
+tag = "T2e81baef735f4788ab89abcb21f220aa"
+title_regex = '液氧市场价格评估日度报告[（(](?P<ymd>\d{8})[）)]'
+value_regex = '黑龙江市场[：:]今日黑龙江市场液氧主流成交价格在(\d{2,5})元/吨'
+prev_session = false
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+lookback_days = 10
+initial_days = 402
+
+# 液氮（黑龍江市場口徑，同一句型結構）：ig.sci99.com/product/nitrogen，navDictId=12228，「本網觀察」
+# tag Tdcaaeadbe2bf4ce784123e2a2789204c，句型「黑龙江市场：今日黑龙江市场液氮主流成交价格在480元/吨」。
+# 總 360 篇。離線驗證 2026-09-06：page1(20篇) → 14 parsed / 14 titled，0 warnings。
+[[series]]
+key = "inorg.cn.spot.nitrogen_sci"
+source = "sci99_infolist"
+display_name = "氮氣 液氮 黑龍江市場 Nitrogen (卓創 ig 本網觀察, CNY/MT)"
+host = "https://ig.sci99.com"
+product_id = 12228
+tag = "Tdcaaeadbe2bf4ce784123e2a2789204c"
+title_regex = '液氮市场价格评估日度报告[（(](?P<ymd>\d{8})[）)]'
+value_regex = '黑龙江市场[：:]今日黑龙江市场液氮主流成交价格在(\d{2,5})元/吨'
+prev_session = false
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+lookback_days = 10
+initial_days = 402
+
+# 二氧化碳（吉林市場口徑）：ig.sci99.com/product/carbon_dioxide，navDictId=12229，「本網觀察」tag
+# Tadc61a9e663b4d12b344cb743027e298，句型「吉林市场：主流成交价格在200-600元/吨」（區間取中點，區間
+# 本身較寬屬源頭報價特性非解析錯誤）。總 247 篇。離線驗證 2026-09-06：page1(20篇) → 20 parsed / 20
+# titled，0 warnings。
+[[series]]
+key = "inorg.cn.spot.carbon_dioxide_sci"
+source = "sci99_infolist"
+display_name = "二氧化碳 吉林市場 Carbon Dioxide (卓創 ig 本網觀察, CNY/MT)"
+host = "https://ig.sci99.com"
+product_id = 12229
+tag = "Tadc61a9e663b4d12b344cb743027e298"
+title_regex = '二氧化碳市场价格评估日度报告[（(](?P<ymd>\d{8})[）)]'
+value_regex = '吉林市场[：:]主流成交价格在(\d{2,4})[-—](\d{2,4})元/吨'
+prev_session = false
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+lookback_days = 10
+initial_days = 402
+
+# 乙炔（江蘇市場，CNY/KG——本書其餘欄皆CNY/MT，全書唯一 KG 欄，見 legend）：ig.sci99.com/product/
+# acetylene，navDictId=13048，「市場快訊」tag T4f0563633c214dabb248d1aa01a9adf9 混多省日報，用
+# search_key="江苏" 篩出「江苏乙炔市场价格动态」（無日期標題，取 pubDateDate），句型「普纯乙炔主流出厂价
+# 在30元/公斤左右」。search_key篩後總 133 篇。離線驗證 2026-09-06：page1(20篇) → 20 parsed / 20
+# titled，0 warnings。
+[[series]]
+key = "inorg.cn.spot.acetylene_sci"
+source = "sci99_infolist"
+display_name = "乙炔 江蘇市場 Acetylene (卓創 ig 市場快訊, CNY/KG)"
+host = "https://ig.sci99.com"
+product_id = 13048
+tag = "T4f0563633c214dabb248d1aa01a9adf9"
+search_key = "江苏"
+title_regex = '^江苏乙炔市场价格动态$'
+value_regex = '普纯乙炔主流出厂价在(\d{1,3})元/公斤'
+prev_session = false
+unit = "CNY/KG"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+lookback_days = 10
+initial_days = 402
+
+# 六氟化硫（山東市場，navDictId／indexTag 由任務brief提供並現場核對，見上方分頁註記）：
+# ig.sci99.com/product/sulfur_hexafluoride，navDictId=12231，句型「山东市场六氟化硫工业级六氟化硫
+# 自提报价44000元/吨」，無日期標題（取 pubDateDate），約月度頻率發文（與「成都科美特」企業快報交錯），
+# 故 lookback_days 拉大到 40 以銜接發文間隔。總 50 篇。離線驗證 2026-09-06：page1(20篇) → 11 parsed /
+# 20 titled（其餘9篇為「成都科美特」快報，title_regex 排除），0 warnings。
+[[series]]
+key = "inorg.cn.spot.sf6_sci"
+source = "sci99_infolist"
+display_name = "六氟化硫 工業級 山東市場 Sulfur Hexafluoride (卓創 ig 市場動態, CNY/MT)"
+host = "https://ig.sci99.com"
+product_id = 12231
+tag = "T551238929dce4e69b7180077c9050313"
+title_regex = '^山东市场六氟化硫价格动态$'
+value_regex = '山东市场六氟化硫工业级六氟化硫自提报价[至-]?(\d{4,6})元/吨'
+prev_session = false
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+lookback_days = 40
+initial_days = 402
+
+
+# total inorg.* series: 33 (26 S6a + 7 S6b)

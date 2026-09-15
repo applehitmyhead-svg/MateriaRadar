@@ -1,0 +1,123 @@
+<!doctype html>
+<html>
+
+<head>
+    <meta http-equiv="Content-Type" content="text/html;charset=UTF-8">
+    <meta http-equiv="X-UA-Compatible" content="IE=edge,chrome=1">
+    <meta name="renderer" content="webkit|ie-comp|ie-stand">
+    <meta name="author" content="mysteel" />
+    <meta name="copyright" content="我的钢铁网版权所有" />
+    <title>安全验证</title>
+    <style>
+        /* 禁止文本选择 */
+        body {
+            -webkit-user-select: none;
+            -moz-user-select: none;
+            -ms-user-select: none;
+            user-select: none;
+        }
+
+        /* 隐藏滚动条 */
+        html {
+            overflow: hidden;
+        }
+    </style>
+</head>
+
+<body>
+    <script type="text/javascript" src="//a.mysteelcdn.com/libs/jquery.min.js" charset="gbk"></script>
+    <!--反爬验证弹窗-->
+    <script src="//a.mysteelcdn.com/common/163dun-behavior-verify/js/vertify-modal.js?v=2026041420"
+        charset="utf-8"></script>
+    <script>
+        (function ($) {
+            //页面链接获取参数
+            var getUrlParam = function (name) {
+                var reg = new RegExp('(^|&)' + name + '=([^&]*)(&|$)');
+                var r = window.location.search.substr(1).match(reg);
+                if (r != null) return decodeURIComponent(r[2]);
+                return null;
+            };
+            // 获取当前域名（spidertrap.mysteelcms.com）
+            var currentDomain = window.location.host;
+
+            console.log(currentDomain);
+
+            var originalReferer = getUrlParam('originalReferer');
+            var dynamicUserId = getUrlParam('dynamicUserId');
+
+            if (originalReferer && originalReferer.indexOf('http') !== 0) {
+                originalReferer = 'https://' + originalReferer; // 补全协议头
+            }
+
+            var originalInitModal = VertifyModal.prototype.initModal;
+
+            // 初始化验证弹窗
+            if (dynamicUserId) {
+                var vertifyModal = new VertifyModal();
+                vertifyModal.data.dynamicUserId = dynamicUserId;
+                vertifyModal.data.jumpUrl = originalReferer;
+                vertifyModal.data.site = currentDomain;
+                vertifyModal.initModal();
+                var timer = setInterval(function () {
+                    if (vertifyModal.data.captchaIns) {
+                        $(".vertify-modal").show();
+                        clearInterval(timer);
+                    }
+                }, 300);
+            }
+
+            // 安全限制：禁止右键菜单
+            document.body.oncontextmenu = function () { return false; };
+            // 禁止选择文本
+            document.body.onselectstart = function () { return false; };
+
+            // 禁止开发者工具（多种检测手段）
+            // 键盘事件拦截
+            document.onkeydown = document.onkeyup = document.onkeypress = function (event) {
+                event = event || window.event;
+                var keyCode = event.keyCode || event.which || event.charCode;
+                // F12, Ctrl+Shift+I, Ctrl+U, Ctrl+Shift+J
+                if (keyCode === 123 ||
+                    (event.ctrlKey && event.shiftKey && (keyCode === 73 || keyCode === 74)) ||
+                    (event.ctrlKey && keyCode === 85)) {
+                    event.returnValue = false;
+                    event.preventDefault();
+                    return false;
+                }
+            };
+
+            // 开发者工具检测方法
+            function handleResize() {
+                var threshold = 160;
+                var widthThreshold = window.outerWidth - window.innerWidth > threshold;
+                var heightThreshold = window.outerHeight - window.innerHeight > threshold;
+                if (widthThreshold || heightThreshold) {
+                    document.write("<h3>请关闭浏览器的调试窗口再访问页面！</h3>")
+                    setTimeout((function () {
+                        window.location.href = "about:blank"
+                    }
+                    ), 2000)
+                } else {
+                    console.log('保护解除');
+                }
+            }
+            // 初始加载时进行一次检查
+            window.onload = function () {
+                handleResize();
+            }
+            // 添加resize事件监听器
+            window.addEventListener('resize', handleResize);
+
+            // 禁用IE开发者工具菜单（部分有效）
+            if (typeof window.external !== 'undefined') {
+                try {
+                    window.external.AddSearchProvider = null;
+                    window.external.IsSearchProviderInstalled = null;
+                } catch (e) { }
+            }
+        })(jQuery);
+    </script>
+</body>
+
+</html>

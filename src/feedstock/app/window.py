@@ -1,0 +1,744 @@
+"""Traditional Chinese Tk interface; all data and scheduler work stays off the UI thread."""
+
+from __future__ import annotations
+
+import contextlib
+import json
+import re
+import sys
+import threading
+import tkinter as tk
+import traceback
+from collections.abc import Callable
+from datetime import datetime
+from pathlib import Path
+from tkinter import filedialog, messagebox, ttk
+from typing import Any
+
+from .. import __version__, catalogs, settings
+from .branding import asset, window_images
+from .controller import AppController, AppEvent
+from .i18n import message, resolve_language, set_language
+from .i18n import tr as _t
+
+NAVY = "#142B3B"
+TEAL = "#087F75"
+INK = "#223B49"
+MUTED = "#71818C"
+PAPER = "#F2F5F5"
+WHITE = "#FFFFFF"
+CHECKBOX_STYLE = "Large.TCheckbutton"
+
+
+def _checkbox_images(master: tk.Misc) -> dict[str, tk.PhotoImage]:
+    """Draw large checkboxes with a real tick, independent of OS theme glyphs."""
+    width, height = 30, 24  # Six transparent pixels separate the box from its label.
+
+    def inside_rounded(x: float, y: float, bounds: tuple[float, float, float, float], radius: float) -> bool:
+        left, top, right, bottom = bounds
+        nearest_x = min(max(x, left + radius), right - radius)
+        nearest_y = min(max(y, top + radius), bottom - radius)
+        return (x - nearest_x) ** 2 + (y - nearest_y) ** 2 <= radius ** 2
+
+    def segment_distance_squared(x: float, y: float, start: tuple[float, float], end: tuple[float, float]) -> float:
+        dx, dy = end[0] - start[0], end[1] - start[1]
+        position = max(0.0, min(1.0, ((x - start[0]) * dx + (y - start[1]) * dy) / (dx * dx + dy * dy)))
+        return (x - start[0] - position * dx) ** 2 + (y - start[1] - position * dy) ** 2
+
+    def draw(fill: str, border: str, mark: str | None = None) -> tk.PhotoImage:
+        image = tk.PhotoImage(master=master, width=width, height=height)
+        for y in range(height):
+            for x in range(24):
+                px, py = x + 0.5, y + 0.5
+                if not inside_rounded(px, py, (1, 1, 23, 23), 4):
+                    continue
+                color = fill if inside_rounded(px, py, (3, 3, 21, 21), 2.5) else border
+                image.put(color, (x, y))
+                if mark and min(
+                    segment_distance_squared(px, py, (6, 12), (10.5, 16.5)),
+                    segment_distance_squared(px, py, (10.5, 16.5), (18.5, 7)),
+                ) <= 2.9:
+                    image.put(mark, (x, y))
+        return image
+
+    return {
+        "off": draw(WHITE, "#6F8895"),
+        "on": draw(TEAL, TEAL, WHITE),
+        "active_off": draw(WHITE, TEAL),
+        "active_on": draw("#006C68", "#006C68", WHITE),
+        "disabled_off": draw("#F2F5F5", "#B8C6CC"),
+        "disabled_on": draw("#B8C6CC", "#B8C6CC", WHITE),
+    }
+
+
+def _application_log() -> Path:
+    from ..paths import data_dir
+
+    return data_dir() / "logs" / "desktop.log"
+
+
+def _display_time(value: Any) -> str:
+    if not value:
+        return _t('尚無紀錄')
+    try:
+        parsed = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
+        return parsed.astimezone().strftime("%Y/%m/%d %H:%M")
+    except (ValueError, TypeError):
+        return str(value)
+
+
+def _details(preferences: settings.Settings, *, include_schedule: bool = True) -> dict[str, Any]:
+    from ..service import snapshot
+
+    result: dict[str, Any] = {"snapshot": snapshot(), "preferences": preferences}
+    output = preferences.resolved_output_dir()
+    rows = []
+    for book in catalogs.BOOKS:
+        target = output / f"{book.label}.xlsx"
+        try:
+            modified = datetime.fromtimestamp(target.stat().st_mtime).astimezone().isoformat()
+        except FileNotFoundError:
+            modified = None
+        rows.append((book.name, target, modified))
+    result["files"] = rows
+    result["output_dir"] = output
+    if include_schedule:
+        try:
+            from ..scheduler import desktop
+
+            result["schedule"] = desktop.status()
+        except Exception as exc:
+            result["schedule_error"] = str(exc)
+    return result
+
+
+class DesktopWindow:
+    def __init__(self, root: tk.Tk, *, smoke: bool = False) -> None:
+        self.root = root
+        self.controller = AppController(log_path=None if smoke else _application_log)
+        self.preferences = settings.Settings()
+        if not smoke:
+            with contextlib.suppress(settings.SettingsError):
+                self.preferences = settings.load()
+        self.language = resolve_language(self.preferences.language)
+        set_language(self.language)
+        self.app_name = _t('原料海巡雷達')
+        self.ready = smoke
+        self.closing = False
+        self.schedule: Any = None
+        self.output_dir: Path | None = None
+        self.smoke = smoke
+        self._build()
+        self.root.protocol("WM_DELETE_WINDOW", self._close)
+        self.root.after(80, self._poll)
+        if smoke:
+            self.status_text.set(_t('介面驗收模式'))
+            self.stage_text.set(_t('查價介面與全套報表已載入；本次不抓價、不修改資料。'))
+            self._set_busy(False)
+        else:
+            self._startup()
+
+    def _build(self) -> None:
+        self.root.title(_t('原料海巡雷達｜市場價格資訊中心'))
+        self.brand_icons = window_images(self.root)
+        self.brand_logo = self.brand_icons[3]
+        self.root.iconphoto(True, *self.brand_icons)
+        if sys.platform == "win32":
+            self.root.iconbitmap(str(asset("materia-compass.ico")))
+        self.root.tk.call("package", "require", "msgcat")
+        self.root.tk.call("::msgcat::mclocale", "en" if self.language == "en" else "zh_tw")
+        width = min(1440, self.root.winfo_screenwidth() - 80)
+        height = min(900, self.root.winfo_screenheight() - 100)
+        self.root.geometry(f"{width}x{height}")
+        self.root.minsize(min(1180, width), min(740, height))
+        self.root.configure(background=PAPER)
+        font = "Microsoft JhengHei UI" if self.root.tk.call("tk", "windowingsystem") == "win32" else "PingFang TC"
+        if self.language == "en":
+            font = "Segoe UI" if sys.platform == "win32" else "Helvetica Neue"
+        self.root.option_add("*Font", (font, 10))
+        style = ttk.Style(self.root)
+        style.theme_use("clam")
+        self.checkbox_images = _checkbox_images(self.root)
+        style.element_create(
+            "LargeCheck.indicator",
+            "image",
+            self.checkbox_images["off"],
+            ("disabled", "selected", self.checkbox_images["disabled_on"]),
+            ("disabled", self.checkbox_images["disabled_off"]),
+            ("active", "selected", self.checkbox_images["active_on"]),
+            ("selected", self.checkbox_images["on"]),
+            ("active", self.checkbox_images["active_off"]),
+        )
+        style.layout(CHECKBOX_STYLE, [
+            ("Checkbutton.padding", {"sticky": "nswe", "children": [
+                ("LargeCheck.indicator", {"side": "left", "sticky": ""}),
+                ("Checkbutton.focus", {"side": "left", "sticky": "w", "children": [
+                    ("Checkbutton.label", {"sticky": "nswe"}),
+                ]}),
+            ]}),
+        ])
+        style.configure(CHECKBOX_STYLE, padding=(2, 4), background=PAPER, foreground=INK)
+        style.map(CHECKBOX_STYLE, background=[("active", PAPER)], foreground=[("disabled", "#8B9FA9")])
+        style.configure("TFrame", background=PAPER)
+        style.configure("TLabel", background=PAPER, foreground=INK)
+        style.configure("Muted.TLabel", foreground=MUTED)
+        style.configure("Card.TFrame", background=WHITE)
+        style.configure("Card.TLabel", background=WHITE, foreground=INK)
+        style.configure("Caption.TLabel", background=WHITE, foreground=MUTED, font=(font, 9))
+        style.configure("Value.TLabel", background=WHITE, foreground=NAVY, font=(font, 13, "bold"))
+        style.configure("TButton", padding=(14, 10), background=WHITE, foreground=INK,
+                        borderwidth=0, relief="flat")
+        style.configure("Primary.TButton", background=TEAL, foreground=WHITE, padding=(16, 10))
+        style.configure("Industry.TButton", padding=(5, 10), font=(font, 9))
+        style.configure("IndustryActive.TButton", background=TEAL, foreground=WHITE,
+                        padding=(5, 10), font=(font, 9))
+        style.map("IndustryActive.TButton", background=[("pressed", "#006C68"), ("active", "#006C68")],
+                  foreground=[("pressed", WHITE), ("active", WHITE)])
+        style.map("Primary.TButton", background=[("active", "#006C68"), ("disabled", "#BCCACA")],
+                  foreground=[("disabled", "#F6F9F9")])
+        style.configure("Treeview", rowheight=39, background=WHITE, fieldbackground=WHITE,
+                        foreground=INK, borderwidth=0)
+        style.configure("Compact.Treeview", rowheight=30)
+        style.configure("Picker.Treeview", rowheight=56)
+        style.configure("Ranking.Treeview", rowheight=26)
+        style.configure("Treeview.Heading", background="#E5EEF2", foreground=NAVY, padding=8,
+                        relief="flat", borderwidth=0)
+        style.map("Treeview", background=[("selected", "#D2ECE8")],
+                  foreground=[("selected", NAVY)])
+        style.configure("Horizontal.TProgressbar", background=TEAL, troughcolor="#DDE7EB")
+
+        header = tk.Frame(self.root, background=NAVY, padx=26, pady=12)
+        header.pack(fill="x")
+        title_row = tk.Frame(header, background=NAVY)
+        title_row.pack(fill="x")
+        tk.Label(title_row, image=self.brand_logo, background=WHITE, borderwidth=0).pack(
+            side="left", padx=(0, 14))
+        identity = tk.Frame(title_row, background=NAVY)
+        identity.pack(side="left", fill="x", expand=True)
+        tk.Label(identity, text=self.app_name, font=(font, 21, "bold"),
+                 foreground=WHITE, background=NAVY).pack(anchor="w")
+        tk.Label(identity, text=_t('市場價格資訊中心'), foreground="#C9DDE7",
+                 background=NAVY).pack(anchor="w", pady=(4, 0))
+        tk.Frame(self.root, height=3, background=TEAL).pack(fill="x")
+
+        from .dashboard import Dashboard
+        self.dashboard = Dashboard(self.root, self)
+        self.dashboard.pack(fill="both", expand=True)
+        viewport = ttk.Frame(self.dashboard.report_page)
+        viewport.pack(fill="both", expand=True)
+        canvas = tk.Canvas(viewport, background=PAPER, highlightthickness=0)
+        scrollbar = ttk.Scrollbar(viewport, orient="vertical", command=canvas.yview)
+        canvas.configure(yscrollcommand=scrollbar.set)
+        scrollbar.pack(side="right", fill="y")
+        canvas.pack(side="left", fill="both", expand=True)
+        body = ttk.Frame(canvas, padding=(32, 24, 32, 18))
+        body_id = canvas.create_window((0, 0), window=body, anchor="nw")
+        body.bind("<Configure>", lambda _event: canvas.configure(scrollregion=canvas.bbox("all")))
+        canvas.bind("<Configure>", lambda event: canvas.itemconfigure(body_id, width=event.width))
+        self.root.bind("<MouseWheel>", lambda event: canvas.yview_scroll(
+            -1 if event.delta > 0 else 1, "units") if not isinstance(event.widget, tk.Text) else None)
+        cards = ttk.Frame(body)
+        cards.pack(fill="x")
+        self.fetch_text = tk.StringVar(value=_t('讀取中…'))
+        self.export_text = tk.StringVar(value=_t('讀取中…'))
+        self.schedule_text = tk.StringVar(value=_t('檢查中…'))
+        for column, (label, variable) in enumerate((
+            (_t('資料庫最近抓價'), self.fetch_text), (_t('表格最近重建'), self.export_text),
+            (_t('背景排程'), self.schedule_text),
+        )):
+            cards.columnconfigure(column, weight=1, uniform="card")
+            card = ttk.Frame(cards, style="Card.TFrame", padding=(17, 13))
+            card.grid(row=0, column=column, sticky="nsew", padx=(0, 12 if column < 2 else 0))
+            ttk.Label(card, text=label, style="Caption.TLabel").pack(anchor="w")
+            ttk.Label(card, textvariable=variable, style="Value.TLabel").pack(anchor="w", pady=(6, 0))
+
+        selection = ttk.Frame(body)
+        selection.pack(fill="x", pady=(19, 8))
+        ttk.Label(selection, text=_t('選擇更新範圍'), font=(font, 11, "bold")).pack(side="left")
+        self.scope = tk.StringVar(value=_t('全套報表'))
+        self.scope_combo = ttk.Combobox(selection, state="readonly", textvariable=self.scope,
+                                       values=[_t('全套報表'), *(_t(b.label) for b in catalogs.BOOKS)], width=32)
+        self.scope_combo.pack(side="right")
+        self.scope_combo.bind("<<ComboboxSelected>>", self._scope_changed)
+
+        self.books = ttk.Treeview(body, columns=("catalog", "state", "updated"), show="headings",
+                                  height=7, selectmode="browse")
+        for name, label, width in (("catalog", _t('產業目錄'), 280), ("state", _t('Excel 活頁簿'), 160),
+                                   ("updated", _t('此本最近重建'), 230)):
+            self.books.heading(name, text=label)
+            self.books.column(name, width=width + (80 if name == "catalog" else 0), minwidth=100, anchor="w")
+        for book in catalogs.BOOKS:
+            self.books.insert("", "end", iid=book.name, values=(_t(book.label), _t('待檢查'), "—"),
+                              tags=("even" if len(self.books.get_children()) % 2 == 0 else "odd",))
+        self.books.tag_configure("even", background=WHITE)
+        self.books.tag_configure("odd", background="#F5F8F8")
+        self.books.pack(fill="x")
+        self.books.bind("<<TreeviewSelect>>", self._book_selected)
+        self.books.bind("<Double-1>", lambda _event: self._open_selected())
+
+        actions = ttk.Frame(body)
+        actions.pack(fill="x", pady=(12, 0))
+        self.job_buttons = []
+        for label, kind, daily, primary in ((_t('立即更新'), "refresh", True, True),
+                                            (_t('完整檢查所有來源'), "refresh", False, False),
+                                            (_t('重建 Excel'), "export", False, False)):
+            button = ttk.Button(actions, text=label, style="Primary.TButton" if primary else "TButton",
+                                command=lambda k=kind, d=daily: self._start_job(k, d))
+            button.pack(side="left", padx=(0, 8))
+            self.job_buttons.append(button)
+        self.cancel_button = ttk.Button(actions, text=_t('取消'), command=self._cancel, state="disabled")
+        self.cancel_button.pack(side="right")
+
+        folder_row = ttk.Frame(body)
+        folder_row.pack(fill="x", pady=(9, 12))
+        self.folder_text = tk.StringVar(value=_t('Excel 資料夾：讀取中…'))
+        ttk.Label(folder_row, textvariable=self.folder_text, style="Muted.TLabel", wraplength=650).pack(side="left")
+        self.open_button = ttk.Button(folder_row, text=_t('開啟資料夾'), command=self._open_folder)
+        self.open_button.pack(side="right")
+
+        progress_row = ttk.Frame(body)
+        progress_row.pack(fill="x")
+        self.status_text = tk.StringVar(value=_t('準備中'))
+        self.stage_text = tk.StringVar(value=_t('正在準備使用者資料與八份報表…'))
+        ttk.Label(progress_row, textvariable=self.status_text, font=(font, 11, "bold")).pack(side="left")
+        self.progress = ttk.Progressbar(progress_row, mode="indeterminate", length=240)
+        self.progress.pack(side="right", fill="x", padx=(20, 0))
+        ttk.Label(body, textvariable=self.stage_text, style="Muted.TLabel", wraplength=900).pack(
+            anchor="w", pady=(5, 9))
+
+        log_frame = ttk.Frame(body)
+        ttk.Label(body, text=_t("活動紀錄"), style="Muted.TLabel").pack(anchor="w", pady=(0, 5))
+        log_frame.pack(fill="both", expand=True)
+        self.log = tk.Text(log_frame, height=5, wrap="word", state="disabled", background=WHITE,
+                           foreground=INK, relief="flat", padx=12, pady=9, font=(font, 9))
+        scroll = ttk.Scrollbar(log_frame, command=self.log.yview)
+        self.log.configure(yscrollcommand=scroll.set)
+        scroll.pack(side="right", fill="y")
+        self.log.pack(side="left", fill="both", expand=True)
+        footer = ttk.Frame(body)
+        footer.pack(fill="x", pady=(10, 0))
+        ttk.Label(footer, text=_t('原料海巡雷達 {v0} · 資料與 Excel 保存在此電腦').format(v0=__version__),
+                  style="Muted.TLabel").pack(side="left")
+        self.schedule_button = ttk.Button(footer, text=_t('排程設定'), command=self._schedule_dialog)
+        self.schedule_button.pack(side="right")
+        ttk.Button(folder_row, text=_t('開啟跨產業總表'), command=self.dashboard.open_summary).pack(side="right", padx=8)
+        statusbar = ttk.Frame(self.root, padding=(18, 8))
+        statusbar.pack(side="bottom", fill="x", before=self.dashboard)
+        ttk.Label(statusbar, textvariable=self.status_text, style="Muted.TLabel").pack(side="left")
+        ttk.Label(statusbar, textvariable=self.stage_text, style="Muted.TLabel", wraplength=800).pack(side="left", padx=14)
+        ttk.Label(statusbar, textvariable=self.fetch_text, style="Muted.TLabel").pack(side="right")
+        self._set_busy(True)
+
+    def _set_busy(self, busy: bool, cancellable: bool = False) -> None:
+        for button in self.job_buttons:
+            button.configure(state="disabled" if busy or not self.ready else "normal")
+        for button in (self.settings_button, self.schedule_button, self.open_button):
+            button.configure(state="disabled" if busy else "normal")
+        self.scope_combo.configure(state="disabled" if busy else "readonly")
+        self.cancel_button.configure(state="normal" if busy and cancellable else "disabled")
+        if busy:
+            self.progress.configure(mode="indeterminate")
+            self.progress.start(15)
+        else:
+            self.progress.stop()
+            self.progress.configure(mode="determinate", value=0)
+
+    def _startup(self) -> None:
+        def operation(cancel: threading.Event, emit: Callable[[str], None]) -> dict[str, Any]:
+            from ..service import run_job
+
+            preferences = settings.load()
+            emit(_t('正在準備歷史資料；既有資料庫會繼續保留。'))
+            initialized = run_job("init", cancel=cancel, emit=emit)
+            result = None
+            if initialized.status == "success" and not cancel.is_set():
+                output = preferences.resolved_output_dir()
+                if not any((output / f"{book.label}.xlsx").exists() for book in catalogs.BOOKS):
+                    emit(_t('首次使用此資料夾，正在產生七本明細與跨產業總表。'))
+                    result = run_job("export", out_dir=output, daily=False, cancel=cancel, emit=emit)
+            details = _details(preferences)
+            details["job"] = result or initialized
+            return details
+
+        self.controller.submit("startup", operation)
+
+    def _scope_changed(self, _event: Any = None) -> None:
+        selected = [book.name for book in catalogs.BOOKS if _t(book.label) == self.scope.get()]
+        self.books.selection_set(selected)
+
+    def _book_selected(self, _event: Any = None) -> None:
+        selected = self.books.selection()
+        if selected:
+            self.scope.set(_t(catalogs.book(selected[0]).label))
+
+    def _catalog(self) -> str | None:
+        return next((book.name for book in catalogs.BOOKS if _t(book.label) == self.scope.get()), None)
+
+    def _start_job(self, kind: str, daily: bool) -> None:
+        if not self.ready or self.controller.busy:
+            return
+        preferences = self.preferences
+        catalog = self._catalog()
+
+        def operation(cancel: threading.Event, emit: Callable[[str], None]) -> dict[str, Any]:
+            from ..service import run_job
+
+            result = run_job(kind, catalog=catalog, out_dir=preferences.resolved_output_dir(),
+                             daily=daily, cancel=cancel, emit=emit)
+            details = _details(preferences, include_schedule=False)
+            details["job"] = result
+            return details
+
+        self.controller.submit(kind, operation)
+
+    def _append_log(self, text: str) -> None:
+        self.log.configure(state="normal")
+        self.log.insert("end", f"{message(text.rstrip())}\n")
+        if int(self.log.index("end-1c").split(".")[0]) > 1500:
+            self.log.delete("1.0", "251.0")
+        self.log.see("end")
+        self.log.configure(state="disabled")
+
+    def _poll(self) -> None:
+        for event in self.controller.poll():
+            self._handle(event)
+        if self.closing and not self.controller.busy:
+            self.root.destroy()
+            return
+        self.root.after(80, self._poll)
+
+    def _handle(self, event: AppEvent) -> None:
+        if event.kind == "started":
+            self._set_busy(True, bool(event.value))
+            self.status_text.set(_t('處理中'))
+            labels = {"startup": _t('正在準備歷史資料與活頁簿…'), "refresh": _t('正在更新價格與 Excel…'),
+                      "export": _t('正在用既有價格重建 Excel…'), "schedule-preview": _t('正在讀取排程設定…')}
+            self.stage_text.set(labels.get(event.name, _t('正在處理設定…')))
+        elif event.kind == "log":
+            self._append_log(event.value)
+            detail = message(event.value.splitlines()[-1]) if event.value else _t('處理中…')
+            if self.language == "en" and re.search(r"[\u4e00-\u9fff]", detail):
+                detail = "Processing source data. Details are available in the activity log."
+            self.stage_text.set(detail[:160])
+            match = re.search(r"\[(\d+)/(\d+)\]", event.value)
+            if match and int(match[2]) > 0:
+                self.progress.stop()
+                self.progress.configure(mode="determinate", maximum=int(match[2]), value=int(match[1]))
+        elif event.kind == "error":
+            self._set_busy(False)
+            self.status_text.set(_t('需要處理'))
+            self.stage_text.set(message(event.value["message"])[:200])
+            self._append_log(event.value["traceback"])
+            if not self.closing:
+                messagebox.showerror(self.app_name, message(event.value["message"]), parent=self.root)
+        elif event.kind == "finished":
+            result = event.value or {}
+            if isinstance(result, dict) and "preferences" in result:
+                self._apply_details(result)
+            self._set_busy(False)
+            self.status_text.set(_t('就緒'))
+            self.stage_text.set(_t('選擇全套或單本，更新價格後會一併重建 Excel。'))
+            if isinstance(result, dict) and result.get("job"):
+                job = result["job"]
+                labels = {"success": _t('已完成'), "partial": _t('部分完成'), "cancelled": _t('已取消'), "skipped": _t('已略過')}
+                self.status_text.set(labels.get(job.status, str(job.status)))
+                messages = {
+                    "success": _t('作業完成。本次產生 {v0} 本 Excel。').format(v0=len(job.outputs)),
+                    "partial": _t('有 {v0} 項未完成；請查看日誌，部分表格可能仍為舊版。').format(v0=job.failed),
+                    "cancelled": _t('已停止後續工作；完成的資料會保留，表格可能需要重建。'),
+                    "skipped": _t('已有其他原料海巡雷達工作進行中；本次未執行。'),
+                }
+                self.stage_text.set(messages.get(job.status, _t('請查看日誌。')))
+            if event.name == "settings-save":
+                self.stage_text.set(_t('設定已儲存。變更排程時間後，請到「排程設定」套用。'))
+            if event.name == "schedule-preview" and not self.closing:
+                self._confirm_schedule(result)
+            if event.name == "settings-save" and not self.ready:
+                self._startup()
+
+    def _apply_details(self, result: dict[str, Any]) -> None:
+        self.preferences = result["preferences"]
+        self.output_dir = result["output_dir"]
+        self.folder_text.set(_t('Excel 資料夾：{v0}').format(v0=self.output_dir))
+        state = result["snapshot"]
+        self.ready = bool(state.get("database_exists"))
+        self.fetch_text.set(_display_time(state.get("latest_fetch")))
+        self.dashboard.last_success.set(self.dashboard.tx("最近成功更新：", "Last successful update: ") +
+                                        _display_time(state.get("latest_successful_update")))
+        self.export_text.set(_display_time(state.get("latest_export")))
+        if self.ready:
+            self.dashboard.reload()
+        for name, _target, modified in result["files"]:
+            self.books.item(name, values=(_t(catalogs.book(name).label),
+                                         self.dashboard.tx("待重建", "Rebuild pending") if str(_target) in state.get("pending", [])
+                                         else _t('可開啟') if modified else _t('尚未建立'), _display_time(modified)))
+        summary = self.output_dir / "原物料價格總表.xlsx"
+        self.dashboard.summary_file_state.set(self.dashboard.tx("跨產業總表：", "Cross-industry summary: ") +
+            (self.dashboard.tx("待重建", "Rebuild pending") if str(summary) in state.get("pending", []) else
+             _t('可開啟') if summary.exists() else _t('尚未建立')))
+        if "schedule" in result:
+            self.schedule = result["schedule"]
+            if self.schedule.enabled:
+                self.schedule_text.set(_t('已啟用') if self.schedule.owned else _t('已有其他排程'))
+            else:
+                self.schedule_text.set(_t('尚未啟用'))
+        if "schedule_error" in result:
+            self.schedule_text.set(_t('無法讀取'))
+            self._append_log(_t('排程狀態：{v0}').format(v0=result['schedule_error']))
+
+    def _cancel(self) -> None:
+        if self.controller.cancel():
+            self.status_text.set(_t('取消中'))
+            self.stage_text.set(_t('等待目前來源請求結束後停止；已完成的資料會保留。'))
+            self.cancel_button.configure(state="disabled")
+
+    def _close(self) -> None:
+        if self.controller.busy:
+            if messagebox.askyesno(_t('工作進行中'), _t('要取消目前工作並在安全停止後關閉程式嗎？'),
+                                   parent=self.root):
+                self.closing = True
+                self._cancel()
+        else:
+            self.root.destroy()
+
+    def _open_folder(self) -> None:
+        preferences = self.preferences
+
+        def operation(_cancel: threading.Event, _emit: Callable[[str], None]) -> None:
+            from ..paths import open_path
+
+            output = preferences.resolved_output_dir()
+            output.mkdir(parents=True, exist_ok=True)
+            open_path(output)
+
+        self.controller.submit("open", operation, cancellable=False)
+
+    def _open_selected(self) -> None:
+        catalog = self._catalog()
+        if catalog is None or self.controller.busy or not self.ready:
+            return
+        preferences = self.preferences
+
+        def operation(_cancel: threading.Event, _emit: Callable[[str], None]) -> None:
+            from ..paths import open_path
+
+            target = preferences.resolved_output_dir() / f"{catalogs.book(catalog).label}.xlsx"
+            if not target.is_file():
+                raise FileNotFoundError(_t('此本活頁簿尚未建立，請先按「重建 Excel」。'))
+            open_path(target)
+
+        self.controller.submit("open", operation, cancellable=False)
+
+    def _settings(self) -> None:
+        if self.controller.busy:
+            return
+        dialog = tk.Toplevel(self.root)
+        dialog.title(_t('原料海巡雷達設定'))
+        dialog.transient(self.root)
+        dialog.resizable(False, False)
+        frame = ttk.Frame(dialog, padding=24)
+        frame.pack(fill="both", expand=True)
+        folder = tk.StringVar(value=str(self.output_dir or self.preferences.output_dir))
+        times = tk.StringVar(value="、".join(self.preferences.schedule_times))
+        daily = tk.BooleanVar(value=self.preferences.daily)
+        language = tk.StringVar(value="English" if self.language == "en" else "繁體中文")
+        ttk.Label(frame, text=_t('Excel 輸出資料夾')).grid(row=0, column=0, columnspan=2, sticky="w")
+        entry = ttk.Entry(frame, textvariable=folder, width=57)
+        entry.grid(row=1, column=0, sticky="ew", pady=(6, 18))
+
+        def choose() -> None:
+            chosen = filedialog.askdirectory(parent=dialog, title=_t('選擇 Excel 輸出資料夾'))
+            if chosen:
+                folder.set(chosen)
+
+        ttk.Button(frame, text=_t('瀏覽…'), command=choose).grid(row=1, column=1, padx=(8, 0), pady=(6, 18))
+        ttk.Label(frame, text=_t('每日排程時間（24 小時制；以逗號或頓號分隔）')).grid(
+            row=2, column=0, columnspan=2, sticky="w")
+        ttk.Entry(frame, textvariable=times, width=57).grid(row=3, column=0, columnspan=2,
+                                                          sticky="ew", pady=(6, 10))
+        self.settings_daily_check = ttk.Checkbutton(
+            frame,
+            text=_t('背景排程略過剛已成功檢查的來源'),
+            variable=daily,
+            style=CHECKBOX_STYLE,
+            cursor="hand2",
+        )
+        self.settings_daily_check.grid(row=4, column=0, columnspan=2, sticky="w")
+        ttk.Label(frame, text=_t('排程會抓價並重建八份報表；電腦需開機且使用者已登入。'),
+                  style="Muted.TLabel").grid(row=5, column=0, columnspan=2, sticky="w", pady=(10, 18))
+
+        def commit() -> None:
+            try:
+                values = tuple(value.strip() for value in re.split(r"[,，、\s]+", times.get().strip()) if value)
+                preferences = settings.Settings(output_dir=folder.get().strip(), daily=daily.get(),
+                                                schedule_times=values,
+                                                language="en" if language.get() == "English" else "zh-TW")
+            except settings.SettingsError as exc:
+                messagebox.showerror(_t('設定需要修正'), message(str(exc)), parent=dialog)
+                return
+
+            def operation(_cancel: threading.Event, _emit: Callable[[str], None]) -> dict[str, Any]:
+                settings.save(preferences)
+                return _details(preferences)
+
+            if self.controller.submit("settings-save", operation, cancellable=False):
+                dialog.destroy()
+
+        ttk.Label(frame, text=_t("介面語言（重新開啟後套用）")).grid(row=6, column=0, sticky="w")
+        ttk.Combobox(frame, textvariable=language, values=["繁體中文", "English"], state="readonly",
+                     width=18).grid(row=6, column=1, sticky="e", pady=(0, 16))
+        ttk.Button(frame, text=_t('儲存設定'), command=commit, style="Primary.TButton").grid(
+            row=7, column=0, columnspan=2, sticky="e")
+        dialog.grab_set()
+        entry.focus_set()
+
+    def _schedule_dialog(self) -> None:
+        preferences = self.preferences
+
+        def operation(_cancel: threading.Event, _emit: Callable[[str], None]) -> dict[str, Any]:
+            from ..scheduler import desktop
+
+            return {"status": desktop.status(), "preview": desktop.preview(preferences.schedule_times),
+                    "times": preferences.schedule_times}
+
+        self.controller.submit("schedule-preview", operation, cancellable=False)
+
+    def _confirm_schedule(self, result: dict[str, Any]) -> None:
+        status = result["status"]
+        dialog = tk.Toplevel(self.root)
+        dialog.title(_t('背景排程'))
+        dialog.transient(self.root)
+        frame = ttk.Frame(dialog, padding=24)
+        frame.pack(fill="both", expand=True)
+        ttk.Label(frame, text=message(status.description), wraplength=610).pack(anchor="w")
+        ttk.Label(frame, text=_t('套用時間：{v0}（此電腦當地時間）').format(v0='、'.join(result['times'])),
+                  style="Muted.TLabel").pack(anchor="w", pady=(12, 5))
+        ttk.Label(frame, text=_t('每次排程會更新價格與八份報表。既有版本的排程需確認後才會切換。'),
+                  wraplength=610, style="Muted.TLabel").pack(anchor="w")
+        scope = _t('日常更新') if self.preferences.daily else _t('完整檢查所有來源')
+        review = (_t('更新範圍：{v0}\nExcel 資料夾：{v1}\n活頁簿：七本明細與跨產業總表；遇到 Excel 佔用的表格會保留原檔並記錄待重建。\n執行條件：電腦開機且使用者已登入；關機期間無法抓價。').format(v0=scope, v1=self.output_dir or _t('使用預設資料夾')))
+        ttk.Label(frame, text=review, wraplength=610, justify="left").pack(fill="x", pady=14)
+        buttons = ttk.Frame(frame)
+        buttons.pack(fill="x")
+
+        def change(enable: bool) -> None:
+            preferences = self.preferences
+            replace = enable and not status.owned and (status.enabled or getattr(status, "exists", False))
+            if replace and not messagebox.askyesno(
+                _t('切換背景排程'), _t('現有 uv／其他版本排程將備份，並切換到此桌面版。\n要套用上方時間與更新範圍嗎？'),
+                parent=dialog,
+            ):
+                return
+
+            def operation(_cancel: threading.Event, emit: Callable[[str], None]) -> dict[str, Any]:
+                from ..scheduler import desktop
+
+                result = (desktop.install(times=list(preferences.schedule_times), replace_existing=replace)
+                          if enable else desktop.remove())
+                if result is not None:
+                    emit(str(result))
+                return _details(preferences)
+
+            if self.controller.submit("schedule-change", operation, cancellable=False):
+                dialog.destroy()
+
+        ttk.Button(buttons, text=_t('啟用／套用排程'), style="Primary.TButton", command=lambda: change(True)).pack(side="left")
+        if status.enabled and status.owned:
+            ttk.Button(buttons, text=_t('停用排程'), command=lambda: change(False)).pack(side="left", padx=8)
+        ttk.Button(buttons, text=_t('關閉'), command=dialog.destroy).pack(side="right")
+        dialog.grab_set()
+
+
+def run(*, smoke: bool = False, smoke_output: Path | None = None) -> int:
+    root = tk.Tk()
+    exit_code = 0
+
+    def callback_error(error_type: type[BaseException], error: BaseException, tb: Any) -> None:
+        nonlocal exit_code
+        exit_code = 1
+        if sys.stderr is not None:
+            traceback.print_exception(error_type, error, tb)
+        if smoke:
+            root.destroy()
+        else:
+            messagebox.showerror(_t('原料海巡雷達'), _t('介面操作失敗：{v0}').format(v0=error), parent=root)
+
+    root.report_callback_exception = callback_error
+    app = DesktopWindow(root, smoke=smoke)
+    if smoke:
+        def finish() -> None:
+            from types import SimpleNamespace
+
+            dashboard_checks = app.dashboard.verify_widgets()
+            app._settings()
+            settings_checkbox = app.settings_daily_check
+            checked_image = app.checkbox_images["on"]
+            style_layout = ttk.Style(root).layout(CHECKBOX_STYLE)
+            initially_selected = settings_checkbox.instate(("selected",))
+            settings_checkbox.invoke()
+            toggled = settings_checkbox.instate(("selected",)) != initially_selected
+            settings_checkbox.invoke()
+            if (settings_checkbox.cget("style") != CHECKBOX_STYLE
+                    or "LargeCheck.indicator" not in str(style_layout)
+                    or checked_image.width() != 30 or checked_image.height() != 24
+                    or checked_image.get(6, 12) != (255, 255, 255)
+                    or checked_image.get(18, 7) != (255, 255, 255)
+                    or checked_image.get(6, 7) != (8, 127, 117)
+                    or not toggled
+                    or settings_checkbox.instate(("selected",)) != initially_selected):
+                raise ValueError("Visible checkboxes must use the large tick indicator and remain operable")
+            app._confirm_schedule({"status": SimpleNamespace(enabled=False, owned=False,
+                                                             description="自動更新尚未啟用。"),
+                                   "times": app.preferences.schedule_times})
+            texts = []
+
+            def collect(widget):
+                options = widget.keys()
+                if "text" in options:
+                    texts.append(str(widget.cget("text")))
+                for child in widget.winfo_children():
+                    collect(child)
+
+            collect(root)
+            expected_name = "MateriaRadar" if app.language == "en" else "原料海巡雷達"
+            expected_subtitle = ("Market Price Information Center" if app.language == "en"
+                                 else "市場價格資訊中心")
+            separator = " | " if app.language == "en" else "｜"
+            if app.app_name != expected_name or root.title() != f"{expected_name}{separator}{expected_subtitle}":
+                raise ValueError("Incorrect localized product name")
+            if expected_subtitle not in texts:
+                raise ValueError("Localized market-center subtitle is missing")
+            removed_text = {
+                "七本產業明細 · 跨市場查價 · 跨產業總表",
+                "Seven industry reports. Cross-market prices. One combined summary.",
+                "立即更新會略過剛已成功檢查的來源；需要重查全部時，請到「來源與排程」。",
+                "Update skips recently checked sources. Check every source in Sources & schedule.",
+            }
+            if removed_text.intersection(texts) or any(
+                text.startswith(("七大產業 · ", "Seven industries · "))
+                or ("項收藏 · 原幣與原始報價單位" in text)
+                or ("favorites · Original currencies and units" in text)
+                for text in texts
+            ):
+                raise ValueError("Removed page subtitles are visible")
+            if [image.width() for image in app.brand_icons] != [16, 32, 48, 64, 128, 256]:
+                raise ValueError("Application icons are missing display sizes")
+            if app.language == "en" and any(re.search(r"[\u4e00-\u9fff]", text) for text in texts):
+                raise ValueError("Untranslated English interface text")
+            result = {"ok": True, "catalogs": [book.label for book in catalogs.BOOKS],
+                      "dashboard_checked": dashboard_checks,
+                      "tk": root.tk.call("info", "patchlevel"), "title": root.title(),
+                      "language": app.language, "dialogs_checked": ["settings", "schedule"],
+                      "app_name": app.app_name,
+                      "icon_sizes": [image.width() for image in app.brand_icons],
+                      "visible_catalogs": [app.books.item(book.name, "values")[0] for book in catalogs.BOOKS],
+                      "state": app.status_text.get(), "width": root.winfo_width(),
+                      "height": root.winfo_height()}
+            if smoke_output is not None:
+                smoke_output.parent.mkdir(parents=True, exist_ok=True)
+                smoke_output.write_text(json.dumps(result, ensure_ascii=False, indent=2), encoding="utf-8")
+            root.destroy()
+
+        root.after(900, finish)
+    root.mainloop()
+    return exit_code

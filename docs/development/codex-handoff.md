@@ -1,0 +1,293 @@
+# Feedstock：Claude Code → Codex 交接
+
+交接日期：2026-09-08（Asia/Taipei）。專案位置 `C:\Users\user\Desktop\Feedstock`，遠端 [madeofroc-arch/feedstock](https://github.com/madeofroc-arch/feedstock)。
+
+## 已接手的範圍
+
+- 直接沿用既有 checkout、Python 環境、七本 xlsm、控制檔、資料庫、原始回應與 Windows 排程，沒有重新建立空專案。
+- 本機 HEAD 與 GitHub main 在接手時皆為 `4dbbdf781d2f7d10eff7aba9cb581083b1dbf1b9`；GitHub 沒有開啟中的 issue／PR，也沒有其他本機 worktree。
+- 專屬 Claude 歷史已封存至 `.codex/legacy/2026-09-08/`：513 個專案檔案，加上對話引用且仍存在的 4 份計畫，共 517 檔、258,604,930 bytes。每檔複製後比對 SHA-256，清單在 `manifest.json`。原始來源仍保留。
+- 專案檔案包含 36 份記憶文件及完整可找到的會話／子工作紀錄；僅封存 Feedstock 的資料，不包含其他專案。原始對話備份以 `.gitignore` 排除，不會隨一般 Git 提交外傳。
+- 後續工作使用根目錄 `AGENTS.md` 的現行慣例與本交接摘要。歷史備份提供追查依據；這不是把 Claude 對話匯入成 Codex 原生聊天紀錄。
+
+## 最後未完成的使用者要求
+
+2026-09-08 10:45 使用者要求：「請針對目前七本目錄和原物料價格一鍵更新提出打包成一套軟體方案，讓使用者可以在 windows 或 mac 上安裝後直接使用。」
+
+已選定：公司內少數同事、私有 Release、暫不做正式簽章／公證、小型繁中桌面程式、內附完整價格歷史、Windows／Mac 排程。開發者沒有 Mac，同事架構待確認，因此規劃兩種 Mac CPU。
+
+Claude 完成草案後的審查於 11:18 因帳戶 HTTP 403 中斷。本次接續審查並補完 [桌面軟體方案](desktop-app-plan.md)，使用者隨後以「開工吧」授權實作。目前 Windows 0.2.0 桌面介面、完整歷史種子、安裝程式已完成初步驗收，詳見以下新增紀錄。
+
+歷史證據：
+
+- `.codex/legacy/2026-09-08/project/3c41421e-0d29-47c0-89ab-cc027f843c20.jsonl`：最新需求、10:50／10:56 選項回覆、審查中斷。
+- `.codex/legacy/2026-09-08/plans/refactored-honking-bumblebee.md`：原草案。現行方案以本 repo 的 development 文件為準。
+
+## 已完成的產品狀態
+
+| 項目 | 接手確認 |
+|---|---|
+| 程式 | Python 3.14.2、SQLite 3.50.4；uv 可用 |
+| 來源 | 32 個已登記 adapter；設定共 677 序列，670 active |
+| 資料庫 | `%LOCALAPPDATA%\Feedstock\feedstock.db`，schema v9；quick_check=ok |
+| 歷史數量 | 檢查時 observation 共 479,839 列、series 表 684 列；歷史庫含舊序列，故不同於目前設定數 |
+| Excel | 七本 `docs/*-price.xlsm` 與 `docs/原物料價格一鍵更新.xlsm` 已存在、納入 Git |
+| 控制檔 | 13 顆按鍵：全套當日／當月 2 顆、分書當日 7 顆、分書當月 4 顆 |
+| 頁面規則 | 無 frequency=M 的書不建月總覽；國統局 I/11 旬報留在當日總覽 |
+| 排程 | `Feedstock\daily-ingest`，07:00／11:00／15:00；目前指向既有 `bin/ingest.cmd` |
+
+已完成七書擴充、回補、繁體「矽」、進口 CFR、尿素合併及控制檔改名。舊記憶中「四本仍待補完」、「只有三個 adapter」等描述已過期，不應重做。
+
+資料與服務留在同一台電腦，無需搬移正式 SQLite。repo 根的 `feedstock.db` 是另一份檔案；每次操作先檢查 `feedstock.db.db_path()`。沒有新增資料庫 migration、重跑全量抓取或替換既有排程。
+
+## 本次接手修復與驗證
+
+- 修復 Windows 原生 schtasks 輸出 UTF-8，但 Python 以 CP950 解碼而導致 `schedule status` 崩潰的問題；install/status/remove 共用碼頁選擇，涵蓋 UTF-8、CP950 及無 console 的後備碼頁。用真實子程序位元組輸出測試解碼，未在測試中註冊／刪除真實排程。
+- 修正 14 個沿用舊產品行為的測試預期：三書名稱、B/I 資料不建月頁、urea_sci 歷史合併及 CFR；六書端到端測試增加 M 路徑並檢查報價只進對應總覽。
+- `uv run --frozen --no-sync pytest`：**334 passed**（接手前 305 passed / 14 failed）。
+- `uv run --frozen --no-sync ruff check src tests`：全部通過。
+- `feedstock doctor` 與 DB quick_check 通過；真實 `feedstock schedule status` 已能正確顯示中文日期。
+
+驗證界線：未重跑 670 序列的網路抓取、未在 Excel 視窗點擊巨集，也未製作或測試 Mac 安裝檔。排程存在不等於最後一次抓取成功：11:00 工作日誌記錄 670 序列中 3 項失敗，15:00 工作末尾為 `^C`，排程最後結果 `-1073741510`。後續完整抓取需另確認，不能將本次離線測試全過視為所有來源即時健康。
+
+## 原有八項 Git 刪除的真相
+
+2026-09-08 08:46 使用者要求整理 docs，「只許移動不能刪除」。Claude 隨後搬入 `docs/backup/`，該目錄被 Git 忽略，因此下列原 tracked 路徑顯示 `D`；備份內的八個檔案都仍在：
+
+`board-matches.json`、`jetfuel-cn-official.md`、`ppi-catalog.json`、`product-taxonomy.csv`、`product-taxonomy.json`、`product-taxonomy.md`、`tracked-series.json`、`trade-analysis.md`。
+
+本次保留這個狀態，沒有還原回根目錄，也沒有提交其刪除。證據在封存的 `project/e0d588b3-faf3-497f-8238-3b26e177fd18.jsonl`（UTC 00:46–00:52）與 `memory/multi-book-expansion-progress.md`。
+
+搬移不影響 ingest/export/refresh。兩支開發用產生器 `scripts/gen_series_config.py`、`scripts/gen_taxonomy_docs.py` 仍硬編碼舊 docs 根路徑，重新使用前需調整輸入位置；不要為跑產生器而撤回使用者的資料夾整理。
+
+## 保留的後續事項
+
+1. 桌面軟體 S1–S5 已實作；Windows 與兩種 Mac 架構的完整歷史安裝包均已產出。最新完整 CI 的四個工作全數成功，安裝檔已下載並核對雜湊；同事實機驗收仍待完成，詳見桌面版驗收記錄。
+2. 種子已加入 `--for-distribution`：只清理快照的六項主機／診斷欄位，保留價格、修訂、設定與追溯；正式包拒絕一般未清理的 seed。正式 Release 仍待同事驗收。
+3. 既有採價流程：金投失敗月份可針對性重試；已回補後仍淺的 46 欄主要是來源歷史範圍限制，不代表漏抓。
+4. 碳酸鋰工業級與電池級已於2026-09-08正式回填階段拆分；移除錯誤HISTORY_FILL，工業級獨立顯示，原始觀測保留。詳見下方正式回填驗收。
+5. 八檔搬移的版本控制方式、兩支產生器輸入路徑，於下一次整理開發文件時處理；`bin/` 舊診斷腳本僅供歷史追查。
+
+## 桌面版實作與驗收（開工後）
+
+- `codex/desktop-app` 為獨立開發分支；保留原八個文件移動狀態，未把它們的刪除納入桌面實作。
+- 新增 paths、共用 service、OS 資料鎖、整個輸出資料夾的匯出鎖、原子 Excel 替換、settings、Tk 工作佇列／取消及 Windows／macOS 排程。舊 CLI、VBA 輸出與付費 Excel 注入入口沿用並加入共同寫入鎖。
+- 桌面版七本輸出為繁中 `.xlsx`。首次匯入只在 DB 不存在時進行，已存在 DB 不被 seed 覆蓋；migration 原子執行，較新 schema 拒絕降版。
+- 種子包含 479,839 筆 observation、684 series、1,056 series_version、283,699 fetch、55,237 blob 記錄與 281,540 parse_result；不附 raw 檔。發布副本清理 `run.host/argv/error`、`run_series.error_msg`、`fetch.error_detail`、`parse_result.error_detail`，用 secure_delete + VACUUM 移除舊頁內容；正式 DB 不更動。
+- 發布稽核已解析完整歷史設定與九份打包 TOML，沒有偵測到未遮罩憑證或私人檔案依賴。19 個 `path` 參數屬於公開百川網 URL 路徑。原診斷中兩筆本機絕對路徑及主機名稱會由上述清理移除。
+- Windows frozen 驗收已通過完整種子匯入、init、doctor、中文／空白路徑、七本無 VBA 匯出、Tk 8.6.15 開窗、排程預覽，以及 Yahoo 匯率 HTTPS dry-run。
+- 獨立安裝位置 `build/install-acceptance` 實際安裝成功；解除安裝保留測試 DB、settings 及七本 `.xlsx` 共九檔，雜湊均不變。正式 `Feedstock\\daily-ingest` 保留。
+- 獨立測試排程已能執行 frozen headless 入口，抓取四個 FX 序列並重建七本表。測試僅限獨立安裝副本、資料庫及任務，未宣稱 670 來源全數即時可用。
+- GitHub Actions 的分支驗證使用無種子 TEST 包。已清理的完整種子另存私有草稿 `seed-2026-09-08-9c479f8d`，ID `384548609`；手動建置固定 tag、ID 與 manifest SHA，沒有發布該草稿。只有 seed 下載工作取得 GitHub 草稿所需權限，三平台編譯工作維持唯讀。
+
+使用者說明在 [desktop-user-guide.md](desktop-user-guide.md)；可重現建置流程、授權與產物界線在 [build-desktop.md](build-desktop.md)。最新測試數、安裝包雜湊與 CI 結果記錄在 [desktop-acceptance.md](desktop-acceptance.md)。
+
+## 七本價格空白檢查（2026-09-08）
+
+使用者接著要求檢查七本空白價格，評估另搭管道回填。已完成現有約 400 天視窗的 587 欄、201,091 格唯讀盤點、來源與匯出語義獨立核對，以及重點公開來源／既有原文的隔離試解析。詳見 [回填評估](price-backfill-assessment-2026-09-08.md) 與 [587 欄清單](price-gap-columns-2026-09-08.csv)；正式資料庫、七本 XLSM、設定與排程尚未變更。
+
+後續優先修復：純 MDI 標題匹配、KCl 同口徑文字別名、合併月報屬性遺失、航煤官方備援被漏用及總覽取價不一致，並拆除碳酸鋰工業級補電池級的錯誤映射。MAP 可重解析 106 個既有原文日價，但模擬會改變 87 個原月報延用格，沒有減少原表空格；不能把新增來源筆數當成補空格數。港口／全國價、不同等級及無成交月份不得為消除空白而混填。
+
+## 正式回填完成（2026-09-08）
+
+使用者已明示授權修正、正式寫回與管道建置。上節列出的解析／匯出問題均已修正，另加中油工業LPG不調價公告來源與可續作的 `feedstock backfill --plan … --export`。17個回填工作成功，正式DB新增286筆價格及66筆事件、既有價格修訂0；8個金投漏月份的173筆新價逐份raw核對通過。備份、run、原文、SHA與版本保留。
+
+七本 `docs/*-price.xlsm` 已重建至2026-09-08。共同201,091格：補入613、更新259、清除7個工業級誤填電池級值；新增工業級碳酸鋰欄282格有值，總欄數588。七本VBA完全不變、沒有刪除舊日期。航煤官方/估算優先、總覽日期價格來源、月末值標記與中油有限有效期均經獨立驗證。
+
+完整本機測試556項通過、Ruff/DB健康檢查通過。原07:00／11:00／15:00排程啟動檔已改為完整 `feedstock refresh`，採價後重建七本並保留退出狀態。沒有把歷史回填加入每次排程；失敗月份按清單續作，日常保留增量抓取。原八項文件移動仍不提交。
+
+最新驗收：[price-recovery-acceptance-2026-09-08.md](price-recovery-acceptance-2026-09-08.md)；操作：[backfill/README.md](../../backfill/README.md)。受限歷史、不同牌號與無報價空白仍不得造值；桌面新安裝包／更新種子屬後續發行工作，不能將本機七本寫回當成已更新所有同事電腦。
+
+正式回填程式與七本檔案commit `1610c56`；GitHub分支驗證[34217570454](https://github.com/madeofroc-arch/feedstock/actions/runs/34217570454)三平台全數成功，seed工作按未啟用帶種子建置的設定略過。匯出鎖檔 `docs/.*.lock`屬本機執行狀態，保留inode供互斥鎖使用並由Git忽略。
+
+## 安裝包更新至 0.2.1（2026-09-08）
+
+使用者要求同步安裝檔與 GitHub。版本 commit `b4a3193` 已推至 `codex/desktop-app`，分支驗證 `34222075655` 通過。完整資料建置 [34222337876](https://github.com/madeofroc-arch/feedstock/actions/runs/34222337876) 四工作全數成功；三平台下載產物均核對 SHA-256、版本與種子 manifest，完整種子匯入／doctor／七本 XLSX／GUI 驗證通過，Mac 原生排程驗證通過。
+
+新種子 `78b53fc322644666885d9fa7b2d33db6`，私有草稿 tag `seed-2026-09-08-78b53fc3`、Release ID `384681556`；manifest SHA `74d1340ec82ae7f617e36da88b8168b6668c780451a00dda61e19b7233802997`。內容為 480501 observation、685 series、1067 series_version、285764 fetch、55828 blob、283605 parse_result。清理六項診斷欄位，不附 raw，未更動正式資料庫。
+
+安裝包存於 `dist/ci/34222337876/`，GitHub 預覽版下載頁為 [v0.2.1](https://github.com/madeofroc-arch/feedstock/releases/tag/v0.2.1)。版本說明見 [release-0.2.1.md](release-0.2.1.md)。種子只供首次建立 DB；既有 DB 不被安裝覆寫，其他電腦歷史回填需另行執行。尚無同事實機驗收，故維持預覽版；未合併 main。
+
+安裝檔 SHA-256：
+
+- Windows：`9dc8d2178890aa7515ecf58e0d3e3f09f9e0d91c0463e9dda4d7084d17dd0147`
+- Mac arm64：`d100746f1746235933c0b621202d36bb978d12a71f6b0d37a5e189be53c723b7`
+- Mac x86_64：`dc05e8f03ea0b5bb112c78d26a597c1573ffeeb149281fc15cf02c726672a207`
+
+## 使用者驗收完成與 main 合併（2026-09-08）
+
+使用者明確確認實機驗收完成，授權合併與將完整既有正式資料庫植入新版安裝檔。已透過 [PR #1](https://github.com/madeofroc-arch/feedstock/pull/1) 合併 `codex/desktop-app` 至 `main`，merge commit `4fd7a900c96c7ed302d82072cde5f4a53bbb645e`；本機亦切至 main。上述「待同事驗收、未合併 main」為歷史狀態，已完成。八項既有文件移動仍未提交。
+
+0.2.2 從合併 commit 重建，並啟用 main push 分支驗證。main 分支建置 `34225627120` 成功；完整種子建置 [34225872994](https://github.com/madeofroc-arch/feedstock/actions/runs/34225872994) 四項全數成功，含三平台完整 DB 匯入、doctor、七本 XLSX、GUI 及 Mac 原生排程驗證。
+
+正式 DB 快照種子 `db439f8b906c409ea4e1168b14a4dd53`，私有草稿 tag `seed-2026-09-08-db439f8b`、ID `384707892`，manifest SHA `dc14440d58bce233677dc450bb784603dac1abeae31c051f282f082b1e2491ee`。480501 observation、685 series、1067 series_version、285764 fetch、55828 blob、283605 parse_result；與 0.2.1 資料內容相同，未新增或混入 repo 根舊 DB。僅發布經診斷欄位清理的快照，不附 raw。
+
+成品目錄 `dist/ci/34225872994/`；正式版 [v0.2.2](https://github.com/madeofroc-arch/feedstock/releases/tag/v0.2.2)，版本說明 [release-0.2.2.md](release-0.2.2.md)。完整歷史種子用於首次建立資料庫，安裝不覆寫既有使用者資料。
+
+## 總覽價格與原始單位拆欄（2026-09-09）
+
+依使用者要求，七本既有「總覽(當日)／總覽(當月)」的價格欄改名「人民幣計價／美金計價」，右側各增「單位」。總覽還原來源報價數量基準（bbl、MT、kg、L、KL、gal、MMBtu 等），保留 as-of 匯率；分類歷史分頁沿用原口徑。INE 原油 703.3 為 CNY/bbl，Brent 99.33 為 USD/bbl。非人民幣／美金來源仍以美金欄換匯顯示，保留原數量單位；美分來源標 UScent。
+
+共 11 個總覽頁寫回七本正式 XLSM；石油化學原先佔檔，使用者關閉後已完成。寫回前備份 `build/overview-units/writeback-backup/`，其餘分頁值／公式與 VBA 核對不變；驗證報告 `build/overview-units/verification.json`。匯出程式已同步修正，完整 558 項測試通過。此次未重新發布 GitHub 安裝檔，v0.2.2 不包含本次排版變更。
+
+## 0.2.3 資訊站介面、中英文與新版安裝檔（2026-09-09）
+
+使用者確認總覽拆欄後授權重發安裝檔，再補充介面美化、英文安裝應使用英文，以及更名「原物料價格資訊站」。以上均納入 0.2.3。介面增加目錄斑馬紋、統一間距／配色／字級、可捲動版面；英文為 Commodity Price Information Hub。安裝器將語言寫入安裝目錄 ui-language.txt；Settings.language（auto/en/zh-TW）允許使用者明示選擇，重新啟動套用。舊設定檔相容，輸出檔名、活頁簿及來源原文保持原語言，不因 UI 語言改名。
+
+建置 commit `f557c6ef647424d2520f8ec0c5a0b7434f48c078`；[完整 CI 34315481372](https://github.com/madeofroc-arch/feedstock/actions/runs/34315481372) 四項全數成功，562 tests 通過。三平台 frozen 程式均核對總覽新欄位、每筆價格附單位，以及中英文主畫面／設定／排程。Windows 在拋棄式 runner 實際以英文、繁中各安裝一次，未使用語言環境變數，確認安裝選擇正確延續到程式；證據 installer-language-smoke.json。下載成品再次核對三平台 SHA、版本、種子及雙語 smoke。
+
+新種子 `9a65e34699f8429db245c3a7895d8e97`，tag `seed-2026-09-09-9a65e346`、Release ID `385248283`；manifest SHA `1075f8eda34e137426328acf8b53d75a2c18f9355976c12f84e2da0546a3c408`。480741 observation、685 series、1297 series_version、288213 fetch、56551 blob、286046 parse_result；包含完整正式歷史，僅清理發布副本診斷欄位，無 raw。
+
+成品在 `dist/ci/34315481372/`；[正式版 v0.2.3](https://github.com/madeofroc-arch/feedstock/releases/tag/v0.2.3)。安裝後用「重建 Excel」套用新版總覽，既有使用者 DB 與設定保留。Windows SHA `96c860ba8166ac5fd3411988ae1145fb320f16fd496216188d520819a0eb53c1`；Mac arm64 `7c6aecfdc8ff61de950dac850f97539b12345d5c74034a853ab14d3d5b597dec`；Mac x86_64 `324ff86590b6e21bd66cee5771ad053deb1096b1c33467ed070df7c1d9f32146`。原八項文件移動仍不提交。
+
+## Windows 自動排程無視窗執行（2026-09-12）
+
+使用者要求時段爬蟲在背景執行、不跳出 CLI 及留下命令視窗。確認本機 `Feedstock\daily-ingest` 原先直接啟動 `bin/ingest.cmd`；今日 15:00 最後結果為 `0xC000013A`，日誌末尾為 `^C`。已只替換正式排程的 Action，改成目前 uv 環境的絕對 `pythonw.exe -m feedstock.app --headless --data-dir <正式資料位置> refresh`，工作目錄維持本 repo；七本正式 XLSM 更新範圍保留。07:00／11:00／15:00 觸發器、使用者權限、IgnoreNew、電池與補跑設定均逐段核對不變。2026-09-12 16:49 狀態 Ready，下次為 2026-09-13 07:00。
+
+排程產生器與 preview 同步修改，重新 `feedstock schedule install` 不會改回批次檔；`bin/ingest.cmd` 仍保留為手動相容入口。開發版桌面排程若找不到 pythonw.exe 會明確報錯，不再退回會開命令視窗的 python.exe。已安裝的 Windows 桌面版原本就使用無視窗 Feedstock.exe，本次沒有更換安裝檔。
+
+無視窗入口將進度、錯誤、開始時間及退出狀態附加到資料位置的 `logs/headless.log`；完成或失敗均自動退出。舊 `scheduled-refresh.log` 保留。正式排程及原啟動檔備份位於 `%LOCALAPPDATA%\Feedstock\scheduler\windowless-cd65f918ca5848b89628f3d7dce2303f\`；驗證證據在 `build/scheduler-windowless-20260912/verification.json`。
+
+571 tests 與 Ruff 通過。Windows 真實 pythonw 子程序測得 console handle 為 0、stdout/stderr 為 None，成功／非零／例外均自動退出並保留中文日誌。另以隔離資料位置註冊臨時系統排程，驗證 CLI help 結束結果 0、無效命令結果 2，均回到 Ready，測試排程已移除。未重跑全套網路採價，也未將今日七本更新、原八檔移動、output／tmp 等既有改動納入本次提交。
+
+程式 commit `97e9b03d2430a31ca17a008a4a57f74b6d7de85c` 已推送 main；[分支驗證 CI 34684300912](https://github.com/madeofroc-arch/feedstock/actions/runs/34684300912) 的 Windows、Mac ARM、Mac Intel 三項建置與各自檢查全數成功。本次為不含種子的分支驗證，種子工作依設定略過，沒有發布新版安裝檔。
+
+## 0.3.0 查價儀表板、國際來源及跨產業總表（2026-09-12）
+
+使用者核定完整 B「跨市場比較版」，不含 RAG 與 C 版提醒。`codex/market-dashboard` 的原始碼已合併至 main，建置 commit 為 `beb9249d64fa8c7710936fa65f69f0cf52414624`。沿用 Tk／ttk，新增繁中／英文查價儀表板、搜尋與篩選、收藏、最多四條走勢比較、來源設定及共用唯讀價格服務。核心爬蟲不載入 Matplotlib。
+
+已加入 6 條 EIA/FRED、4 條 Methanex、10 條 Eurostat、2 條 MPOB 與 EUR/USD，正式 run 1139 全數成功。新增 5,961 筆有效報價與 110 筆來源明示無報價紀錄；正式 DB 共 488,939 observation、708 series。原有 482,868 筆觀測逐筆雜湊不變，沒有修訂或覆蓋。Census 十條月度來源完成設定及純解析測試；使用者明示「尚無，先建好來源設定」，保留待金鑰，未冒稱線上取價成功。
+
+七本正式 XLSM 與新總表由同一快照 `303776` 寫回。總覽價格與原始單位分欄，增加價格類型、更新狀態、原幣漲跌與來源追溯，月價及季價分頁。592 列七本總覽、703 列跨產業總覽及 110,741 筆分析明細核對通過。七本 VBA 不變；原分類只補上兩格本輪前已在 DB 的原油更新，其餘 217,535 格不變。FAMILY／EN_OVERRIDE、既有修訂與核定回填保留。
+
+597 tests、Ruff、doctor 通過；暖查詢約 0.193 秒，四商品一年資料約 0.010 秒。[完整種子 CI 34693200189](https://github.com/madeofroc-arch/feedstock/actions/runs/34693200189) 四項成功；[main 分支 CI 34693510317](https://github.com/madeofroc-arch/feedstock/actions/runs/34693510317) 三平台成功。已下載核對三平台 SHA、種子、八份 Excel、雙語 GUI 與排程報告；Windows 額外以隔離舊 DB 副本驗證新版保留所有原觀測、設定、收藏及金鑰。
+
+新版內附完整歷史種子 `1d26358b24884734ab3e4aa6eb8a005a`，私有草稿 tag `seed-2026-09-12-1d26358b`、ID `387555794`，manifest SHA `dad0bad2002a5ba818c0cb74887db121a1e1d25894d536274351606ce123aee5`。只清理發布副本的六個診斷欄位，不附 raw、金鑰或個人收藏；既有 DB 不被 seed 覆寫。
+
+安裝檔與跨產業總表見 [v0.3.0](https://github.com/madeofroc-arch/feedstock/releases/tag/v0.3.0)，[交付紀錄](market-dashboard-status.md)列出證據、SHA 與限制，[操作指南](market-dashboard-guide.md)說明使用方式。原八項文件移動、output／tmp 等既有本機內容仍未提交。正式排程沿用主專案無視窗入口與原時間，主專案相依環境已升至 0.3.0；未在使用者機器安裝／移除正式應用程式，也未宣稱同事已驗收此新版。
+
+## 0.3.1 排行榜與比較操作優化，本機交付（2026-09-13）
+
+使用者要求市場總覽獨立為七大產業上漲／下跌前十、指定查詢產業順序、改名品項、移除原始來源按鈕、放大星星單擊收藏及改善比較。最終程式 `ac44672d288815c799cee5f4158341f49b4001cc` 已合併到本機 main，主專案與隔離工作目錄環境皆為 0.3.1。新的比較頁直接搜尋選品、逐項移除、四線、三年期間、個別首筆起點、逐項缺價原因及獨立縮放／存圖大視窗；存圖保留完整圖例與起點日期。修正同口徑版本／發布頻率改變阻擋走勢與單品查詢取消比較圖；真實單位、規格及條件仍驗證，價差維持嚴格群組限制。
+
+七本正式 XLSM 共 12 個總覽欄名改成品項，修改前備份保留；其餘 XML／VBA parts 位元組不變，價格、公式、巨集、FAMILY／EN_OVERRIDE 未修改。這項欄名 commit `7a8664e` 也包含此前排程已產生的正式七本更新，沒有還原那些價格。正式 DB 本輪只做唯讀快照，不寫舊報價；原排程繼續運作。八個文件既有移動與 output／tmp 仍保留且不提交。
+
+亦同步設定報表資料夾 `C:\Users\user\Documents\原物料價格` 七份既有 XLSX 與 docs 根總表的 12 個標題儲存格，非標題 package parts 完全一致。這些生成 XLSX 未納入 Git；本機修改前備份及 audit 在隔離工作目錄 `build/dashboard-usability/existing-xlsx-backup/`、`existing-xlsx-header-audit.json`。
+
+最終 601 tests（29.70 秒）、Ruff、doctor、中英文 Tk／TkAgg／frozen GUI 通過。近一年 703 項商品中 687 項有可繪製資料，其餘 16 項缺期內報價；四商品暖資料查詢 0.003–0.035 秒。八份 XLSX 由同一種子快照 `309749` 產生，703 項最新總表與查價服務核對、單位／品項欄名核對、待重建為零；舊 DB 副本 482868 筆原觀測及設定、收藏、測試金鑰雜湊不變。
+
+本機 Windows 完整 PyInstaller／Inno Setup 建置成功，完整 ZIP／manifest／種子 SHA 及 bundled 私密檔案排除均核對。種子 `35672ff690a24b38965dd91c7bfde716`，489220 observation；安裝檔與可攜 ZIP、八份報表、驗證報告及說明在主專案 `dist/release-0.3.1/`。詳見[交付紀錄](dashboard-usability-status.md)與[0.3.1 本機說明](release-0.3.1.md)。未在使用者正式安裝位置執行安裝／解除安裝；Windows 桌面擷取全黑、操作在重選後仍 `Access is denied`，人工畫面驗收仍待可操作桌面。
+
+**使用者最新指示：先不要推 GitHub，只存本機。** `c0e9c92` 及之前程式在此指示之前曾推 main，私有種子草稿已建立但未發布。最後 seeded CI 因 GitHub 帳戶付款或支出上限未啟動；此前 main TEST CI 的 Windows／Mac Intel 成功，Mac ARM 同樣因計費限制未啟動。最終 `ac44672` 及本段文件只在本機；沒有發布 v0.3.1，也沒有製作此版 Mac DMG。後續應遵守本機交付指示，不能因歷史發布授權就自行恢復推送或建置。Census 仍按既有答覆等待金鑰，不再詢問。
+
+## 0.3.2 較慢來源延後重試，本機交付（2026-09-14）
+
+使用者回報 338/694 SA 後久等，並要求先跳過較慢來源，其他來源完成後再重試。唯讀證據確認下一條西班牙 LAB 才是主要原因：觀測 cursor 仍在 2017，舊版每輪重抓 112 個月份，GUI run 1144 花 35.8317 分鐘。新版保留近 200 日修訂檢查，只需 7 個月份，觀測日期及舊價格不動；按同口徑的連續成功區間查詢，不跳過失敗、取消、未連續檢查或歷史操作。
+
+本機 main 程式 `443786fca9d100057a02d5d13f410ee935eee003`，主專案 uv／原無視窗排程入口已更新為 0.3.2。桌面、舊 CLI／Excel 及背景更新均兩輪：第一輪每請求 10 秒、每來源 60 秒；完成全體後再重試較慢來源，第二輪 30 秒、最多三次、每來源 300 秒。同頁商品共用各輪等待結果，最終不重複統計。HTTP 專用程序有完整等待期限、10 秒進度及可取消／回收；Windows 無視窗，pythonw 父程序使用隱藏 python.exe HTTP 子程序。長限流等待不提早重試。原始 knowledge time、append-only 修訂與實際觀測 cursor 保留。
+
+626 tests、Ruff、doctor 通過；實際唯讀 7 月份與另一匯率來源共 10.48 秒，西班牙沒有發布新價。Windows 完整建置、完整種子、八份 Excel、雙語 frozen GUI、TkAgg、HTTPS 及排程 preview 通過。GUI／CLI 改動模組編譯一致，ZIP CRC 及 private files 排除通過。內附正式 DB 唯讀一致快照 489442 observation，seed `d304f7acb6e04972b9cacd61f0774f2d`；發送副本清理六項診斷欄位，不附 raw／個人設定／金鑰。
+
+安裝檔與可攜 ZIP 在主專案 `dist/release-0.3.2/`，詳見[交付紀錄](ingest-wait-status.md)及[0.3.2 操作](release-0.3.2.md)。使用者 GUI 修正時仍是跑中的 0.3.1；未執行正式安裝／解除安裝或終止該程序。安裝新版前須完成／安全取消並關閉舊版。正式 DB 本輪只做診斷及快照，原排程仍可自行寫入；七本 XLSM 的既有排程 M、八項文件 D 與 output／tmp 保留不提交。**仍只存本機，沒有 GitHub 推送或發布，Mac 0.3.2 未建置。Census 不再詢問金鑰。**
+
+## 0.3.3 總覽頻率與到期更新，本機交付（2026-09-14）
+
+使用者要求簡化較少使用的旬／週／季選項，並調整每次立即更新都檢查 694 項的行為。市場總覽主列改成日報價／月報價；其他頻率只列所選產業有可比較報價的旬、週、季，沒有資料則隱藏，切換後不適用時回到日報價。價格頻率仍分開排行。
+
+立即更新改為到期檢查：日價成功檢查後一小時內略過，其他頻率為 24 小時。所有亞洲／國際月度參考納入；失敗、取消、新來源及設定／解析／價格口徑變更仍可重試，完整檢查另保留。舊無視窗 `refresh` 預設改為相同規則，`refresh --full` 可明確完整檢查；未改系統排程、觸發時間或正式 XLSM 輸出位置。沒有到期來源時只重建既有報表，不啟動 HTTP／新增空白 run／推進成功抓價時間。
+
+程式 commit `fe786417e13118f850f07dd0ea8ff8f2d5dd0117` 已本機合併 main，主專案 uv 版本 0.3.3。659 tests、Ruff、doctor 與雙語 Tk 通過；Windows 完整種子建置 14 項檢查、八份報表、雙語 frozen GUI、頻率／兩種更新按鈕、TkAgg、排程 preview、HTTPS、GUI／CLI 十一模組及 ZIP 2151 檔 CRC／複製 SHA 均通過。正式 DB 當次唯讀試算 694 可用、245 待查、449 可略過，0.051 秒；數量隨時間與狀態改變。
+
+安裝檔在主專案 `dist/release-0.3.3/`，詳見[操作說明](release-0.3.3.md)與[交付紀錄](update-usability-status.md)。seed `d731188b5d554526b78c99868f2ab85d`，489659 observation、708 series、1320 series_version、319153 fetch，完整正式 DB 唯讀一致快照；傳送副本清理診斷欄位，沒有 raw／個人設定／金鑰。安裝檔 SHA `2b4f23c1548de07654738bd56a6903a8bf07f744098a6a95ce44b08fcc5bc185`。沒有執行正式安裝或關閉舊程式；七本既有 M、八項檔案搬移 D 與 output／tmp 保留。**只存本機，沒有 GitHub 推送／發布或 Mac 0.3.3；Census 金鑰依既有答覆保留待設定，不再詢問。**
+
+## 0.3.4 月報價排行日期限制，本機交付（2026-09-14）
+
+使用者要求市場總覽月報價排行榜不列超過兩個月的資料。七大產業採最新實際報價日期的近兩個日曆月範圍，包含起始日；先篩選再排行與計算漲跌家數。2026-09-14 查看時，2026-07-14 起可列入，更早排除。月底／閏年／跨年正確；抓取或有效期確認不刷新舊報價日期，月排行顯示原報價日期及近兩個月說明。上次比較報價、商品查詢、完整歷史及其他頻率保留。
+
+程式 commit `c1fdad4f48f2dcf02b252a6c55b653f6449fb098` 已合併到本機 main，主專案 uv 版本 0.3.4。665 tests（39.84 秒）、Ruff、隔離 doctor 與雙語 Tk 通過；正式 DB 唯讀核對排除石油化學 39、油脂化工 31 項過期月報價，暖排行 0.0023 秒。Windows 完整種子建置 14 項檢查、八份報表、雙語 frozen GUI 的新日期規則／空白說明、TkAgg、排程 preview、HTTPS、GUI／CLI 十一模組一致、ZIP 2151 檔 CRC／複製 SHA／私密檔案排除均通過。
+
+成品在主專案 `dist/release-0.3.4/`，詳見[0.3.4 本機說明](release-0.3.4.md)。安裝檔 SHA `a8922fa9b520e269868430b5613c713c359388290f3b1326aea39ade39ee58d7`。沿用當日 0.3.3 的完整種子 `d731188b5d554526b78c99868f2ab85d`（2026-09-14 15:06，489659 observation）；已有 DB 不覆蓋。未執行正式安裝、關閉使用者程式、修改系統排程或寫入正式價格資料；七本既有 M、八項搬移 D 與 output／tmp 保留。**只存本機，不推 GitHub／發布，Mac 0.3.4 未建置；Census 金鑰依既有答覆保留待設定。**
+
+## 0.3.5 原料羅盤品牌，本機交付（2026-09-14）
+
+使用者核定 N3／P3／D3 並授權實作：繁中「原料羅盤」、英文 MateriaCompass，副標保留「原物料價格資訊站」。藍金羅盤中央加入附件的 π 造型，並放大中央六角形與 π。主介面、標題列、視窗／工作列圖示、設定及提示對話框、Windows 安裝程式／檔案屬性／開始功能表／桌面捷徑已更新。舊捷徑只在仍指向同一安裝位置時轉換；Windows AppId、安裝／資料位置、Feedstock.exe、CLI 與排程識別保留。Mac 新建置設定使用 MateriaCompass.app 與核定 ICNS，本輪未建置 Mac。
+
+GUI 建置 commit `44c88c820a47f4b54e8e063ea1397fb1312b4559`。665 tests（40.28 秒）、Ruff、隔離 doctor、雙語來源／frozen GUI、Windows 完整種子 14 項檢查、八份報表、TkAgg、排程 preview、HTTPS、ZIP 2166 檔 CRC 及複製 SHA 通過。獨立 AppId 與捷徑資料夾的隔離安裝，驗證繁中／英文、舊捷徑遷移、未勾桌面選項時遷移、其他程式舊同名捷徑保留及解除安裝清理；完整測試 DB 與設定三次安裝及解除安裝前後 SHA 不變。
+
+成品在主專案 `dist/release-0.3.5/`，詳見[0.3.5 本機交付](release-0.3.5.md)。安裝檔 `MateriaCompass-0.3.5-windows-x64-setup.exe`，SHA `0559815099599011036f7c796411b370154d56e3d1d3de0ef995e507f65598b5`。最新正式 DB 一致唯讀快照 seed `635dbe8aa3fa4a01a3f9dc8c4f1b20ba`（2026-09-14 16:13，489781 observation）內附完整價格與修訂，不附 raw／個人設定／金鑰，已有 DB 不覆蓋。核定圖稿及內建 imagegen 提示詞在 `src/feedstock/assets/branding/`。
+
+未執行使用者正式安裝、關閉使用者程式、修改正式系統排程或寫入正式價格資料。七本既有 M、八項搬移 D、output／tmp 保留。**只存本機，不推 GitHub／發布；Census 依既有答覆保留待設定，不再詢問金鑰。**
+
+## 0.3.6 商品／品項短名稱，本機交付（2026-09-14）
+
+使用者要求新增商品名稱沿用原命名排版，金投、卓創、生意社、中國商務部、MOEA／路透等來源不要重複寫入商品／品項。新增顯示用短名稱、來源註記清理及國際進出口名稱，套用共用查價服務與英文匯出；不改商品鍵、牌號、地區、報價條件、頻率、來源、解析設定或價格修訂鏈。完整唯讀盤點 712 條序列，中文名稱 160、英文 62 處調整，其他身份欄位無差異；繁中／英文來源仍可搜尋。
+
+七本正式 docs/*-price.xlsm 與 docs/原物料價格總表.xlsx 已寫回，共 4,481 處名稱文字修改。其餘儲存格、價格、單位、日期、公式、樣式、凍結列、來源連結、圖表與 VBA 封裝內容核對相同。原檔在 output/product-names-20260914/backups/171938/。FAMILY／EN_OVERRIDE 與既有排程價格更新保留，七本既有 M 不混入程式提交；Documents/原物料價格/ 的既有副本沒有覆寫，新版重建會套用新名稱。
+
+程式 commit fe71be7 已合併本機 main，主專案 uv 版本 0.3.6。675 tests（37.12 秒）、Ruff、隔離 doctor、雙語來源／frozen GUI、完整種子 14 項建置檢查、八份 Excel、TkAgg、HTTPS dry-run、排程 preview、六項 GUI／CLI 內嵌改動模組一致、ZIP 2,166 檔 CRC／私密檔案排除及複製 SHA 通過。
+
+安裝檔與可攜 ZIP 在 dist/release-0.3.6/，詳見[0.3.6 本機交付](release-0.3.6.md)。安裝檔 SHA 8598a429ec237ff6009952c9fb38965de1440d92774f5c405eb5b5b065976b65。seed b4f0032c089046e4836c6159533f0fc1 為 2026-09-14 17:15 正式 DB 一致唯讀快照，489,793 observation、708 series、1,320 series_version、319,853 fetch；僅清理發送副本診斷欄位，不附 raw／設定／金鑰，已有 DB 不覆蓋。
+
+沒有執行正式安裝、關閉使用者程式、修改系統排程或寫入正式價格資料。八項搬移 D 與 output／tmp 保留。**只存本機，不推 GitHub／發布，Mac 0.3.6 未建置；Census 依既有答覆保留待設定，不再詢問。**
+
+## 0.3.7 原料海巡引擎與更新時間修正，本機交付（2026-09-15）
+
+依使用者要求，繁中品牌改為「原料海巡引擎」，副標改為「市場價格資訊中心」；英文為 MateriaCompass／Market Price Information Center。移除頂部宣傳文字、市場總覽與商品查詢的統計副標；設定按鈕移至左側導覽下方、本機資料說明上方。Windows 安裝標題、程式屬性及捷徑同步更名，既有 AppId、安裝／資料位置、Feedstock.exe、CLI 與排程識別維持相容。
+
+市場總覽的「最近成功更新」原本只看整批 run 的 `ok` 完成時間；704 個來源只要一個失敗就成為 `partial`，因此大多數來源成功也不更新畫面。新版改讀啟用序列的 `last_success_utc` 最大值，部分更新完成後即可顯示實際最近成功檢查時間，失敗或未執行來源不會推進。正式 DB 唯讀驗證由舊值 2026-09-12 19:40 改為實際值 2026-09-15 11:22（台灣時間）。另修正油脂來源含點號的 HISTORY_FILL key 在新版正式資料匯出時被誤判完整 key 的問題；七本與跨產業總表來源匯出全數成功，正式活頁簿未覆寫。
+
+程式 commit `677525a` 已進入 0.3.7 安裝檔。677 tests（39.65 秒）、Ruff、doctor、來源八份 Excel 匯出、Windows 完整種子建置、雙語 frozen GUI、TkAgg、HTTPS dry-run 與排程 preview 通過。隔離實際安裝另驗證繁中／英文、舊 Feedstock／原料羅盤捷徑遷移、非本程式捷徑保留、語言升級、資料庫與設定保留及解除安裝清理。ZIP 2,166 項 CRC、種子 SHA 與私密檔案排除通過。
+
+成品在主專案 `dist/release-0.3.7/`，詳見[0.3.7 本機交付](release-0.3.7.md)。安裝檔 SHA `925e410e85863a34a12f6678510f2e9018c5df14521f2ae8355306128227d54f`。seed `56e37a900f6e4ffab146c246ed2d7931` 是 2026-09-15 11:34 正式 DB 一致唯讀快照，490,378 observation、708 series、1,320 series_version、324,330 fetch；已清理發布副本診斷欄位，不附 raw／設定／金鑰，既有 DB 不覆蓋。
+
+沒有執行使用者正式安裝、關閉程式、修改正式排程、寫入正式資料庫或覆寫正式活頁簿。八項搬移 D 與 output／tmp 保留。**只存本機，不推 GitHub／發布，Mac 0.3.7 未建置；Census 依既有答覆保留待設定。**
+
+## 0.3.8 圖表提示精簡與防閃爍，本機交付（2026-09-15）
+
+商品查詢、走勢比較及放大比較圖表共用的滑鼠提示改為固定兩行，只顯示報價日期及原始價格／單位；移除商品名稱、來源、地區、價格類型與修訂編號。商品與來源識別仍保留於表格、比較清單及報價詳情。提示框不再參與 Matplotlib constrained layout，依圖中最長日期／價格預留固定尺寸；同一資料點與顯示方位不重複重畫，避免游標移動時圖表或文字框大小閃爍。
+
+程式 commit `1cc90a5` 已進入 0.3.8 安裝檔。677 tests（43.39 秒）、Ruff、雙語來源 GUI、Windows 完整種子建置、八份 Excel、三輪 frozen GUI、TkAgg、HTTPS dry-run 與排程 preview 通過。來源及 frozen smoke 均確認提示只含日期／價格、不同長度價格的提示框尺寸與圖表軸位置固定、同一點只重畫一次；ZIP 2,166 項 CRC 及私密檔案排除通過。隔離實際安裝另驗證雙語、舊捷徑遷移、語言升級、資料庫／設定保留及解除安裝清理。
+
+成品在主專案 `dist/release-0.3.8/`，詳見[0.3.8 本機交付](release-0.3.8.md)。安裝檔 SHA `17243b9812d35c7498474d12c0b56ea050f2a909402bbd151a826eefa39bf4a8`；可攜 ZIP SHA `43fc2bac54ce775f2bbf9d17cbdc6d3f49c8ea8e76f170003f749541ee4c4c97`。沿用 0.3.7 同日正式 DB 一致唯讀快照 seed `56e37a900f6e4ffab146c246ed2d7931`（490,378 observation），既有 DB 不覆蓋。
+
+沒有執行使用者正式安裝、修改正式排程、寫入正式資料庫或覆寫正式活頁簿。八項搬移 D 與 output／tmp 保留。**只存本機，不推 GitHub／發布，Mac 0.3.8 未建置；Census 依既有答覆保留待設定。**
+
+## 0.3.9 價格欄位與報價詳情精簡，本機交付（2026-09-15）
+
+市場總覽及商品查詢的「原價／原幣價格」統一改為「價格」，「較上次%／漲跌％」統一改為「漲跌」並置中；畫面上的 TWD 改顯示 NTD，底層原始單位不變。「只看收藏」改為「顯示收藏」。來源下拉選單不再顯示括號內部代碼，同名來源會合併其底層管道；品項下拉選單隱藏 FAMILY 左側星號。
+
+報價與來源頁移除頻率、修訂編號與資料取得時間，只顯示報價日期；來源移到有效期間下方。USD 換算價補上完整數量單位，匯率另行顯示 `USD/CNY = rate`，不再露出 `intl.fx.*` 與匯率資料日期。正式 DB 唯讀核對 703 項報價、32 個來源代碼／29 個顯示名稱、150 個品項名稱均符合新顯示規則。
+
+程式 commit `1a1ef54` 已進入 0.3.9 安裝檔。677 tests、Ruff、doctor、雙語來源 GUI、Windows 完整種子建置、八份 Excel、三輪 frozen GUI、TkAgg、HTTPS dry-run、排程 preview、ZIP 2,166 項 CRC 與私密檔案排除通過。成品在主專案 `dist/release-0.3.9/`，詳見[0.3.9 本機交付](release-0.3.9.md)。安裝檔 SHA `57871d800fa4628b12ab5f0b43ce34208fda359c7d0e597ae50a4abecc2879dc`；可攜 ZIP SHA `9f56f996423d89bf3f63abea660d845d50027d9c6e6a8a1c6e53311180e3d3f2`。沿用正式 seed `56e37a900f6e4ffab146c246ed2d7931`（490,378 observation），既有 DB 不覆蓋。
+
+沒有執行使用者正式安裝、修改正式排程、寫入正式資料庫或覆寫正式活頁簿。八項搬移 D 與 output／tmp 保留。**只存本機，不推 GitHub／發布，Mac 0.3.9 未建置；Census 依既有答覆保留待設定。**
+
+## 0.3.10 原料海巡雷達品牌，本機交付（2026-09-15）
+
+依使用者指定，繁中品牌由「原料海巡引擎」改為「原料海巡雷達」，英文品牌由 MateriaCompass（含使用者訊息中的 MateriaCampass 拼法）改為 MateriaRadar。主視窗、設定、提示、Windows 安裝資訊與雙語捷徑同步更新；核定的中央 π 藍金羅盤圖示及「市場價格資訊中心」副標維持不變。既有 Feedstock／原料羅盤／原料海巡引擎／MateriaCompass／MateriaCampass 捷徑只有在指向本程式時才會於升級後改名。AppId、安裝／資料位置、Feedstock.exe、CLI 與排程識別保留相容。Mac 封裝名稱也已更新，但本輪沒有建置 Mac。
+
+程式 commit `b4e15938d242bd3304cb5d5803b819f75ae2acd1` 已進入本機 0.3.10 安裝檔。677 tests、Ruff、雙語來源 GUI、Windows 完整種子建置、八份 Excel、三輪 frozen GUI、TkAgg、HTTPS dry-run、排程 preview、ZIP 2,166 項 CRC 與私密檔案排除均通過。安裝檔產品名稱為「原料海巡雷達 / MateriaRadar」，版本 0.3.10。
+
+成品在主專案 `dist/release-0.3.10/`，詳見[0.3.10 本機交付](release-0.3.10.md)。安裝檔 SHA `45f45fbb8fdd628effe1e6c42fd7717d98206011852f9f99af5695a132a4dbba`；可攜 ZIP SHA `1e0017e5bf09884c72808c9a7ce6bb6a7ec0b98e1c2c3d3538b1862a9fce10dd`。沿用正式 seed `56e37a900f6e4ffab146c246ed2d7931`（490,378 observation），已有 DB 不覆蓋。
+
+沒有執行使用者正式安裝、修改正式排程、寫入正式資料庫或覆寫正式活頁簿。八項搬移 D 與 output／tmp 保留。**只存本機，不推 GitHub／發布，Mac 0.3.10 未建置；Census 依既有答覆保留待設定。**
+
+## 0.3.11 走勢比較移除按鈕，本機交付（2026-09-15）
+
+走勢比較選取清單的移除控制已由表格小字元改成 16 點粗體「×」獨立按鈕，採深紅字及淡紅停留底色，完整覆蓋移除儲存格。按鈕會隨視窗及欄位重排，點擊只移除所在列；Delete 鍵、清空選取及左側商品切換保留。
+
+程式 commit `9fc5a2255c7ad3167d6ed69c4d175ef8f30a88d0` 已進入本機 0.3.11 安裝檔。677 tests、Ruff、雙語來源 GUI、Windows 完整種子建置、八份 Excel、三輪 frozen GUI、TkAgg、HTTPS dry-run、排程 preview、ZIP 2,166 項 CRC 與私密檔案排除均通過；三輪 frozen GUI 都實際核對按鈕可見、字級／粗體及點擊移除。
+
+成品在主專案 `dist/release-0.3.11/`，詳見[0.3.11 本機交付](release-0.3.11.md)。安裝檔 SHA `4e6458c91404fb0289c50561d26d21a868c6742e517ae5c95b3c1917911e33be`；可攜 ZIP SHA `066b438c228dd5da42a43b6c1d68e20913ebabc81f274223ad2a511b731b1655`。沿用正式 seed `56e37a900f6e4ffab146c246ed2d7931`（490,378 observation），已有 DB 不覆蓋。
+
+沒有執行使用者正式安裝、修改正式排程、寫入正式資料庫或覆寫正式活頁簿。八項搬移 D 與 output／tmp 保留。**只存本機，不推 GitHub／發布，Mac 0.3.11 未建置；Census 依既有答覆保留待設定。**
+
+## 0.3.12 放大打勾勾選框，本機交付（2026-09-15）
+
+商品查詢及走勢比較的兩個「顯示收藏」，以及設定中的背景排程勾選框，已改為 24 × 24 像素。未選為白底灰框，選取後為青綠底白色「✓」；提供停留／停用狀態、較大內距及手形游標。自繪圖示不受 Windows 主題原生符號影響，收藏篩選、排程設定及鍵盤切換功能保留。
+
+程式 commit `f30e3f96513375022a66a70b6cecf6c0e75989f0` 已進入本機 0.3.12 安裝檔。677 tests、Ruff、雙語來源 GUI、Windows 完整種子建置、八份 Excel、三輪 frozen GUI、TkAgg、HTTPS dry-run、排程 preview、ZIP 2,166 項 CRC 與私密檔案排除均通過；三輪 frozen GUI 都實際核對放大打勾樣式與切換。
+
+成品在主專案 `dist/release-0.3.12/`，詳見[0.3.12 本機交付](release-0.3.12.md)。安裝檔 SHA `409386d8b75427a266a8bc1c91f024281a75bbb4fab91db1c7fec00a87a46a75`；可攜 ZIP SHA `270dff09836eedff8e214609682a93742e3b211b046e0536df2fab1f560dcb4b`。沿用正式 seed `56e37a900f6e4ffab146c246ed2d7931`（490,378 observation），已有 DB 不覆蓋。
+
+沒有執行使用者正式安裝、修改正式排程、寫入正式資料庫或覆寫正式活頁簿。八項搬移 D 與 output／tmp 保留。私人 `applehitmyhead-svg/MateriaRadar` 保持沒有舊 Git 歷史的 0.3.12 單一快照，並以 [GitHub Release v0.3.12](https://github.com/applehitmyhead-svg/MateriaRadar/releases/tag/v0.3.12)提供 Windows 安裝檔、可攜完整版、獨立壓縮資料庫、manifest、驗證報告及 SHA-256 給授權使用者。Windows x64 與兩種 Mac 分支驗證成功，但沒有 Mac 0.3.12 完整種子安裝檔；Census 依既有答覆保留待設定。Repo 目前沒有開源授權，未來公開程式碼與資料庫再散布需分開決定。

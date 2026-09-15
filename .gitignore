@@ -1,0 +1,42 @@
+# secrets & local data — never commit
+secrets.toml
+source-keys.json
+market-settings.json
+feedstock-export-status.json
+.env
+.codex/legacy/
+data/
+logs/
+*.db
+*.db-wal
+*.db-shm
+
+# generated scheduler artifacts (absolute machine paths)
+bin/
+
+# python
+__pycache__/
+*.py[oc]
+build/
+dist/
+wheels/
+*.egg-info
+
+# venv
+.venv
+
+# generated Excel product catalogs (regenerate from the store, not tracked)
+*.xlsx
+# ...and their macro-enabled successors; docs/原物料價格一鍵更新.xlsm and the committed
+# macro template src/feedstock/assets/catalog-macros.xlsm stay tracked
+docs/*-catalog*.xlsm
+# docs/*-price*.xlsm  — the seven generated books are tracked since 2026-09-08 (user request)
+# ...and the pre-rename backups of the *-catalog.xlsm generation (2026-09-03)
+docs/backup/
+# ...except test fixtures: trimmed real payloads the suite parses offline
+!tests/fixtures/*.xlsx
+
+# Excel owner/lock files (appear while a workbook is open)
+~$*
+# Export mutex files retain their inode after unlocking; they are local runtime state.
+docs/.*.lock

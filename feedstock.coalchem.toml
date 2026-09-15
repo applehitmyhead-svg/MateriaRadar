@@ -1,0 +1,1197 @@
+# feedstock.coalchem.toml — 煤化工目錄 companion config（2026-09-05）
+# 鍵名對應 src/feedstock/catalogs.py（COAL_SHARED）與 export.COAL_TREE / COAL_HISTORY_FILL；
+# 主線既有的 甲苯／二甲苯／苯酐／順酐／甲醇 脊柱與其 _cngold 回補走 COAL_SHARED，不在此重建。
+# 來源細節（金投 grade cell、生意社 ppid、卓創 navDictId／tag／summary 句型）皆 2026-09-05 親抓確認。
+
+
+# ============================== 煤炭 ==============================
+
+[[series]]
+key = "coal.cn.idx.cctd_bohai_5500"
+source = "cctd_echarts"
+display_name = "動力煤 Thermal Coal 5500 Bohai-Rim Spot 中国煤炭市场网 環渤海 5500 大卡動力煤現貨 (cctd.com.cn 日度, CNY/MT)"
+field = "age"
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+price_type = "market"
+decimals = 0
+lookback_days = 5
+initial_days = 3000
+# 單一請求回整段 2018-08-01 起歷史（endpoint 預設 /Echarts/data/HBHCKJ_DLMQH.php）
+
+[[series]]
+key = "coal.cn.idx.nbs_thermal_5500"
+source = "nbs_bulk_price"
+display_name = "動力煤 山西優混 Thermal Coal 5500 (NBS) 國統局旬報 流通领域重要生产资料市场价格 (旬均價, CNY/MT)"
+product = "山西优混（5500大卡）"
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "I"
+cap_days = 11
+price_type = "assessment"
+decimals = 1
+lookback_days = 40
+# 旬末日（上旬 10 日／中旬 20 日／下旬月底）；深史一次性 ingest --since 2022-01-01（開放式，不按月切）
+
+[[series]]
+key = "coal.cn.spot.thermal_coal_ppi"
+source = "ppi_board"
+display_name = "動力煤 Thermal Coal 生意社基准价 (板 11, CNY/MT)"
+board = 11
+commodity = "动力煤"
+ppid = 369
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+lookback_days = 3
+
+[[series]]
+key = "coal.cn.spot.thermal_coal_sci"
+source = "sci99_infolist"
+display_name = "動力煤 Thermal Coal (卓創 coalchem 日度, CNY/MT)"
+host = "https://coalchem.sci99.com"
+product_id = 12713
+product_name = ""
+tag = "Taedeb042f291472891169f7968faf004"
+title_regex = '(?:烟煤|动力煤)市场早间提示[（(](?P<ymd>\d{8})[）)]'
+value_regex = '鄂尔多斯地区Q5500大卡动力煤主流市场价格在(\d{3,4})-(\d{3,4})元/吨'
+search_key = ""
+prev_session = true
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+price_type = "assessment"
+decimals = 2
+lookback_days = 10
+initial_days = 402
+# product/steam_coal 頁；標題日 烟煤／动力煤 交替；取 鄂爾多斯 Q5500 坑口（列 大同 的日子留白）。product_name 必須留空：伺服器按 productName 過濾，填「动力煤」回 0 筆（欄目掛在「烟煤」下）
+
+[[series]]
+key = "coal.cn.idx.nbs_anthracite"
+source = "nbs_bulk_price"
+display_name = "無煙煤 洗中塊 Anthracite (washed lump) 國統局旬報 流通领域重要生产资料市场价格 (旬均價, CNY/MT)"
+product = "无烟煤（洗中块）"
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "I"
+cap_days = 11
+price_type = "assessment"
+decimals = 1
+lookback_days = 40
+# 旬末日（上旬 10 日／中旬 20 日／下旬月底）；深史一次性 ingest --since 2022-01-01（開放式，不按月切）
+
+[[series]]
+key = "coal.cn.spot.anthracite_sci"
+source = "sci99_infolist"
+display_name = "無煙煤 晉城洗小塊 Anthracite (卓創 coalchem 日度, CNY/MT)"
+host = "https://coalchem.sci99.com"
+product_id = 12707
+product_name = "无烟煤"
+tag = "T8dcc04830b424a709e1a59abe8bc84cf"
+title_regex = '无烟煤市场早间提示[（(](?P<ymd>\d{8})[）)]'
+value_regex = '晋城无烟洗小块S0\.4-0\.5主流含税价(\d{3,5})-(\d{3,5})元/吨'
+search_key = ""
+prev_session = true
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+price_type = "assessment"
+decimals = 2
+lookback_days = 10
+initial_days = 402
+# 山西晋城 洗小块 S0.4-0.5 含稅（與國統局 洗中块 口徑不同）
+
+[[series]]
+key = "coal.cn.fut.dce.coking_coal"
+source = "sina_futures"
+display_name = "焦煤期貨 Coking Coal Futures 大商所主力結算價 (新浪 JM0, CNY/MT)"
+symbol = "JM0"
+field = "settle"
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+lookback_days = 5
+initial_days = 7000
+
+[[series]]
+key = "coal.cn.idx.nbs_coking_coal"
+source = "nbs_bulk_price"
+display_name = "焦煤 主焦煤 Coking Coal (NBS) 國統局旬報 流通领域重要生产资料市场价格 (旬均價, CNY/MT)"
+product = "焦煤（主焦煤）"
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "I"
+cap_days = 11
+price_type = "assessment"
+decimals = 1
+lookback_days = 40
+# 旬末日（上旬 10 日／中旬 20 日／下旬月底）；深史一次性 ingest --since 2022-01-01（開放式，不按月切）
+
+[[series]]
+key = "coal.cn.spot.coking_coal_ppi"
+source = "ppi_board"
+display_name = "煉焦煤 Coking Coal 生意社基准价 (板 11, CNY/MT)"
+board = 11
+commodity = "炼焦煤"
+ppid = 1121
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+lookback_days = 3
+
+[[series]]
+key = "coal.cn.spot.coking_coal_sci"
+source = "sci99_infolist"
+display_name = "煉焦煤 呂梁主焦煤 Coking Coal (卓創 coalchem 日度, CNY/MT)"
+host = "https://coalchem.sci99.com"
+product_id = 12716
+product_name = "炼焦煤"
+tag = "T86433b12fc9f4cd69f2fd895f02e2560"
+title_regex = '炼焦煤市场早间提示[（(](?P<ymd>\d{8})[）)]'
+value_regex = '吕梁地区主焦煤\S{0,3}?(?:出矿主流|主流出矿)成交价格(\d{3,5})-(\d{3,5})元/吨'
+search_key = ""
+prev_session = true
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+price_type = "assessment"
+decimals = 2
+lookback_days = 10
+initial_days = 402
+# 山西呂梁 主焦煤 S<1 出礦成交（2026-02 前句型是「主流出矿成交价格」，之後「出矿主流成交价格」；2025-11-17 前的 summary 以 供应／需求 段開頭、前 200 字無價格 → 該段留白）
+
+
+# ============================== 煤焦化 ==============================
+
+[[series]]
+key = "coal.cn.fut.dce.coke"
+source = "sina_futures"
+display_name = "焦炭期貨 Coke Futures 大商所主力結算價 (新浪 J0, CNY/MT)"
+symbol = "J0"
+field = "settle"
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+lookback_days = 5
+initial_days = 7000
+
+[[series]]
+key = "coal.cn.idx.nbs_coke"
+source = "nbs_bulk_price"
+display_name = "焦炭 準一級冶金焦 Coke (NBS) 國統局旬報 流通领域重要生产资料市场价格 (旬均價, CNY/MT)"
+product = "焦炭（准一级冶金焦）"
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "I"
+cap_days = 11
+price_type = "assessment"
+decimals = 1
+lookback_days = 40
+# 旬末日（上旬 10 日／中旬 20 日／下旬月底）；深史一次性 ingest --since 2022-01-01（開放式，不按月切）
+
+[[series]]
+key = "coal.cn.spot.coke_ppi"
+source = "ppi_board"
+display_name = "焦炭 Coke 生意社基准价 (板 11, CNY/MT)"
+board = 11
+commodity = "焦炭"
+ppid = 346
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+lookback_days = 3
+
+[[series]]
+key = "coal.cn.spot.coke_sci"
+source = "sci99_infolist"
+display_name = "焦炭 山西準一級乾熄焦 Coke (卓創 steel 日度, CNY/MT)"
+host = "https://steel.sci99.com"
+product_id = 12714
+product_name = "焦炭"
+tag = "T61de0efd117b42479a1d062b1380e2e7"
+title_regex = '焦炭市场早间提示[（(](?P<ymd>\d{8})[）)]'
+value_regex = '准一级干熄焦主流出厂价(\d{3,5})-(\d{3,5})元/吨'
+search_key = ""
+prev_session = true
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+price_type = "assessment"
+decimals = 2
+lookback_days = 10
+initial_days = 402
+# 山西 準一級乾熄焦 出廠
+
+[[series]]
+key = "coal.cn.spot.semi_coke_sci"
+source = "sci99_infolist"
+display_name = "蘭炭 陝西中料 Semi-coke (卓創 coalchem 日度, CNY/MT)"
+host = "https://coalchem.sci99.com"
+product_id = 12730
+product_name = "兰炭"
+tag = "T53f23ca909504e2b908089be7422faa2"
+title_regex = '陕西兰炭市场中料价格动态[（(](?P<ymd>\d{8})[）)]'
+value_regex = '陕西兰炭市场中料成交价格在(\d{3,5})-(\d{3,5})元/吨'
+search_key = "陕西兰炭市场中料价格动态"
+prev_session = false
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+price_type = "assessment"
+decimals = 2
+lookback_days = 10
+initial_days = 402
+# 陝西 蘭炭中料 當日 10:00-14:00 評估
+
+[[series]]
+key = "coal.cn.spot.crude_benzene_cngold"
+source = "cngold_price"
+display_name = "粗苯 Crude Benzene 金投价格网全国参考价 (jiage.cngold.org 日度, CNY/MT)"
+section = "cuben"
+list_id = "4388"
+grade_match = "加工用"
+daily = true
+title_match = "粗苯"
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+max_pages = 6
+lookback_days = 10
+initial_days = 402
+
+[[series]]
+key = "coal.cn.spot.crude_benzene_sci"
+source = "sci99_infolist"
+display_name = "粗苯 盛發焦化週定價 Crude Benzene (卓創 coalchem 週度, CNY/MT)"
+host = "https://coalchem.sci99.com"
+product_id = 12705
+product_name = "粗苯"
+tag = "Tce19ae0836ef49acbb685f87372cad25"
+title_regex = '山东济宁盛发粗苯价格动态'
+value_regex = '粗苯本周出货价格(\d{4,5})元/吨'
+search_key = "盛发"
+prev_session = false
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "W"
+price_type = "producer_bulletin"
+decimals = 2
+lookback_days = 21
+initial_days = 402
+# 企業報價欄：山東盛發焦化 週定價（金投全國參考價與之同值）；早間提示無粗苯數字
+
+[[series]]
+key = "coal.cn.spot.ht_coal_tar_cngold"
+source = "cngold_price"
+display_name = "高溫煤焦油 High-temperature Coal Tar 金投价格网全国参考价 (jiage.cngold.org 日度, CNY/MT)"
+section = "meijiaoyou"
+list_id = "4442"
+grade_match = "高温"
+daily = true
+title_match = "煤焦油"
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+max_pages = 6
+lookback_days = 10
+initial_days = 402
+# cngold「煤焦油」牌號規格欄 = 高温（2026-09-05 確認）
+
+[[series]]
+key = "coal.cn.spot.ht_coal_tar_sci"
+source = "sci99_infolist"
+display_name = "高溫煤焦油 山東商談 High-temperature Coal Tar (卓創 coalchem 日度, CNY/MT)"
+host = "https://coalchem.sci99.com"
+product_id = 34294
+product_name = "高温煤焦油"
+tag = "T3d07f442aeae45d98bbe51eb0b63cfe4"
+title_regex = '高温煤焦油市场早间提示[（(](?P<ymd>\d{8})[）)]'
+value_regex = '山东市场主流商谈在(\d{3,5})-(\d{3,5})元/吨'
+search_key = ""
+prev_session = true
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+price_type = "assessment"
+decimals = 2
+lookback_days = 10
+initial_days = 402
+# 山東 主流商談
+
+[[series]]
+key = "coal.cn.spot.mt_coal_tar_sci"
+source = "sci99_infolist"
+display_name = "中溫煤焦油 陝西 Medium-temperature Coal Tar (卓創 coalchem 日度, CNY/MT)"
+host = "https://coalchem.sci99.com"
+product_id = 12750
+product_name = "中温煤焦油"
+tag = "Te1928cf300854065ab59d6e438cd9387"
+title_regex = '中温煤焦油市场早间提示[（(](?P<ymd>\d{8})[）)]'
+value_regex = '陕西市场价格收于(\d{3,5})-(\d{3,5})元/吨'
+search_key = ""
+prev_session = true
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+price_type = "assessment"
+decimals = 2
+lookback_days = 10
+initial_days = 402
+# 陝西 市場收盤
+
+[[series]]
+key = "coal.cn.spot.ammonium_sulfate_cngold"
+source = "cngold_price"
+display_name = "硫酸銨 Ammonium Sulfate 金投价格网全国参考价 (jiage.cngold.org 日度, CNY/MT)"
+section = "liusuanan"
+list_id = "4421"
+grade_match = "20.5"
+daily = true
+title_match = "硫酸铵"
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+max_pages = 6
+lookback_days = 10
+initial_days = 402
+
+[[series]]
+key = "coal.cn.spot.ammonium_sulfate_ppi"
+source = "ppi_board"
+display_name = "硫酸銨 Ammonium Sulfate 生意社基准价 (板 14, CNY/MT)"
+board = 14
+commodity = "硫酸铵"
+ppid = 741
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+lookback_days = 3
+
+[[series]]
+key = "coal.cn.spot.ammonium_sulfate_sci"
+source = "sci99_infolist"
+display_name = "硫酸銨 己內醯胺級山東 Ammonium Sulfate (卓創 coalchem 日度, CNY/MT)"
+host = "https://coalchem.sci99.com"
+product_id = 12242
+product_name = "硫酸铵"
+tag = "Tcbaf0ad23e224e9bb4c50f1942d1f3e2"
+title_regex = '硫酸铵市场早间预测[（(](?P<ymd>\d{8})[）)]'
+value_regex = '己内酰胺级硫酸铵山东市场成交均价(\d{3,5})元/吨'
+search_key = ""
+prev_session = true
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+price_type = "assessment"
+decimals = 2
+lookback_days = 10
+initial_days = 402
+# 標題是「早间预测」不是「早间提示」；己內醯胺級 山東成交均價
+
+
+# ============================== 粗苯精製 ==============================
+
+[[series]]
+key = "coal.cn.spot.hydro_benzene_cngold"
+source = "cngold_price"
+display_name = "加氫苯 Hydrogenated Benzene 金投价格网全国参考价 (jiage.cngold.org 日度, CNY/MT)"
+section = "jiaqingben"
+list_id = "4382"
+grade_match = "加氢苯"
+daily = true
+title_match = "加氢苯"
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+max_pages = 6
+lookback_days = 10
+initial_days = 402
+# 此 section 的 /c/ 貼沒有牌號規格欄，grade_match 用產品名
+
+# 加氫苯 卓創（加氢纯苯 12689）早間提示與價格匯總都沒有數字 → 不建 hydro_benzene_sci。
+
+[[series]]
+key = "coal.cn.spot.heavy_benzol_sci"
+source = "sci99_infolist"
+display_name = "重苯 榮信廠報 Heavy Benzol (卓創 coalchem 不定期, CNY/MT)"
+host = "https://coalchem.sci99.com"
+product_id = 12751
+product_name = "重苯"
+tag = "T59cf8f420bec44d69b1678b12d8bef53"
+title_regex = '山东荣信集团重苯产销动态'
+value_regex = '重苯本周最新价格(\d{4,5})元/吨'
+search_key = "荣信"
+prev_session = false
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "I"
+price_type = "producer_bulletin"
+decimals = 2
+lookback_days = 40
+initial_days = 402
+# 唯一欄（var indexTag）：山東榮信 不定期廠報（400 天 9 篇），日期取發布日
+
+[[series]]
+key = "coal.cn.spot.maleic_anhydride_sci"
+source = "sci99_infolist"
+display_name = "順酐 江浙液酐 Maleic Anhydride (卓創 ochem 日度, CNY/MT)"
+host = "https://ochem.sci99.com"
+product_id = 12702
+product_name = "顺酐"
+tag = "T6193da5c2ffe4423bef5d126b7dda9ec"
+title_regex = '顺酐市场早间提示[（(](?P<ymd>\d{8})[）)]'
+value_regex = '江浙市场主流液酐价格收于(\d{3,5})-(\d{3,5})元/吨'
+search_key = ""
+prev_session = true
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+price_type = "assessment"
+decimals = 2
+lookback_days = 10
+initial_days = 402
+# 江浙 液酐（生意社基準價為固酐口徑，預期不併）
+
+# 甲苯／二甲苯／純苯／順酐脊柱：走 COAL_SHARED（cn.spot.toluene(+_cngold)、cn.spot.mixed_xylene(+_cngold)、cn.spot.ma(+_cngold)），不在此重建。
+
+
+# ============================== 煤焦油深加工 ==============================
+
+[[series]]
+key = "coal.cn.spot.coal_tar_pitch_sci"
+source = "sci99_infolist"
+display_name = "煤瀝青 Coal Tar Pitch (卓創 coalchem 日度, CNY/MT)"
+host = "https://coalchem.sci99.com"
+product_id = 12721
+product_name = "煤沥青"
+tag = "Tf506c0f4ad5d4563a3277e065caaecf5"
+title_regex = '煤沥青市场早间提示[（(](?P<ymd>\d{8})[）)]'
+value_regex = '煤沥青市场主流成交均价为(\d{3,5})元/吨'
+search_key = ""
+prev_session = true
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+price_type = "assessment"
+decimals = 2
+lookback_days = 10
+initial_days = 402
+# 全國 主流成交均價
+
+[[series]]
+key = "coal.cn.spot.industrial_naphthalene_sci"
+source = "sci99_infolist"
+display_name = "工業萘 Industrial Naphthalene (卓創 coalchem 日度, CNY/MT)"
+host = "https://coalchem.sci99.com"
+product_id = 12692
+product_name = "工业萘"
+tag = "T3e0611ae7cd143b7a02c3ac76303f4e0"
+title_regex = '工业萘市场早间提示[（(](?P<ymd>\d{8})[）)]'
+value_regex = '工业萘市场主流成交均价为(\d{3,5})元/吨'
+search_key = ""
+prev_session = true
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+price_type = "assessment"
+decimals = 2
+lookback_days = 10
+initial_days = 402
+# 全國 主流成交均價
+
+[[series]]
+key = "coal.cn.spot.refined_naphthalene_ppi"
+source = "ppi_board"
+display_name = "精萘 Refined Naphthalene 生意社基准价 (板 14, CNY/MT)"
+board = 14
+commodity = "精萘"
+ppid = 1655
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+lookback_days = 3
+
+[[series]]
+key = "coal.cn.spot.refined_naphthalene_sci"
+source = "sci99_infolist"
+display_name = "精萘 週評 Refined Naphthalene (卓創 coalchem 週度, CNY/MT)"
+host = "https://coalchem.sci99.com"
+product_id = 12745
+product_name = "精萘"
+tag = "T2bd18c0158bd452c8761b1b394a9fbd3"
+title_regex = '精萘周评：.*?[（(](?P<y>\d{4})\d{4}-(?P<m>\d{2})(?P<d>\d{2})[）)]'
+value_regex = '主流报盘在(\d{4,5})-(\d{4,5})元/吨'
+search_key = "精萘周评"
+prev_session = false
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "W"
+price_type = "assessment"
+decimals = 2
+lookback_days = 21
+initial_days = 402
+# 週評 截至本週四收盤 主流報盤
+
+[[series]]
+key = "coal.cn.spot.beta_naphthol_sci"
+source = "sci99_infolist"
+display_name = "2-萘酚（二萘酚） 週評 2-Naphthol (卓創 coalchem 週度, CNY/MT)"
+host = "https://coalchem.sci99.com"
+product_id = 12756
+product_name = "二萘酚"
+tag = "T2afec62265664997994ac6417264b7af"
+title_regex = '2-萘酚周评：.*?[（(](?P<y>\d{4})\d{4}-(?P<m>\d{2})(?P<d>\d{2})[）)]'
+value_regex = '二萘酚主流成交价格为(\d{4,6})-(\d{4,6})元/吨'
+search_key = "周评"
+prev_session = false
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "W"
+price_type = "assessment"
+decimals = 2
+lookback_days = 21
+initial_days = 402
+# 週評 截至本週四收盤 主流成交
+
+# 苯酐：走 COAL_SHARED（cn.spot.pa + cn.spot.pa_cngold）；卓創 苯酐 summary 無數字，不建 _sci。
+
+[[series]]
+key = "coal.cn.spot.anthracene_oil_sci"
+source = "sci99_infolist"
+display_name = "蒽油 山西 Anthracene Oil (卓創 coalchem 日度, CNY/MT)"
+host = "https://coalchem.sci99.com"
+product_id = 12742
+product_name = "蒽油"
+tag = "T9a8ac487011d442e85849e361e046386"
+title_regex = '山西蒽油市场动态[（(](?P<ymd>\d{8})[）)]'
+value_regex = '山西地区蒽油市场主流(?:意向|成交)价格在(\d{3,5})-(\d{3,5})元/吨'
+search_key = "山西蒽油市场动态"
+prev_session = false
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+price_type = "assessment"
+decimals = 2
+lookback_days = 10
+initial_days = 402
+# 山西 當日 13:00-16:00 評估（同欄另有河北）
+
+[[series]]
+key = "coal.cn.spot.wash_oil_sci"
+source = "sci99_infolist"
+display_name = "洗油 山東 Wash Oil (卓創 coalchem 日度, CNY/MT)"
+host = "https://coalchem.sci99.com"
+product_id = 12754
+product_name = "洗油"
+tag = "Taf1d823e40f64931a0830b28240c47e8"
+title_regex = '山东洗油市场动态[（(](?P<ymd>\d{8})[）)]'
+value_regex = '山东地区洗油主流(?:意向|成交)价格在(\d{3,5})-(\d{3,5})元/吨'
+search_key = "山东洗油市场动态"
+prev_session = false
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+price_type = "assessment"
+decimals = 2
+lookback_days = 10
+initial_days = 402
+# 山東 當日評估
+
+[[series]]
+key = "coal.cn.spot.carbolic_oil_sci"
+source = "sci99_infolist"
+display_name = "酚油 山東 Carbolic Oil (卓創 coalchem 日度, CNY/MT)"
+host = "https://coalchem.sci99.com"
+product_id = 12762
+product_name = "酚油"
+tag = "T0142547f8fa04237be024fb61bd77274"
+title_regex = '山东酚油市场动态[（(](?P<ymd>\d{8})[）)]'
+value_regex = '山东地区酚油主流(?:意向|成交)价格在(\d{3,5})-(\d{3,5})元/吨'
+search_key = "山东酚油市场动态"
+prev_session = false
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+price_type = "assessment"
+decimals = 2
+lookback_days = 10
+initial_days = 402
+# 山東 當日評估
+
+# 粗酚 卓創（cresol 12769）三欄只有「博海不生產不報價」與開工調查，無價格 → 不建 crude_phenol_sci。
+
+[[series]]
+key = "coal.cn.spot.light_oil_sci"
+source = "sci99_infolist"
+display_name = "輕油 金源拍賣 Light Oil (卓創 coalchem 不定期, CNY/MT)"
+host = "https://coalchem.sci99.com"
+product_id = 12776
+product_name = "轻油"
+tag = "T38f6f0b0be6341458dba7f2f81b4b751"
+title_regex = '山西金源煤化科技轻油价格动态'
+value_regex = '以(\d{4,5})元/吨的价格成交'
+search_key = "金源"
+prev_session = false
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "I"
+price_type = "producer_bulletin"
+decimals = 2
+lookback_days = 40
+initial_days = 402
+# 山西文水金源 拍賣成交（不定期；博海不報價），日期取發布日
+
+
+# ============================== 甲醇及下游 ==============================
+
+# 甲醇：期貨 cn.fut.czce.methanol 與現貨脊柱 cn.spot.methanol 走 COAL_SHARED；卓創 甲醇 早間提示／價格匯總無數字 → 不建 methanol_sci。
+
+[[series]]
+key = "coal.cn.spot.methanol_cngold"
+source = "cngold_price"
+display_name = "甲醇 Methanol 金投价格网全国参考价 (jiage.cngold.org 日度, CNY/MT)"
+section = "jiachun"
+list_id = "3550"
+grade_match = "甲醇"
+daily = true
+title_match = "甲醇"
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+max_pages = 6
+lookback_days = 10
+initial_days = 402
+
+[[series]]
+key = "coal.cn.idx.nbs_methanol"
+source = "nbs_bulk_price"
+display_name = "甲醇 優等品 Methanol (NBS) 國統局旬報 流通领域重要生产资料市场价格 (旬均價, CNY/MT)"
+product = "甲醇（优等品）"
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "I"
+cap_days = 11
+price_type = "assessment"
+decimals = 1
+lookback_days = 40
+# 旬末日（上旬 10 日／中旬 20 日／下旬月底）；深史一次性 ingest --since 2022-01-01（開放式，不按月切）
+
+[[series]]
+key = "coal.cn.spot.formaldehyde_cngold"
+source = "cngold_price"
+display_name = "甲醛 Formaldehyde 金投价格网全国参考价 (jiage.cngold.org 日度, CNY/MT)"
+section = "jiaquan"
+list_id = "4373"
+grade_match = "37%"
+daily = true
+title_match = "甲醛"
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+max_pages = 6
+lookback_days = 10
+initial_days = 402
+
+[[series]]
+key = "coal.cn.spot.formaldehyde_ppi"
+source = "ppi_board"
+display_name = "甲醛 Formaldehyde 生意社基准价 (板 14, CNY/MT)"
+board = 14
+commodity = "甲醛"
+ppid = 778
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+lookback_days = 3
+
+[[series]]
+key = "coal.cn.spot.formaldehyde_sci"
+source = "sci99_infolist"
+display_name = "甲醛 山東 Formaldehyde (卓創 ochem 日度, CNY/MT)"
+host = "https://ochem.sci99.com"
+product_id = 12579
+product_name = "甲醛"
+tag = "T7d33da7ab6b24104ac2a920394a06752"
+title_regex = '国内甲醛市场小结[（(](?P<ymd>\d{8})[）)]'
+value_regex = '山东甲醛参考(\d{3,5})-(\d{3,5})元/吨'
+search_key = "国内甲醛市场小结"
+prev_session = false
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+price_type = "assessment"
+decimals = 2
+lookback_days = 10
+initial_days = 402
+# 市場快訊欄 當日小結 山東參考（早間提示無數字）
+
+[[series]]
+key = "coal.cn.spot.dme_ppi"
+source = "ppi_board"
+display_name = "二甲醚 Dimethyl Ether 生意社基准价 (板 11, CNY/MT)"
+board = 11
+commodity = "二甲醚"
+ppid = 684
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+lookback_days = 3
+
+[[series]]
+key = "coal.cn.spot.dme_sci"
+source = "sci99_infolist"
+display_name = "二甲醚 河南 Dimethyl Ether (卓創 ochem 日度, CNY/MT)"
+host = "https://ochem.sci99.com"
+product_id = 12607
+product_name = "二甲醚"
+tag = "T312d75d51eeb4639926b0b74bdb95959"
+title_regex = '河南二甲醚市场动态[（(](?P<ymd>\d{8})[）)]'
+value_regex = '二甲醚河南市场主流意向价格为(\d{3,5})-(\d{3,5})元/吨'
+search_key = "河南二甲醚市场动态"
+prev_session = false
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+price_type = "assessment"
+decimals = 2
+lookback_days = 10
+initial_days = 402
+# 市場快訊欄 河南 當日 9:00-11:30 評估
+
+[[series]]
+key = "coal.cn.spot.methylal_ppi"
+source = "ppi_board"
+display_name = "甲縮醛 Methylal 生意社基准价 (板 14, CNY/MT)"
+board = 14
+commodity = "甲缩醛"
+ppid = 1629
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+lookback_days = 3
+
+[[series]]
+key = "coal.cn.spot.methylal_sci"
+source = "sci99_infolist"
+display_name = "甲縮醛 山東 Methylal (卓創 ochem 日度, CNY/MT)"
+host = "https://ochem.sci99.com"
+product_id = 12614
+product_name = "甲缩醛"
+tag = "T81519e85e7444064b3acbd6be37f7839"
+title_regex = '山东地区甲缩醛市场动态[（(](?P<ymd>\d{8})[）)]'
+value_regex = '甲缩醛山东市场评估为(\d{3,5})-(\d{3,5})元/吨'
+search_key = "山东地区甲缩醛市场动态"
+prev_session = false
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+price_type = "assessment"
+decimals = 2
+lookback_days = 10
+initial_days = 402
+# 唯一欄（indexTag）混週評與廠報，靠 searchKey 分流
+
+[[series]]
+key = "coal.cn.spot.dcm_cngold"
+source = "cngold_price"
+display_name = "二氯甲烷 Dichloromethane 金投价格网全国参考价 (jiage.cngold.org 日度, CNY/MT)"
+section = "erlvjiawan"
+list_id = "4386"
+grade_match = "优等品"
+daily = true
+title_match = "二氯甲烷"
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+max_pages = 6
+lookback_days = 10
+initial_days = 402
+
+[[series]]
+key = "coal.cn.spot.dcm_ppi"
+source = "ppi_board"
+display_name = "二氯甲烷 Dichloromethane 生意社基准价 (板 14, CNY/MT)"
+board = 14
+commodity = "二氯甲烷"
+ppid = 939
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+lookback_days = 3
+
+[[series]]
+key = "coal.cn.spot.dcm_sci"
+source = "sci99_infolist"
+display_name = "二氯甲烷 山東散水 Dichloromethane (卓創 ochem 日度, CNY/MT)"
+host = "https://ochem.sci99.com"
+product_id = 12965
+product_name = "二氯甲烷"
+tag = "T756bbb4923514f41a117a891af2c4185"
+title_regex = '山东地区二氯甲烷市场动态[（(](?P<ymd>\d{8})[）)]'
+value_regex = '山东二氯甲烷市场散水主流成交价格在(\d{3,5})(?:-(\d{3,5}))?元/吨'
+search_key = "山东地区二氯甲烷市场动态"
+prev_session = false
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+price_type = "assessment"
+decimals = 2
+lookback_days = 10
+initial_days = 402
+# 市場快訊欄 山東 散水（早間提示無數字）；有些天只報單一價（無區間）
+
+[[series]]
+key = "coal.cn.spot.dichloropropane_sci"
+source = "sci99_infolist"
+display_name = "二氯丙烷 魯達出廠 Dichloropropane (卓創 ochem 日度, CNY/MT)"
+host = "https://ochem.sci99.com"
+product_id = 34943
+product_name = "二氯丙烷"
+tag = "T89ec8b7547f64af8abe797caa4e7c897"
+title_regex = '临淄鲁达化工精制二氯丙烷价格快报'
+value_regex = '二氯丙烷出厂价报(\d{3,5})元/吨'
+search_key = "鲁达"
+prev_session = false
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+price_type = "producer_bulletin"
+decimals = 2
+lookback_days = 10
+initial_days = 402
+# 唯一欄：臨淄魯達 精製99% 出廠價 日報，日期取發布日
+
+[[series]]
+key = "coal.cn.spot.chloroform_cngold"
+source = "cngold_price"
+display_name = "三氯甲烷 Chloroform 金投价格网全国参考价 (jiage.cngold.org 日度, CNY/MT)"
+section = "sanlvjiawan"
+list_id = "4353"
+grade_match = "优等品"
+daily = true
+title_match = "三氯甲烷"
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+max_pages = 6
+lookback_days = 10
+initial_days = 402
+
+[[series]]
+key = "coal.cn.spot.chloroform_ppi"
+source = "ppi_board"
+display_name = "三氯甲烷 Chloroform 生意社基准价 (板 14, CNY/MT)"
+board = 14
+commodity = "三氯甲烷"
+ppid = 608
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+lookback_days = 3
+
+[[series]]
+key = "coal.cn.spot.chloroform_sci"
+source = "sci99_infolist"
+display_name = "三氯甲烷 華泰廠報 Chloroform (卓創 ochem 日度, CNY/MT)"
+host = "https://ochem.sci99.com"
+product_id = 13000
+product_name = "三氯甲烷"
+tag = "T7e43ececa9d949caa323f6dc86e07961"
+title_regex = '东营华泰三氯甲烷'
+value_regex = '三氯甲烷价格报(\d{3,5})元/吨'
+search_key = "东营华泰"
+prev_session = false
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+price_type = "producer_bulletin"
+decimals = 2
+lookback_days = 10
+initial_days = 402
+# 廠報欄：東營華泰 散水 日報（週評摘要數字有誤植，不用）
+
+[[series]]
+key = "coal.cn.spot.paraformaldehyde_cngold"
+source = "cngold_price"
+display_name = "多聚甲醛 Paraformaldehyde 金投价格网全国参考价 (jiage.cngold.org 日度, CNY/MT)"
+section = "duojujiaquan"
+list_id = "4422"
+grade_match = "96%"
+daily = true
+title_match = "多聚甲醛"
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+max_pages = 6
+lookback_days = 10
+initial_days = 402
+
+[[series]]
+key = "coal.cn.spot.paraformaldehyde_sci"
+source = "sci99_infolist"
+display_name = "多聚甲醛 華北週報 Paraformaldehyde (卓創 ochem 週度, CNY/MT)"
+host = "https://ochem.sci99.com"
+product_id = 12684
+product_name = "多聚甲醛"
+tag = "Tc10cc7a4feb54f5284a06813ecac58a1"
+title_regex = '国内多聚甲醛行情动态[（(](?P<y>\d{4})\d{4}-(?P<m>\d{2})(?P<d>\d{2})[）)]'
+value_regex = '华北地区报盘参考(\d{4,5})(?:-(\d{4,5}))?元/吨'
+search_key = "行情动态"
+prev_session = false
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "W"
+price_type = "assessment"
+decimals = 2
+lookback_days = 21
+initial_days = 402
+# 週報 華北報盤（單值或區間）
+
+[[series]]
+key = "coal.cn.spot.hexamine_sci"
+source = "sci99_infolist"
+display_name = "烏洛托品 華北週報 Hexamine (卓創 ochem 週度, CNY/MT)"
+host = "https://ochem.sci99.com"
+product_id = 12642
+product_name = "乌洛托品"
+tag = "Ted6db5344bcb47f3a28b5246e0c1d974"
+title_regex = '国内乌洛托品市场动态[（(](?P<y>\d{4})\d{4}-(?P<m>\d{2})(?P<d>\d{2})[）)]'
+value_regex = '华北地区合格品参考(\d{4,5})-(\d{4,5})元/吨'
+search_key = "乌洛托品市场动态"
+prev_session = false
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "W"
+price_type = "assessment"
+decimals = 2
+lookback_days = 21
+initial_days = 402
+# 週報 華北合格品
+
+[[series]]
+key = "coal.cn.spot.pentaerythritol_sci"
+source = "sci99_infolist"
+display_name = "季戊四醇 華東95級週報 Pentaerythritol (卓創 ochem 週度, CNY/MT)"
+host = "https://ochem.sci99.com"
+product_id = 12659
+product_name = "季戊四醇"
+tag = "T03cb9b56cf704f4b9aae6a98caa3f6dd"
+title_regex = '本周国内季戊四醇市场小结'
+value_regex = '95级季戊四醇报盘价格在(\d{4,6})-(\d{4,6})元/吨'
+search_key = "季戊四醇市场小结"
+prev_session = false
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "W"
+price_type = "assessment"
+decimals = 2
+lookback_days = 21
+initial_days = 402
+# 週小結 華東 95 級（標題日期格式不一，取發布日）
+
+
+# ============================== 炭黑及原料 ==============================
+
+[[series]]
+key = "coal.cn.spot.carbon_black_cngold"
+source = "cngold_price"
+display_name = "炭黑 N220 Carbon Black 金投价格网全国参考价 (jiage.cngold.org 日度, CNY/MT)"
+section = "tanhei"
+list_id = "4351"
+grade_match = "N220"
+daily = true
+title_match = "炭黑"
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+max_pages = 6
+lookback_days = 10
+initial_days = 402
+
+[[series]]
+key = "coal.cn.spot.carbon_black_ppi"
+source = "ppi_board"
+display_name = "炭黑 Carbon Black 生意社基准价 (板 14, CNY/MT)"
+board = 14
+commodity = "炭黑"
+ppid = 964
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+lookback_days = 3
+
+[[series]]
+key = "coal.cn.spot.carbon_black_sci"
+source = "sci99_infolist"
+display_name = "炭黑 山東N330 Carbon Black (卓創 rubber 日度, CNY/MT)"
+host = "https://rubber.sci99.com"
+product_id = 12969
+product_name = "炭黑"
+tag = "Taab39839baba4c38a392155f935e4663"
+title_regex = '炭黑市场早间提示[（(](?P<ymd>\d{8})[）)]'
+value_regex = 'N330价格运行区间为(\d{3,5})-(\d{3,5})元/吨'
+search_key = ""
+prev_session = true
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+price_type = "assessment"
+decimals = 2
+lookback_days = 10
+initial_days = 402
+# 山東 N330（金投為 N220，預期不併）
+
+# 蒽油／高溫煤焦油：同 煤焦油深加工 的序列，重複列於此分頁，不重建。
+
+# total coal.* series: 58
+
+# ================================================== S2 補充（2026-09-06）：電石
+# 電石（碳化鈣）— 煤化工書擁有（氯鹼書日後以 shared 引用）。生意社基准价 板 14 ppid 640；
+# 金投 dianshi／list 4354，表列「电石 | 品级:一级品;发气量(20℃、101.3KPa)/(L/kg)≥:280 | 2550.00 | （元/吨）」。
+[[series]]
+key = "coal.cn.spot.calcium_carbide"
+source = "ppi_board"
+display_name = "電石 Calcium Carbide 生意社基准价 (板 14, CNY/MT)"
+board = 14
+commodity = "电石"
+ppid = 640
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+lookback_days = 3
+
+[[series]]
+key = "coal.cn.spot.calcium_carbide_cngold"
+source = "cngold_price"
+display_name = "電石 Calcium Carbide 一級品 金投价格网全国参考价 (jiage.cngold.org 日度, CNY/MT)"
+section = "dianshi"
+list_id = "4354"
+grade_match = "一级品"
+daily = true
+title_match = "今日电石"
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+max_pages = 6
+lookback_days = 10
+initial_days = 402
+
+# ---------------- World Bank Pink Sheet 煤炭 (worldbank_pinksheet, S1d) ----------------
+# 從 feedstock.toml 移入並改名 intl.wb.coal_australia/coal_south_africa -> coal.intl.wb.*
+# （2026-09-06）：這兩個 World Bank 月度序列本屬煤炭書範疇，主線目錄不再擁有。舊鍵已於
+# 2026-09-06（run 897）成功抓過一次資料——DB 內舊鍵 (intl.wb.coal_australia /
+# intl.wb.coal_south_africa) 已有歷史，改名後的新鍵會在下一次 ingest 重新抓一次完整檔案
+# （World Bank 一次下載全表，約 800 列，成本低），與舊鍵的資料不會自動搬遷。皆為 USD/MT
+# native（無需 FX join）；books.coalchem.VIEW.usd_native 標記這兩鍵，CNY 由 as-of USDCNY
+# 反推（export.build_book_catalog 的 usd_native 分支）。
+[[series]]
+key = "coal.intl.wb.coal_australia"
+source = "worldbank_pinksheet"
+display_name = "煤炭 Coal Australian (World Bank 月度, USD/MT)"
+url = "https://thedocs.worldbank.org/en/doc/74e8be41ceb20fa0da750cda2f6b9e4e-0050012026/related/CMO-Historical-Data-Monthly.xlsx"
+column = "Coal, Australian"
+unit = "USD/MT"
+currency = "USD"
+tz = "UTC"
+frequency = "M"
+decimals = 2
+lookback_days = 70
+
+[[series]]
+key = "coal.intl.wb.coal_south_africa"
+source = "worldbank_pinksheet"
+display_name = "煤炭 Coal South African (World Bank 月度, USD/MT)"
+url = "https://thedocs.worldbank.org/en/doc/74e8be41ceb20fa0da750cda2f6b9e4e-0050012026/related/CMO-Historical-Data-Monthly.xlsx"
+column = "Coal, South African **"
+unit = "USD/MT"
+currency = "USD"
+tz = "UTC"
+frequency = "M"
+decimals = 2
+lookback_days = 70

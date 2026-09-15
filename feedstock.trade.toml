@@ -1,0 +1,499 @@
+# Feedstock 進出口分析模組（與主線價格序列分離 — 使用者 2026-08-27 指示）
+#
+# 範圍：以海關申報數據為基礎的單價分析，目前為 NP/LAB 產業鏈（HS 381700）。
+# 方法論（使用者交易實務）：
+#   1. 出口申報為主；找對 HS CODE 再查。
+#   2. 只取 >=20 噸流量——小量是樣品/誤報，單價是雜訊。
+#   3. 一律【同年同月】比較（v_lab_monthly view 已固化此紀律）。
+#   4. 價差過大 = 不同產品（同稅號可能混 LAB 與 HAB），不是撿到便宜。
+#
+# 現期角色（2026-08-27 重整後）：
+#   菲律賓進口 = 亞洲買方依據（申報最新，至 2026-05）
+#   台灣出口   = 亞洲賣方依據（鏡像法，全球自台灣進口；台灣非 Comtrade 申報方）
+#   印尼出口   = 亞洲賣方依據（直接申報 FOB，至 2026-05）
+#   沙烏地出口 = 中東依據（至 2026-04）
+#   西班牙出口 = 歐洲依據（資料稀，僅 2017 有重量欄，實質備而不用）
+#
+# 2026-08-27 變更（使用者指示「沒有更新的資料沒有用」）：
+#   移除 cn.trade.lab_import / cn.trade.lab_export（年度制，停在 2024，無時效）。
+#   移除 vn.trade.lab_import（越南 2024 起停報，僅剩 2016-2023 舊資料）。
+#   移除 kr.trade.lab_export（韓國自身出口申報停在 2025-12，查無 2026 逐月資料）。
+#     — 註：韓國 2016-2025 的 120 個月出口史仍留存 DB（bitemporal，僅 active=0），
+#       隨時可還原；若需 2026 韓國訊號，可另建鏡像序列（partner=410，進口方 CIF 口徑）。
+# NP（正構烷烴）海關序列為未來擴充（HS 歸類分散於 2710.19/2901.10，需先驗證口徑）。
+
+# ---- 亞洲買方依據：菲律賓進口（申報最新）
+[[series]]
+key = "ph.trade.lab_import"
+source = "comtrade"
+display_name = "烷基苯 LAB 菲律賓進口單價 (海關月度)"
+reporter = 608
+hs = "381700"
+flow = "import"
+freq = "M"
+min_shipment_kg = 20000
+unit = "USD/MT"
+currency = "USD"
+tz = "Asia/Manila"
+frequency = "M"
+decimals = 2
+lookback_days = 200
+
+# ---- 亞洲賣方依據：台灣出口（鏡像法）
+# 台灣不是 UN Comtrade 申報方，只以夥伴碼 490（Other Asia, nes）出現在他國申報中。
+# 固定 partner=490、flow=import，抓「全球各國自台灣進口」的申報，加權其 CIF 單價作為
+# 台灣出口的代理價。口徑為進口方 CIF（略高於真實 FOB 出口價），解讀時須留意。
+[[series]]
+key = "tw.trade.lab_export"
+source = "comtrade"
+display_name = "烷基苯 LAB 台灣出口單價 (海關鏡像·CIF)"
+partner = 490
+hs = "381700"
+flow = "import"
+freq = "M"
+min_shipment_kg = 20000
+unit = "USD/MT"
+currency = "USD"
+tz = "Asia/Taipei"
+frequency = "M"
+decimals = 2
+lookback_days = 200
+
+# 台灣鏡像的「乾淨比較層」：region=asia 只加權亞洲進口國。上面全量序列是原始海關記錄
+# （含歐美長程流）；本序列排掉物流結構不同的長程流（歐洲 ISO tank 含租罐費、CIF 不可比），
+# 得到與其他亞洲視角同基礎的 CIF。2026-05：全量 2,263 → 亞洲 2,604（甩掉瓜地馬拉低價大單）。
+[[series]]
+key = "tw.trade.lab_export_asia"
+source = "comtrade"
+display_name = "烷基苯 LAB 台灣出口單價 (亞洲鏡像·乾淨層)"
+partner = 490
+region = "asia"
+hs = "381700"
+flow = "import"
+freq = "M"
+min_shipment_kg = 20000
+unit = "USD/MT"
+currency = "USD"
+tz = "Asia/Taipei"
+frequency = "M"
+decimals = 2
+lookback_days = 200
+
+# ---- 韓國鏡像（2026-08-27 救回）
+# 韓國自身出口申報停在 2025-12（見上方 kr.trade.lab_export，已停用存檔）。改用鏡像法
+# （全球自韓國進口 partner=410）取得當期資料；同樣提供全量（原始記錄）＋亞洲乾淨層兩條。
+# 2026-05 亞洲鏡像 = 2,466（印度+印尼），與菲律賓 2,389、台灣亞洲 2,604 同帶互證。
+[[series]]
+key = "kr.trade.lab_mirror"
+source = "comtrade"
+display_name = "烷基苯 LAB 韓國出口單價 (海關鏡像·CIF·全量)"
+partner = 410
+hs = "381700"
+flow = "import"
+freq = "M"
+min_shipment_kg = 20000
+unit = "USD/MT"
+currency = "USD"
+tz = "Asia/Seoul"
+frequency = "M"
+decimals = 2
+lookback_days = 200
+
+[[series]]
+key = "kr.trade.lab_mirror_asia"
+source = "comtrade"
+display_name = "烷基苯 LAB 韓國出口單價 (亞洲鏡像·乾淨層)"
+partner = 410
+region = "asia"
+hs = "381700"
+flow = "import"
+freq = "M"
+min_shipment_kg = 20000
+unit = "USD/MT"
+currency = "USD"
+tz = "Asia/Seoul"
+frequency = "M"
+decimals = 2
+lookback_days = 200
+
+# ---- 亞洲賣方依據：印尼出口（直接申報 FOB）
+[[series]]
+key = "id.trade.lab_export"
+source = "comtrade"
+display_name = "烷基苯 LAB 印尼出口單價 (海關月度)"
+reporter = 360
+hs = "381700"
+flow = "export"
+freq = "M"
+min_shipment_kg = 20000
+unit = "USD/MT"
+currency = "USD"
+tz = "Asia/Jakarta"
+frequency = "M"
+decimals = 2
+lookback_days = 200
+
+# ---- 中東依據：沙烏地出口
+[[series]]
+key = "sa.trade.lab_export"
+source = "comtrade"
+display_name = "烷基苯 LAB 沙烏地出口單價 (海關)"
+reporter = 682
+hs = "381700"
+flow = "export"
+freq = "M"
+min_shipment_kg = 20000
+unit = "USD/MT"
+currency = "USD"
+tz = "Asia/Riyadh"
+frequency = "M"
+decimals = 2
+lookback_days = 200
+
+# ---- 歐洲依據：西班牙出口（資料稀，備而不用）
+[[series]]
+key = "es.trade.lab_export"
+source = "comtrade"
+display_name = "烷基苯 LAB 西班牙出口單價 (海關月度)"
+reporter = 724
+hs = "381700"
+flow = "export"
+freq = "M"
+min_shipment_kg = 20000
+unit = "USD/MT"
+currency = "USD"
+tz = "Europe/Madrid"
+frequency = "M"
+decimals = 2
+lookback_days = 200
+
+# ---- 亞洲賣方依據：泰國出口（直接申報 FOB，大出口國）
+# 泰國是 LAB 主要出口國之一（2026 月出口 5,600–9,200 噸），主銷印度、越南、韓國。
+# 直接申報 FOB，不需鏡像；destinations 皆亞洲、口徑乾淨，故不套 region 濾鏡。
+[[series]]
+key = "th.trade.lab_export"
+source = "comtrade"
+display_name = "烷基苯 LAB 泰國出口單價 (海關月度·FOB)"
+reporter = 764
+hs = "381700"
+flow = "export"
+freq = "M"
+min_shipment_kg = 20000
+unit = "USD/MT"
+currency = "USD"
+tz = "Asia/Bangkok"
+frequency = "M"
+decimals = 2
+lookback_days = 200
+
+# ================================ 日本關東/關西 LAB 進口（e-Stat 税関別，關別 CIF·JPY）
+# Comtrade 只給日本全國；財務省貿易統計（e-Stat）有「關別」細分，能分關東/關西。
+# 免金鑰檔案下載；statInfId 靠瀏覽器 harvest 後 pin 在此（過去年份 ID 穩定，當年 ID 每
+# 月更新需重抓——見 estat_customs.py）。值為 JPY/MT（native 千円口徑，不與 USD 序列混）。
+# HAB 提醒：偏貴的小流量是變壓器油級 HAB，非商品 LAB——用來源國分列讀，別盲目加總。
+# 關東 = 東京 + 橫濱；關西 = 大阪 + 神戶（見 v_jp_lab_regional 加權合成）。
+
+[[series]]
+key = "jp.trade.lab_import_tokyo"
+source = "estat_customs"
+display_name = "烷基苯 LAB 日本東京關進口單價 (e-Stat 關別·JPY/MT)"
+port = "tokyo"
+hs = ["381700000", "381700100"]
+min_shipment_kg = 20000
+unit = "JPY/MT"
+currency = "JPY"
+tz = "Asia/Tokyo"
+frequency = "M"
+decimals = 0
+lookback_days = 400
+ids = { 2016 = "000031528207", 2017 = "000031670395", 2018 = "000031792231", 2019 = "000031907525", 2020 = "000032045767", 2021 = "000032255090", 2022 = "000040117797", 2023 = "000040223585", 2024 = "000040369209", 2025 = "000040425222", 2026 = "000040479483" }
+
+[[series]]
+key = "jp.trade.lab_import_yokohama"
+source = "estat_customs"
+display_name = "烷基苯 LAB 日本橫濱關進口單價 (e-Stat 關別·JPY/MT)"
+port = "yokohama"
+hs = ["381700000", "381700100"]
+min_shipment_kg = 20000
+unit = "JPY/MT"
+currency = "JPY"
+tz = "Asia/Tokyo"
+frequency = "M"
+decimals = 0
+lookback_days = 400
+ids = { 2016 = "000031528210", 2017 = "000031670398", 2018 = "000031792234", 2019 = "000031907528", 2020 = "000032045770", 2021 = "000032255093", 2022 = "000040117800", 2023 = "000040223588", 2024 = "000040369212", 2025 = "000040425225", 2026 = "000040479486" }
+
+[[series]]
+key = "jp.trade.lab_import_osaka"
+source = "estat_customs"
+display_name = "烷基苯 LAB 日本大阪關進口單價 (e-Stat 關別·JPY/MT)"
+port = "osaka"
+hs = ["381700000", "381700100"]
+min_shipment_kg = 20000
+unit = "JPY/MT"
+currency = "JPY"
+tz = "Asia/Tokyo"
+frequency = "M"
+decimals = 0
+lookback_days = 400
+ids = { 2016 = "000031528214", 2017 = "000031670402", 2018 = "000031792238", 2019 = "000031907532", 2020 = "000032045774", 2021 = "000032255097", 2022 = "000040117804", 2023 = "000040223592", 2024 = "000040369216", 2025 = "000040425229", 2026 = "000040479490" }
+
+[[series]]
+key = "jp.trade.lab_import_kobe"
+source = "estat_customs"
+display_name = "烷基苯 LAB 日本神戶關進口單價 (e-Stat 關別·JPY/MT)"
+port = "kobe"
+hs = ["381700000", "381700100"]
+min_shipment_kg = 20000
+unit = "JPY/MT"
+currency = "JPY"
+tz = "Asia/Tokyo"
+frequency = "M"
+decimals = 0
+lookback_days = 400
+ids = { 2016 = "000031528212", 2017 = "000031670400", 2018 = "000031792236", 2019 = "000031907530", 2020 = "000032045772", 2021 = "000032255095", 2022 = "000040117802", 2023 = "000040223590", 2024 = "000040369214", 2025 = "000040425227", 2026 = "000040479488" }
+
+# ---- 亞洲需求：馬來西亞進口（直接申報 CIF，純進口國）
+# 馬來西亞主要向台灣/韓國進口 LAB，自身無合格出口量。直接申報 CIF；貨源皆亞洲短程，
+# 無歐洲 ISO tank 污染問題，故與菲律賓一樣不套 region 濾鏡。
+[[series]]
+key = "my.trade.lab_import"
+source = "comtrade"
+display_name = "烷基苯 LAB 馬來西亞進口單價 (海關月度·CIF)"
+reporter = 458
+hs = "381700"
+flow = "import"
+freq = "M"
+min_shipment_kg = 20000
+unit = "USD/MT"
+currency = "USD"
+tz = "Asia/Kuala_Lumpur"
+frequency = "M"
+decimals = 2
+lookback_days = 200
+
+# ================================================== 韓國關稅廳 HSK-10 (tradedata.go.kr)
+# 匿名 JSON API，月度自 2000-01。10 位碼把 UN HS6 的籃子碼拆乾淨：MTBE/三甘醇/丙烯酸
+# 丁酯/航煤/正構烷烴都有專屬碼。流向選有量的一側（2024 實測見各註）；出口=FOB、進口=CIF。
+# 乙烯出口 2024-01 實測 $832/MT ≈ CFR NEA ✓。
+
+# 乙烯：韓國是東北亞最大出口國（2024 全年 185 萬噸 @ $834），FOB ≈ CFR NEA 水準。
+[[series]]
+key = "kr.customs.ethylene_export"
+source = "krcustoms"
+display_name = "乙烯 韓國出口單價 (關稅廳 HSK 月度·FOB, ≈CFR NEA)"
+hsk = "2901210000"
+flow = "export"
+min_month_mt = 1000
+unit = "USD/MT"
+currency = "USD"
+tz = "Asia/Seoul"
+frequency = "M"
+decimals = 2
+lookback_days = 200
+
+# 純苯（苯 2902.20 在 HS6 已是苯專屬碼，無籃子污染；韓碼 10 位為單葉 2902200000）。
+# 韓國是全球最大苯出口國（~31% 份額）：2024 出口 303 萬噸 @ 均 $991、月 $897–1069，
+# 出口:進口 = 34:1，故 flow=export（=FOB 韓國）明確，≈CFR 中國/亞洲苯基準。用於芳烴段
+# 純苯 China spot（生意社 cn.spot.benzene）旁的離岸 vantage，比照乙烯/航煤韓 FOB。
+[[series]]
+key = "kr.customs.benzene_export"
+source = "krcustoms"
+display_name = "純苯 韓國出口單價 (關稅廳 HSK 月度·FOB, ≈CFR 中國)"
+hsk = "2902200000"
+flow = "export"
+min_month_mt = 1000
+unit = "USD/MT"
+currency = "USD"
+tz = "Asia/Seoul"
+frequency = "M"
+decimals = 2
+lookback_days = 200
+
+# MTBE 專屬碼（UN HS6 2909.19 是雜醚籃子；韓碼把 MTBE 單獨拆出）。2024-03 實測 $930。
+# flow=auto：韓國 2025-10 由出口國翻成進口國（2026 年進口 1.8-2.5 萬噸/月），
+# 固定單邊會斷線；每月自動取噸位大的一邊，value_raw 記錄取邊。
+[[series]]
+key = "kr.customs.mtbe"
+source = "krcustoms"
+display_name = "MTBE 韓國海關單價 (關稅廳 HSK 月度·出口/進口自動取大邊)"
+hsk = "2909192000"
+flow = "auto"
+min_month_mt = 500
+unit = "USD/MT"
+currency = "USD"
+tz = "Asia/Seoul"
+frequency = "M"
+decimals = 2
+lookback_days = 200
+
+# 間二甲苯：韓國 2000-2024 進口 1-1.5 萬噸/年（主要自日本）、2025 起兩向歸零（退出
+# 該市場）——此序列是 2000-2024 的深史；活水另見 jp.trade.mx_export（日本出口，月度）。
+[[series]]
+key = "kr.customs.mx_import"
+source = "krcustoms"
+display_name = "間二甲苯 韓國進口單價 (關稅廳 HSK 月度·CIF, 2000-2024 深史)"
+hsk = "2902420000"
+flow = "import"
+min_month_mt = 200
+unit = "USD/MT"
+currency = "USD"
+tz = "Asia/Seoul"
+frequency = "M"
+decimals = 2
+lookback_days = 200
+
+# 三甘醇專屬碼（UN HS6 2909.49 被 DPG/苯氧乙醇拉高 15-25%；韓碼乾淨）。
+# 出口僅 25t/年、進口 4,636t/年，走進口。2024 實測 $1,365，正中 TEG 行情。
+[[series]]
+key = "kr.customs.teg_import"
+source = "krcustoms"
+display_name = "三甘醇 TEG 韓國進口單價 (關稅廳 HSK 月度·CIF)"
+hsk = "2909491000"
+flow = "import"
+min_month_mt = 100
+unit = "USD/MT"
+currency = "USD"
+tz = "Asia/Seoul"
+frequency = "M"
+decimals = 2
+lookback_days = 200
+
+# 丙烯酸丁酯專屬碼（UN HS6 2916.12 是丙烯酸酯籃子，報告國不同水位差 75%；韓碼單拆）。
+# 進口 2.8 萬噸/年 @ $1,224（主要自中國），量大於出口，走進口 CIF。
+[[series]]
+key = "kr.customs.ba_import"
+source = "krcustoms"
+display_name = "丙烯酸丁酯 韓國進口單價 (關稅廳 HSK 月度·CIF)"
+hsk = "2916123000"
+flow = "import"
+min_month_mt = 500
+unit = "USD/MT"
+currency = "USD"
+tz = "Asia/Seoul"
+frequency = "M"
+decimals = 2
+lookback_days = 200
+
+# 癸二酸複合體（癸二酸+鹽+酯含 DOS；中國掌握全球 ~90% 蓖麻油鏈供給）。
+# 韓國進口 2,512t/年 @ $3,911 正中 DOS 行情；月量薄（~200t），門檻 50t。
+[[series]]
+key = "kr.customs.dos_import"
+source = "krcustoms"
+display_name = "癸二酸酯(DOS族) 韓國進口單價 (關稅廳 HSK 月度·CIF)"
+hsk = "2917132000"
+flow = "import"
+min_month_mt = 50
+unit = "USD/MT"
+currency = "USD"
+tz = "Asia/Seoul"
+frequency = "M"
+decimals = 2
+lookback_days = 200
+
+# 航空煤油（煤油型 Jet fuel 專屬碼；UN HS6 2710.19 與柴油/燃料油全混不可用）。
+# 韓國出口 1,174 萬噸/年 @ $764——亞洲最大航煤出口國之一，FOB 韓國 ≈ 區域基準。
+[[series]]
+key = "kr.customs.jet_export"
+source = "krcustoms"
+display_name = "航空煤油 韓國出口單價 (關稅廳 HSK 月度·FOB, ≈區域基準)"
+hsk = "2710192020"
+flow = "export"
+min_month_mt = 10000
+unit = "USD/MT"
+currency = "USD"
+tz = "Asia/Seoul"
+frequency = "M"
+decimals = 2
+lookback_days = 200
+
+# 正構烷烴（n-paraffin 專屬碼——意外發現，液蠟家族的免費深史！）。
+# 韓國出口 4.8 萬噸/年 @ $1,104，與中國域內液蠟 8,480 CNY≈$1,260 同水位（FOB 略低合理）。
+[[series]]
+key = "kr.customs.nparaffin_export"
+source = "krcustoms"
+display_name = "正構烷烴 n-paraffin 韓國出口單價 (關稅廳 HSK 月度·FOB)"
+hsk = "2710192030"
+flow = "export"
+min_month_mt = 500
+unit = "USD/MT"
+currency = "USD"
+tz = "Asia/Seoul"
+frequency = "M"
+decimals = 2
+lookback_days = 200
+
+# ---- 間二甲苯活水：日本出口（韓國 2025 起退出，日本仍是東北亞主力出口國）
+# UN Comtrade 月度，HS 2902.42 間二甲苯專屬碼。2024 全年 3.16 萬噸 @ $1,003，
+# 97% 流向韓國+中國，等同兩條雙邊長約的加權價——量薄但內部一致。
+[[series]]
+key = "jp.trade.mx_export"
+source = "comtrade"
+display_name = "間二甲苯 日本出口單價 (海關月度·FOB)"
+reporter = 392
+hs = "290242"
+flow = "export"
+freq = "M"
+min_shipment_kg = 20000
+unit = "USD/MT"
+currency = "USD"
+tz = "Asia/Tokyo"
+frequency = "M"
+decimals = 2
+lookback_days = 200
+
+# ---- 液蠟·重蠟/白油（韓國 HSK 2710197320 유동파라핀 liquid paraffin）
+# 補中國廠家重蠟快訊(只有近期)的深史骨幹。輕蠟另見 kr.customs.nparaffin_export(2710192030)。
+# 日本 e-Stat 271019142(輕,≥95%直鏈)/271019193(重) 更精準但需 harvest statInfId，留待後續。
+[[series]]
+key = "kr.customs.liquid_paraffin_export"
+source = "krcustoms"
+display_name = "液蠟·重蠟/白油 韓國出口單價 (HSK 2710197320 유동파라핀, 月度·FOB)"
+hsk = "2710197320"
+flow = "export"
+min_month_mt = 200
+unit = "USD/MT"
+currency = "USD"
+tz = "Asia/Seoul"
+frequency = "M"
+decimals = 2
+lookback_days = 200
+
+# ================================ 日本 e-Stat 品別国別表：液蠟輕/重蠟分碼（HS-9 精準拆分）
+# 全國品別国別表（非關別），9 位 HS 乾淨拆輕/重——韓/台 HSK/CCC 無此細分。
+# 271019142 = Normal paraffins(≥95%直鏈)=輕蠟/LAB原料；271019193 = Liquid paraffin=重蠟/白油。
+# 日本為進口方（高純度特殊品，量薄），單價為 CIF·JPY/MT，明顯高於韓國大宗 FOB。兩碼在同一
+# 「5部 25-27類」輸入檔（一個 statInfId/年，共用下載）。深史各年 statInfId 已 harvest 完成
+# （2010-2025 = 年計「1-12月確定」檔 + 2026 = 最新月度 YTD 速報；兩碼都存在於每一年）。
+# harvest 法（免登入、非 JS-gated）：datalist 頁 toukei=00350300&tstat=000001013141(貿易統計_
+# 全国分)&tclass1=000001013180(品別国別表)&tclass2=000001013182(輸入)&year=YYYY0&month=24101212，
+# 解析各部標題→其 fileKind=1(CSV)的 statInfId，取「５部 25-27類」那筆。逐年可自動化重採。
+[[series]]
+key = "jp.trade.nparaffin_light"
+source = "estat_hinbetsu"
+display_name = "液蠟·輕蠟(≥95%直鏈) 日本進口單價 (e-Stat 品別国別表 271019142·JPY/MT·CIF)"
+hs = "271019142"
+flow = "import"
+min_shipment_kg = 20000
+unit = "JPY/MT"
+currency = "JPY"
+tz = "Asia/Tokyo"
+frequency = "M"
+decimals = 0
+lookback_days = 400
+ids = { 2010 = "000008622891", 2011 = "000032242228", 2012 = "000018862140", 2013 = "000032241373", 2014 = "000028156967", 2015 = "000031362165", 2016 = "000031528638", 2017 = "000031670680", 2018 = "000031792516", 2019 = "000031907294", 2020 = "000032046062", 2021 = "000032254740", 2022 = "000040117447", 2023 = "000040223235", 2024 = "000040368859", 2025 = "000040424872", 2026 = "000040494488" }
+
+[[series]]
+key = "jp.trade.nparaffin_heavy"
+source = "estat_hinbetsu"
+display_name = "液蠟·重蠟(liquid paraffin) 日本進口單價 (e-Stat 品別国別表 271019193·JPY/MT·CIF)"
+hs = "271019193"
+flow = "import"
+min_shipment_kg = 20000
+unit = "JPY/MT"
+currency = "JPY"
+tz = "Asia/Tokyo"
+frequency = "M"
+decimals = 0
+lookback_days = 400
+ids = { 2010 = "000008622891", 2011 = "000032242228", 2012 = "000018862140", 2013 = "000032241373", 2014 = "000028156967", 2015 = "000031362165", 2016 = "000031528638", 2017 = "000031670680", 2018 = "000031792516", 2019 = "000031907294", 2020 = "000032046062", 2021 = "000032254740", 2022 = "000040117447", 2023 = "000040223235", 2024 = "000040368859", 2025 = "000040424872", 2026 = "000040494488" }

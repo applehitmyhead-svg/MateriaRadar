@@ -1,0 +1,4511 @@
+# Feedstock series registry.
+#
+# Adding a feed that matches a shape we already read is a config change, not a code change:
+# copy a block, change the commodity/product/symbol. `feedstock doctor` validates it and
+# `ingest --dry-run` shows what would change before anything is written.
+#
+# Sources in v1:
+#   ppi_board   100ppi 生意社 daily sector boards (free, anonymous)  — Chinese spot
+#   czce_daily  CZCE 郑商所 daily settlement .txt (free, official)   — Chinese futures
+#   yahoo_chart Yahoo Finance chart API (free, no key)              — intl benchmarks
+
+[settings]
+user_agent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Safari/537.36"
+timeout_seconds = 30
+max_attempts = 3
+incremental_source_timeout_seconds = 300
+first_pass_timeout_seconds = 10
+first_pass_source_timeout_seconds = 60
+
+# Hosts whose TLS chain fails Python 3.13+'s RFC 5280 conformance checks (VERIFY_X509_STRICT,
+# on by default since 3.13). MOEA's certificate omits the Subject Key Identifier extension;
+# curl and browsers accept it. Listing a host here relaxes ONLY that conformance check —
+# certificate validity, chain of trust, expiry and hostname verification stay fully enforced.
+relaxed_tls_hosts = ["www2.moeaea.gov.tw", "vipmbr.cpc.com.tw", "www.cpc.com.tw"]
+
+# ============================================================ 化工 board (14)
+# The MEK chain and the solvents/aromatics that price against it.
+
+# ppi_board spot series are GENERATED — see feedstock.generated.toml
+# (scripts/gen_series_config.py keeps their keys stable).
+
+[[series]]
+key = "cn.fut.czce.methanol"
+source = "czce_daily"
+display_name = "甲醇期货 MA 结算价 (CZCE)"
+product = "MA"
+field = "settle"
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+lookback_days = 3
+initial_days = 10
+
+
+
+[[series]]
+key = "cn.fut.czce.pta"
+source = "czce_daily"
+display_name = "PTA 期货 TA 结算价 (CZCE)"
+product = "TA"
+field = "settle"
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+lookback_days = 3
+initial_days = 10
+
+# ====================================================== international benchmarks
+# Free, no key, no challenge. The Asian Dubai benchmark comes later via MOEA/Opinet.
+
+
+
+[[series]]
+key = "intl.fut.brent"
+source = "yahoo_chart"
+display_name = "Brent 原油期货 (ICE, BZ=F)"
+symbol = "BZ=F"
+field = "close"
+unit = "USD/bbl"
+currency = "USD"
+quantity_unit = "bbl"
+tz = "America/New_York"
+frequency = "B"
+decimals = 4
+
+
+
+[[series]]
+key = "intl.fut.wti"
+source = "yahoo_chart"
+display_name = "WTI 原油期货 (NYMEX, CL=F)"
+symbol = "CL=F"
+field = "close"
+unit = "USD/bbl"
+currency = "USD"
+quantity_unit = "bbl"
+tz = "America/New_York"
+frequency = "B"
+decimals = 4
+
+
+
+[[series]]
+key = "intl.fut.gasoil"
+source = "yahoo_chart"
+display_name = "ULSD 柴油期货 (NYMEX, HO=F)"
+symbol = "HO=F"
+field = "close"
+unit = "USD/gal"
+currency = "USD"
+tz = "America/New_York"
+frequency = "B"
+decimals = 4
+
+# 美元兌日圓匯率 (JPY per USD)。用來把日本 e-Stat 關別 LAB 的 native 千円口徑換算成
+# USD/MT，供 v_jp_lab_regional_usd 與其他美元序列同尺度比較。
+[[series]]
+key = "intl.fx.usdjpy"
+source = "yahoo_chart"
+display_name = "美元兌日圓 USD/JPY (Yahoo, JPY=X)"
+symbol = "JPY=X"
+field = "close"
+unit = "JPY/USD"
+currency = "JPY"
+tz = "America/New_York"
+frequency = "B"
+decimals = 4
+# FX 24h 交易，Yahoo 常對當日回一根臨時 bar 與正式 bar 撞期；取後者（隔日修正）。
+on_duplicate = "last_wins"
+
+# 美元兌人民幣 (CNY per USD)。用來把主線中國現貨（CNY/MT，非期貨）以當日匯率換算成
+# USD/MT，供 v_spot_usd 與國際基準同尺度比較。
+[[series]]
+key = "intl.fx.usdcny"
+source = "yahoo_chart"
+display_name = "美元兌人民幣 USD/CNY (Yahoo, CNY=X)"
+symbol = "CNY=X"
+field = "close"
+unit = "CNY/USD"
+currency = "CNY"
+tz = "America/New_York"
+frequency = "B"
+decimals = 4
+on_duplicate = "last_wins"
+
+# 美元兌馬幣 (MYR per USD)。用來把馬來 MPOB 官方棕榈油日度價（RM/MT）換算成 USD/MT，供
+# 油脂化工目錄與國際產地 FOB 同尺度比較。
+[[series]]
+key = "intl.fx.usdmyr"
+source = "yahoo_chart"
+display_name = "美元兌馬幣 USD/MYR (Yahoo, MYR=X)"
+symbol = "MYR=X"
+field = "close"
+unit = "MYR/USD"
+currency = "MYR"
+tz = "America/New_York"
+frequency = "B"
+decimals = 4
+on_duplicate = "last_wins"
+
+# 煤油／航空煤油（國際基準）。EIA 美灣 kerosene-type jet fuel 現貨，經 FRED 免金鑰 CSV 取得
+# （DJFUELUSGULF，USD/gal，日度自 1990）。國際上 kerosene = 航煤同一餾分，故此序列同時作為
+# 「煤油」與「國際航空煤油」的參考；域內航煤另見 cn.spot.jet_kerosene（鋼聯 CNY）。
+[[series]]
+key = "intl.spot.kerosene"
+source = "fred_csv"
+display_name = "煤油／航空煤油 (國際, EIA 美灣 kerosene-type jet fuel)"
+fred_id = "DJFUELUSGULF"
+unit = "USD/gal"
+currency = "USD"
+tz = "America/New_York"
+frequency = "B"
+decimals = 4
+
+# 航空燃油 JET A-1（台灣中油官方牌價）。cp.aspx?n=94 的歷史表 iframe（一次 GET 取全表，
+# 逐次調價一列，回溯 1997-12）。取「國際線」欄＝免稅、USD/公升、進口平價，與區域航煤 marker
+# 可比（國內線為含稅 TWD/公升，另一 column）。USD-native，僅密度換算 USD/MT（×1252.87，
+# 同 EIA 美灣航煤之 0.798 kg/L 基準）。調價為事件式（多為每月 1 日、但中油何時調何時動），
+# 故 obs_date=調價日期、point_key=''，目錄以最近有效價向前填補為現行牌價。
+[[series]]
+key = "tw.spot.jet_kerosene_cpc"
+source = "cpc_price"
+display_name = "航空燃油 JET A-1 台灣中油國際線牌價 (官方調價·USD/公升)"
+column = "international"
+unit = "USD/L"
+currency = "USD"
+tz = "Asia/Taipei"
+# 中油每月調一次牌價（DB 每月一筆），2026-09-05 由 D 改 M：分頁的月頻 31 天延續才會生效，
+# 且本序列改由「更新當月價格」刷新（一次 GET 取全表，成本不變）。
+frequency = "M"
+decimals = 4
+lookback_days = 45
+initial_days = 11000
+
+# ================================================== SHFE / INE futures
+# Same platform, same JSON shape; `exchange` picks the host. Delivery months become
+# point_key 'YYYY-MM' (four-digit YYMM upstream, unlike CZCE's three digits).
+# Settlement is published after the close, so an early-morning run stores no_quote and
+# the afternoon run revises it — which is the revision chain doing its job, not churn.
+
+
+
+[[series]]
+key = "cn.fut.ine.crude"
+source = "shfe_daily"
+display_name = "原油期货 SC 结算价 (INE)"
+exchange = "ine"
+product = "sc"
+field = "settle"
+unit = "CNY/bbl"          # 元/桶 — crude is the one product here not quoted per tonne
+currency = "CNY"
+quantity_unit = "bbl"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+lookback_days = 3
+initial_days = 10
+
+
+
+[[series]]
+key = "cn.fut.ine.lsfo"
+source = "shfe_daily"
+display_name = "低硫燃料油 LU 结算价 (INE)"
+exchange = "ine"
+product = "lu"
+field = "settle"
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+lookback_days = 3
+initial_days = 10
+
+
+
+[[series]]
+key = "cn.fut.shfe.fuel_oil"
+source = "shfe_daily"
+display_name = "燃料油 FU 结算价 (SHFE)"
+exchange = "shfe"
+product = "fu"
+field = "settle"
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+lookback_days = 3
+initial_days = 10
+
+# 新加坡 180 CST 高硫燃料油：原用 SGX 1MF（Platts衍生）已移除（使用者 2026-09-02），改由免費政府源
+# MOFCOM seqno=195/196 提供 180/380 兩檔（見上 intl.spot.fuel_oil_180/380_singapore）。sgx_settle
+# adapter 保留備用（DB 內 intl.fut.sgx.fuel_oil_180 舊資料保留，不再排程抓取）。
+
+# 純苯 FOB韓國（現貨日盤·USD/MT）。forward 自動抓：上海鋼聯手機 hot 頁 m.mysteel.com/hot/1592871.html
+# 每日「纯苯早间提示」的外盘句「FOB韩国…美元/吨」（mysteel_hot 先剝標籤再比對）。**注意：桌面 listing
+# 端點 nenghua.mysteel.com/list 已被「安全验证」bot-gate 擋（排程/真實 context 抓到 4.9KB 空頁），故改用
+# 未被擋的手機 hot 頁。**prev_session=true**：早間提示(D) 報的是 D-1 交易日外盘收盤，obs_date 往前推一個
+# 商日（2026-09-02 對照使用者 oilchem 匯出發現此 off-by-one 已修正）。hot 頁僅存近數日、每日排程向前累積；
+# 更早深史（2025-07-28→）由使用者訂閱正常匯出的隆众/oilchem「国际价格」以 scripts/inject_oilchem_export.py
+# fold 補入（授權私用、不抓不繞牆），bitemporal 疊加、重疊處判 unchanged 不互蓋。海關深史另存
+# kr.customs.benzene_export（韓海關月均）。（未被擋時可改回 mysteel_tip 兩跳 listing 取更深歷史。）
+[[series]]
+key = "intl.spot.benzene_fob_korea"
+source = "mysteel_hot"
+display_name = "純苯 FOB韓國現貨 (上海鋼聯純苯早間提示外盤·日度·USD/MT)"
+hot_id = 1592871
+title_regex = '纯苯早间提示[（(](?P<y>\d{4})(?P<m>\d{2})(?P<d>\d{2})[）)]'
+value_regex = 'FOB韩国(?:[涨跌][\d.]+至|持平|平)?\s*([\d.]+)\s*美元/吨'
+prev_session = true
+unit = "USD/MT"
+currency = "USD"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+price_type = "assessment_text"
+lookback_days = 8
+
+# 航空煤油 新加坡FOB（現貨日盤·USD/桶）。**自動源：中國商務部 MOFCOM 国际商品报价**
+# （price.mofcom.gov.cn 匿名 JSON POST、無登入/cookie、無 bot-gate、政府官方、工作日、~7年史、
+# 報告延遲~2-3工作日）seqno=191「航空煤油（新）新加坡市场FOB价」。值對到使用者隆众/oilchem 在
+# ~$0.6/桶內（2026-08-28：MOFCOM 147.35 vs 隆众 146.75），獨立佐證 $150 水位正確。USD/桶 → USD/MT
+# 由 export PROXY ×7.88（1噸航煤≈7.88桶，同 EIA 美灣 330.96 gal/MT ÷42）。最近~3工作日的報告空檔、
+# 或想補更精確值時，另由使用者 oilchem 匯出以 scripts/inject_oilchem_export.py fold 疊加（bitemporal，
+# 較晚知識時間者現行）。同 API 尚有整套新加坡/日本 FOB 能源（汽油190/石腦油194/燃油180-195/380-196…）備用。
+[[series]]
+key = "intl.spot.jet_kerosene_singapore"
+source = "mofcom_intl_price"
+display_name = "航空煤油 新加坡FOB (中國商務部·日度·USD/桶)"
+seqno = 191
+unit = "USD/bbl"
+currency = "USD"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+lookback_days = 20
+initial_days = 3000
+
+# 燃料油 新加坡180CST 高硫FOB（USD/MT）。MOFCOM seqno=195「高硫燃料油(180)新加坡市场FOB价,180CST,
+# 含硫3.5%」。免費政府源、日度、~7年史 —— 取代原 SGX 1MF（Platts衍生）。USD-native（PROXY ×1.0）。
+[[series]]
+key = "intl.spot.fuel_oil_180_singapore"
+source = "mofcom_intl_price"
+display_name = "燃料油 新加坡180CST高硫FOB (中國商務部·日度·USD/MT)"
+seqno = 195
+unit = "USD/MT"
+currency = "USD"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+lookback_days = 20
+initial_days = 3000
+
+# 燃料油 新加坡380CST 高硫FOB（USD/MT）。MOFCOM seqno=196「高硫燃料油(380)…380CST,含硫3.5%」。
+# 380 常年略低於 180（同高硫、380 較重）。
+[[series]]
+key = "intl.spot.fuel_oil_380_singapore"
+source = "mofcom_intl_price"
+display_name = "燃料油 新加坡380CST高硫FOB (中國商務部·日度·USD/MT)"
+seqno = 196
+unit = "USD/MT"
+currency = "USD"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+lookback_days = 20
+initial_days = 3000
+
+# 杜拜原油 Dubai（現貨日盤·USD/桶）深史骨幹。MOFCOM seqno=180「原油（迪）伦敦市场FOB价，阿联酋
+# 迪拜原油」，免費政府源、日度、~2020起。用途：tw.crude.dubai（MOEA/路透）只給滾動~22工作日窗、
+# 無法回補；此欄提供 Dubai 的多年深史。export 以 setdefault 疊補——MOEA 現貨（最新、無延遲）保留最近
+# 數日，MOFCOM（延遲~2-3工作日）回補其後的年份，合成 crude_dubai 一欄。USD-native（PROXY ×1.0）。
+[[series]]
+key = "intl.spot.crude_dubai"
+source = "mofcom_intl_price"
+display_name = "杜拜原油 Dubai (中國商務部·倫敦FOB·日度·USD/桶)"
+seqno = 180
+dataset = "crude"
+unit = "USD/bbl"
+currency = "USD"
+quantity_unit = "bbl"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+lookback_days = 20
+initial_days = 3000
+
+
+
+[[series]]
+key = "cn.fut.shfe.bitumen"
+source = "shfe_daily"
+display_name = "石油沥青 BU 结算价 (SHFE)"
+exchange = "shfe"
+product = "bu"
+field = "settle"
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+lookback_days = 3
+initial_days = 10
+
+
+
+[[series]]
+key = "cn.fut.shfe.rubber"
+source = "shfe_daily"
+display_name = "天然橡胶 RU 结算价 (SHFE)"
+exchange = "shfe"
+product = "ru"
+field = "settle"
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+lookback_days = 3
+initial_days = 10
+
+# ============================================ MOEA Taiwan 經濟部能源署 (official, free)
+# Dubai is the point: it is the crude benchmark Asian term cargoes actually price
+# against, and Platts' Asian assessments are paywalled. Here it is official and free.
+# The endpoint ignores date parameters and serves a rolling ~22 business days, so there
+# is no backfill beyond what it chooses to publish.
+
+
+
+[[series]]
+key = "tw.crude.dubai"
+source = "moea_oil"
+display_name = "杜拜原油 Dubai (MOEA/路透社)"
+dataset = "crude"
+field = "Dubit"
+unit_period = "day"
+unit = "USD/bbl"
+currency = "USD"
+quantity_unit = "bbl"
+tz = "Asia/Taipei"
+frequency = "B"
+decimals = 4
+
+
+
+[[series]]
+key = "tw.crude.brent"
+source = "moea_oil"
+display_name = "北海布蘭特 Brent (MOEA/路透社)"
+dataset = "crude"
+field = "Burant"
+unit_period = "day"
+unit = "USD/bbl"
+currency = "USD"
+quantity_unit = "bbl"
+tz = "Asia/Taipei"
+frequency = "B"
+decimals = 4
+
+
+
+[[series]]
+key = "tw.crude.wti"
+source = "moea_oil"
+display_name = "西德州原油 WTI (MOEA/路透社)"
+dataset = "crude"
+field = "WestT"
+unit_period = "day"
+unit = "USD/bbl"
+currency = "USD"
+quantity_unit = "bbl"
+tz = "Asia/Taipei"
+frequency = "B"
+decimals = 4
+
+
+
+[[series]]
+key = "tw.fx.usdtwd"
+source = "moea_oil"
+display_name = "美元兌台幣 (中央銀行)"
+dataset = "crude"
+field = "Trade"
+unit_period = "day"
+unit = "TWD/USD"
+currency = "TWD"
+tz = "Asia/Taipei"
+frequency = "B"
+decimals = 4
+
+
+
+[[series]]
+key = "tw.crude.cif_usd"
+source = "moea_oil"
+display_name = "台灣進口原油 CIF 單價 (月)"
+dataset = "cif"
+field = "UnitUSD"
+unit_period = "month"
+unit = "USD/bbl"
+currency = "USD"
+quantity_unit = "bbl"
+tz = "Asia/Taipei"
+frequency = "M"
+decimals = 4
+
+# ====================================== Korea Opinet 오피넷 (needs YOUR free API key)
+# Dormant until you register at https://www.opinet.co.kr and put the key in
+# secrets.toml as opinet_key. Flip active = true once you have it.
+
+
+
+[[series]]
+key = "kr.retail.gasoline"
+source = "opinet"
+display_name = "韓國汽油全國均價 (Opinet)"
+active = false
+endpoint = "avgRecentPrice"
+prodcd = "B027"
+field = "PRICE"
+unit = "KRW/L"
+currency = "KRW"
+tz = "Asia/Seoul"
+frequency = "D"
+decimals = 2
+
+
+
+[[series]]
+key = "kr.retail.diesel"
+source = "opinet"
+display_name = "韓國柴油全國均價 (Opinet)"
+active = false
+endpoint = "avgRecentPrice"
+prodcd = "D047"
+field = "PRICE"
+unit = "KRW/L"
+currency = "KRW"
+tz = "Asia/Seoul"
+frequency = "D"
+decimals = 2
+
+# 乙二醇 MEG — 聚酯鏈的另一半原料（PTA + MEG → 聚酯）。DCE 的 eg 期貨被瑞數擋，
+# 生意社化工板現貨是免費替代。板上精確名稱「乙二醇」；同板的 乙二醇甲醚/丁醚 等
+# 是不同商品，adapter 用整格精確比對，不會誤中。
+
+# ============================================= 生意社頻道報價流（無基準價的商品）
+# 氯化石蜡沒有生意社基準價（vane detail-933 是空殼），但氯化石蜡产业网的報價頁
+# 每天有多家企業報價。序列值 = 當日符合 52# 規格報價的中位數，高/低 = 極值。
+# 這是報價流而非評估價——多家供應商的要價，讀數時注意口徑。
+
+
+[[series]]
+key = "cn.spot.chlorinated_paraffin"
+source = "ppi_quotes"
+display_name = "氯化石蜡52# 报价中位数 (生意社频道)"
+channel_url = "https://wax.100ppi.com/price/"
+quote_filter = "52"
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+price_type = "quote_median"
+lookback_days = 3
+
+# 生意社基准价的月度檔案：氯化石蜡 2019-11 起在化工月板有月末价，但不在日板，
+# 因此 daily_board=false（只抓月板）。與上面 52# 報價中位數並列——一條看趨勢深史、
+# 一條看當日多家要價。lookback 40 天保證每次日常 ingest 都覆蓋到上一個完整月份。
+[[series]]
+key = "cn.spot.chlorinated_paraffin_ppi"
+source = "ppi_board"
+display_name = "氯化石蜡 生意社基准价（月末）"
+board = 14
+daily_board = false
+commodity = "氯化石蜡"
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "M"
+decimals = 2
+lookback_days = 40
+
+# 生意社 把 氯化石蜡 從免費月板下架後（2024-08 止），基准价深史斷檔。金投价格网免費把
+# 全國參考價（單一乾淨值：氯化石蜡-52 优级品，非多商報價散布）逐個交易日發成 /c/ 文章，
+# 2023-10→今——正好銜接 生意社 基准价(2019-2024)，兩條合成一條連續 2019→今 的全國 52# 參考。
+# 兩跳：section 列表頁→逐月抽一篇 /c/ 文章。深度回補用 --since 2023-10-01（一次性）。
+[[series]]
+key = "cn.spot.chlorinated_paraffin_cngold"
+source = "cngold_price"
+display_name = "氯化石蜡52# 金投价格网全国参考价 (jiage.cngold.org 日度, CNY/MT)"
+section = "lvhuashila"
+list_id = "4423"
+grade_match = "氯化石蜡-52"
+daily = true
+title_match = "氯化石蜡"
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+max_pages = 6
+lookback_days = 10
+initial_days = 402
+
+[[series]]
+key = "cn.spot.nparaffin_1"
+source = "mysteel_hot"
+display_name = "液蜡 全馏分液体石蜡1# (鋼聯均價)"
+hot_id = 1602120
+value_regex = '液体石蜡1#市场均价[^0-9]{0,10}(\d{4,6}(?:\.\d+)?)元/吨'
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+price_type = "assessment_text"
+lookback_days = 5
+
+
+[[series]]
+key = "cn.spot.nparaffin_2"
+source = "mysteel_hot"
+display_name = "液蜡 全馏分液体石蜡2# (鋼聯均價)"
+hot_id = 1602120
+value_regex = '液体石蜡2#市场均价[^0-9]{0,10}(\d{4,6}(?:\.\d+)?)元/吨'
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+price_type = "assessment_text"
+lookback_days = 5
+
+# 三家指定廠商（使用者點名）。口徑分類規則（使用者實務）：與金陵/撫順環保重蜡價差
+# 過大者視為全馏分參考價，不作同級比較。實證（2026-08-24）：伊泰 8460 距全國全馏分
+# 1# 均價 8480 僅 20 元，距撫順重蜡 -240、距金陵重蜡掛牌 -1440 —— 伊泰快訊自報
+# 「全馏分液体石蜡1#」，歸類為【全馏分參考價】；撫順（重蜡起拍）與金陵（重蜡掛牌）
+# 為【環保重蜡同級組】。注意（使用者定義）：C10-13 屬於【輕蜡】，重蜡序列只是
+# 旁證，不是目標等級；撫順/金陵的輕蜡價僅不定期見報（如 4 月 13,000），無固定欄位。
+# 有規律報價的輕蜡：潞安 液体石蜡2#（轻蜡）＝C10-13 費托蜡（使用者確認，煤化工
+# 費托路線，與伊泰同源）、盛鑫浩达 轻质3#。
+# 成本結構（使用者）：費托蜡（煤基）成本低於煤油抽提路線（撫順/金陵的油制蜡由
+# Kerosene 提煉），故費托系價格低於中石油/中石化系是【合理的結構性價差】，
+# 不是資料異常——潞安費托 8,800 vs 盛鑫浩达油制 10,530 的 ~1,700 元差即此。
+# 快訊標題無年份，由抓取時點（knowledge time）推年。
+
+
+[[series]]
+key = "cn.spot.nparaffin_yitai"
+source = "mysteel_hot"
+display_name = "液蜡 伊泰化工全馏分1# (快讯·全馏分参考价)"
+hot_id = 1602108
+title_regex = '隆众资讯(?P<m>\d{1,2})月(?P<d>\d{1,2})日报道：伊泰化工液蜡价格快讯'
+value_regex = '全馏分液体石蜡1#[^0-9]{0,4}(\d{4,5})'
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "I"
+decimals = 2
+price_type = "producer_bulletin"
+intermittent = true
+lookback_days = 10
+
+
+[[series]]
+key = "cn.spot.nparaffin_fushun"
+source = "mysteel_hot"
+display_name = "液蜡 抚顺石化重质环保起拍价 (快讯)"
+hot_id = 1602108
+title_regex = '隆众资讯(?P<m>\d{1,2})月(?P<d>\d{1,2})日报道：抚顺石化液蜡价格快讯'
+value_regex = '重质液蜡（环保）起拍价执行(\d{4,5})'
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "I"
+decimals = 2
+price_type = "producer_bulletin"
+intermittent = true
+lookback_days = 10
+
+
+[[series]]
+key = "cn.spot.nparaffin_jinling"
+source = "mysteel_hot"
+display_name = "液蜡 南京(金陵)环保重蜡挂牌价 (汇总)"
+hot_id = 1602120
+value_regex = '南京地区环保重蜡\d{1,2}月挂牌价执行(\d{4,5})'
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "I"
+decimals = 2
+price_type = "producer_bulletin"
+intermittent = true
+lookback_days = 10
+
+
+# 金陵烷基苯厂（1602114 快讯，與上面 1602120 汇总同廠、互為印證）每日並列重蜡挂牌
+# 与輕蜡執行價：「环保型重质液蜡（C14-C17）...挂牌价执行9900...；轻蜡执行11500」。
+# 這是三大主力廠中唯一有公開輕蜡明碼者（撫順輕質c10僅公佈產量無價、伊泰輕質C11-13
+# 為詢價制，2026-08-27 親抓 hot 頁確認）。
+[[series]]
+key = "cn.spot.nparaffin_light_jinling"
+source = "mysteel_hot"
+display_name = "轻蜡 金陵烷基苯厂轻蜡执行价 — C10-13級（唯一公开明码）"
+hot_id = 1602114
+title_regex = '隆众资讯(?P<m>\d{1,2})月(?P<d>\d{1,2})日报道：金陵烷基苯厂液蜡价格快讯'
+value_regex = '轻蜡执行(\d{4,5})'
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "I"
+decimals = 2
+price_type = "producer_bulletin"
+intermittent = true
+lookback_days = 10
+
+
+# 航空煤油（中國域內·發改委官方出廠價史）。2015-02 市場化改革前由發改委按月定價並公告；
+# 前瞻數據庫把整條月度序列以 JS var datas 嵌在頁面裡，免費窗 2005-03→2017-11（之後歸零
+# =付費牆，adapter 丟棄零列）。已與獨立源核對（2016-03 = 2,588 元/噸，報告大廳同值）。
+# 2023-09 起的中石化/中石油官方調價通知在鋼聯 nenghua 有免費轉載，但需列表→文章兩跳抓取，
+# 與引擎單跳架構不合，暫未接（配方見 docs/jetfuel-cn-official.md）。中段 2017-12→2023-08
+# 免費缺檔（查絕十路）。
+# 金陵烷基苯厂 液蠟挂牌價（卓創 energy 站 product/liquid_paraffin，navDictId 12299；廠家日報欄
+# tag Tb11cb…，searchKey「金陵」分流——潞安/伊泰/寧夏煤業的摘要沒有數字）。每日重複貼同一月度
+# 挂牌價，日期取 pubDateDate 當日；月初的結算貼同時含「結算價格：…报价」與「挂牌价格：…报价」，
+# regex 錨在「(挂牌|销售)价格：重质…」只取挂牌（2026-01 的貼寫「销售价格」）。與鋼聯 nparaffin_jinling / nparaffin_light_jinling 同一挂牌價
+# （2026-09 兩邊都是 9900 / 10600）→ HISTORY_FILL 併入；免費檔滾動一年（最早 2025-09-04）。
+[[series]]
+key = "cn.spot.nparaffin_jinling_sci"
+source = "sci99_infolist"
+display_name = "液蠟 重質(C14-C17) 金陵烷基苯厂挂牌價 (卓創 energy 廠家日報, CNY/MT)"
+host = "https://energy.sci99.com"
+product_id = 12299
+product_name = "液体石蜡"
+tag = "Tb11cb316df40475d9d1855f5ec7c5ea3"
+search_key = "金陵"
+title_regex = '金陵烷基苯厂液蜡'
+value_regex = '(?:挂牌|销售)价格：重质液体石蜡（C14-C17）报价(\d{4,5})元/吨'
+prev_session = false
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+lookback_days = 10
+initial_days = 402
+
+[[series]]
+key = "cn.spot.nparaffin_light_jinling_sci"
+source = "sci99_infolist"
+display_name = "液蠟 輕質(C10-C13) 金陵烷基苯厂挂牌價 (卓創 energy 廠家日報, CNY/MT)"
+host = "https://energy.sci99.com"
+product_id = 12299
+product_name = "液体石蜡"
+tag = "Tb11cb316df40475d9d1855f5ec7c5ea3"
+search_key = "金陵"
+title_regex = '金陵烷基苯厂液蜡'
+value_regex = '(?:挂牌|销售)价格：重质液体石蜡（C14-C17）报价\d{4,5}元/吨，轻质液体石蜡（C10-C13）报价(\d{4,5})元/吨'
+prev_session = false
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+lookback_days = 10
+initial_days = 402
+
+# 撫順石化 環保液體石蠟 挂牌報價（卓創 energy 廠家日報，searchKey「抚顺」）。這是挂牌價；鋼聯的
+# nparaffin_fushun 是「重质环保起拍价」（拍賣起拍，差 ~5%），基準不同，獨立成欄、不併入。
+[[series]]
+key = "cn.spot.nparaffin_fushun_sci"
+source = "sci99_infolist"
+display_name = "液蠟 撫順石化環保重質 挂牌報價 (卓創 energy 廠家日報, CNY/MT)"
+host = "https://energy.sci99.com"
+product_id = 12299
+product_name = "液体石蜡"
+tag = "Tb11cb316df40475d9d1855f5ec7c5ea3"
+search_key = "抚顺"
+title_regex = '抚顺石化环保液体石蜡'
+value_regex = '环保液体石蜡报价(\d{4,5})元/吨'
+prev_session = false
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+lookback_days = 10
+initial_days = 402
+
+# 錦西石化 300# 重質液體石蠟（卓創 energy 廠家日報，searchKey「锦西」）。兩種句型：
+# 「锦西石化300#重质液体石蜡9000元/吨」／「…300#重质液体石蜡报6800元/吨」。分頁原本沒有錦西欄，新欄。
+[[series]]
+key = "cn.spot.nparaffin_jinxi_sci"
+source = "sci99_infolist"
+display_name = "液蠟 錦西石化300#重質 挂牌報價 (卓創 energy 廠家日報, CNY/MT)"
+host = "https://energy.sci99.com"
+product_id = 12299
+product_name = "液体石蜡"
+tag = "Tb11cb316df40475d9d1855f5ec7c5ea3"
+search_key = "锦西"
+title_regex = '锦西石化液体石蜡'
+value_regex = '300#重质液体石蜡[^\d]{0,4}(\d{4,5})元/吨'
+prev_session = false
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+lookback_days = 10
+initial_days = 402
+
+[[series]]
+key = "cn.spot.jet_kerosene_ndrc"
+source = "qianzhan_xdata"
+display_name = "航空煤油 發改委出廠價史 (前瞻數據庫, 2005-2017)"
+page_id = "10556861d8e08124"
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "M"
+decimals = 2
+lookback_days = 60
+
+# 航空煤油（中國域內·官方出廠價，2023-09→今）。中石化/中石油每月調價通知（隆眾轉錄原文、
+# 鋼聯 nenghua 免費轉載）——這就是官方掛牌價本體，非 PRA 評估。已獨立核對（2026-07 中石化
+# 9738→8030 與界面新聞同值）。首個兩跳源：列表→文章由引擎 follow() 鉤子驅動。
+# 中石化為正典序列（供中航油 3# 條款）；中石油作備援（含税出厂价條款，通常相差數十元），
+# 供中石化文章偶發空體時對照。月中「更新：」修訂文以 bitemporal revision 自然落庫。
+[[series]]
+key = "cn.spot.jet_kerosene_official"
+source = "mysteel_nenghua"
+display_name = "航空煤油 中石化出廠價 (官方調價通知, 月度)"
+company = "sinopec"
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "M"
+decimals = 0
+lookback_days = 60
+
+[[series]]
+key = "cn.spot.jet_kerosene_official_petro"
+source = "mysteel_nenghua"
+display_name = "航空煤油 中石油出廠價 (官方調價通知, 月度·備援)"
+company = "petrochina"
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "M"
+decimals = 0
+lookback_days = 60
+
+# 航空煤油（中國域內市場價）。鋼聯「航空煤油价格趋势」页（hot 1607716）的每日汇总表，
+# 取其中「航空煤油 中华人民共和国」一格（CNY/MT）。生意社無煤油/航煤板，故走 mysteel。
+# 國際口徑另見 intl.spot.kerosene（EIA 美灣，USD/gal）。
+[[series]]
+key = "cn.spot.jet_kerosene"
+source = "mysteel_summary"
+display_name = "航空煤油 Jet Fuel (中國域內市場價, 鋼聯汇总)"
+hot_id = 1607716
+product = "航空煤油"
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "I"
+decimals = 2
+price_type = "market"
+lookback_days = 10
+
+# 乙烯（中國域內主流市場報價）。生意社無乙烯板（乙烯管道自用、無流動現貨）；鋼聯乙烯页
+# （hot 1601294）評論中的「乙烯主流报价」數字是最佳免費域內數字，取區間中點、按抓取日計。
+# 2026-09-07 現場核對：頁面已不再出現「报价」後緊接數字的即時成交句型，只剩預測句型
+# 「报价或至8400-8550元/吨」「报价或稳至8200元/吨」（連接詞 2-3 字、單邊或雙邊皆有）。
+# value_regex 放寬連接詞（[^\d]{0,14}）並讓第二個界限可省略，仍鎖死「乙烯主流报价…元/吨」
+# 這個詞組，不會誤配其他商品行情。脆弱→strict，壞了明顯報錯。國際 CFR 東北亞為付費 PRA，未納。
+[[series]]
+key = "cn.spot.ethylene"
+source = "mysteel_quote"
+display_name = "乙烯 Ethylene (中國域內主流報價中點, 鋼聯)"
+hot_id = 1601294
+value_regex = '乙烯主流报价[^\d]{0,14}(\d{4,5})(?:-(\d{4,5}))?元/吨'
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "I"
+decimals = 2
+price_type = "market"
+lookback_days = 10
+
+
+[[series]]
+key = "cn.spot.nparaffin_light_luan"
+source = "mysteel_hot"
+display_name = "轻蜡 潞安化工液体石蜡2#(轻蜡) — C10-13費托蜡"
+hot_id = 1602108
+title_regex = '隆众资讯(?P<m>\d{1,2})月(?P<d>\d{1,2})日报道：潞安化工液蜡价格快讯'
+value_regex = '液体石蜡2#（轻蜡）[^0-9]{0,4}(\d{4,5})'
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "I"
+decimals = 2
+price_type = "producer_bulletin"
+intermittent = true
+lookback_days = 10
+
+
+[[series]]
+key = "cn.spot.nparaffin_light_sxhd"
+source = "mysteel_hot"
+display_name = "轻蜡 宁夏盛鑫浩达轻质液体石蜡3# — C10-13級"
+hot_id = 1602108
+title_regex = '隆众资讯(?P<m>\d{1,2})月(?P<d>\d{1,2})日报道：宁夏盛鑫浩达液蜡价格快讯'
+value_regex = '轻质液体石蜡3#[^0-9]{0,4}(\d{4,5})'
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "I"
+decimals = 2
+price_type = "producer_bulletin"
+intermittent = true
+lookback_days = 10
+
+# ============================================================ 日頻補強（2026-09-02）
+# 主線目錄的兩個結構性弱點：~85 列全靠生意社單一來源；基礎油品沒有國際日頻對照。
+# ① 商務部 国际商品报价（既有 mofcom_intl_price，免費政府源、日度、~7 年史）補新加坡／日本 FOB 與天然橡膠。
+#    USD/桶 者由目錄 PROXY 係數換算 USD/MT（BP 換算表）：汽油 8.35、柴油 7.46、航煤 7.88；石腦油 8.90（Platts 慣例）bbl/MT。
+[[series]]
+key = "intl.spot.naphtha_singapore"
+source = "mofcom_intl_price"
+display_name = "石腦油 Naphtha 新加坡FOB (中國商務部·日度·USD/桶)"
+seqno = 194
+unit = "USD/bbl"
+currency = "USD"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+lookback_days = 20
+initial_days = 3000
+
+[[series]]
+key = "intl.spot.naphtha_japan"
+source = "mofcom_intl_price"
+display_name = "石腦油 Naphtha 日本C&F (中國商務部·日度·USD/MT)"
+seqno = 193
+unit = "USD/MT"
+currency = "USD"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+lookback_days = 20
+initial_days = 3000
+
+[[series]]
+key = "intl.spot.gasoline95_singapore"
+source = "mofcom_intl_price"
+display_name = "汽油 Gasoline 95無鉛 新加坡FOB (中國商務部·日度·USD/桶)"
+seqno = 190
+unit = "USD/bbl"
+currency = "USD"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+lookback_days = 20
+initial_days = 3000
+
+[[series]]
+key = "intl.spot.diesel_japan"
+source = "mofcom_intl_price"
+display_name = "柴油 Diesel 日本C&F 含硫0.2% (中國商務部·日度·USD/桶)"
+seqno = 189
+unit = "USD/bbl"
+currency = "USD"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+lookback_days = 20
+initial_days = 3000
+
+[[series]]
+key = "intl.spot.gasoil_ice"
+source = "mofcom_intl_price"
+display_name = "輕柴油 Gasoil ICE倫敦最近期貨 (中國商務部·日度·USD/MT)"
+seqno = 188
+unit = "USD/MT"
+currency = "USD"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+lookback_days = 20
+initial_days = 3000
+
+[[series]]
+key = "intl.spot.jet_kerosene_japan"
+source = "mofcom_intl_price"
+display_name = "航空煤油 Jet Fuel 日本C&F (中國商務部·日度·USD/桶)"
+seqno = 192
+unit = "USD/bbl"
+currency = "USD"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+lookback_days = 20
+initial_days = 3000
+
+[[series]]
+key = "intl.spot.crude_oman"
+source = "mofcom_intl_price"
+display_name = "阿曼原油 Oman 亞洲FOB (中國商務部·日度·USD/桶)"
+seqno = 183
+unit = "USD/bbl"
+currency = "USD"
+quantity_unit = "bbl"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+lookback_days = 20
+initial_days = 3000
+
+[[series]]
+key = "intl.spot.rubber_tsr20_sgx"
+source = "mofcom_intl_price"
+display_name = "天然橡膠 TSR20 Natural Rubber 新加坡SGX最近期貨 (中國商務部·日度·美分/kg)"
+seqno = 176
+unit = "UScent/kg"
+currency = "USD"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+lookback_days = 20
+initial_days = 3000
+
+[[series]]
+key = "intl.spot.rubber_rss3_sgx"
+source = "mofcom_intl_price"
+display_name = "天然橡膠 RSS3 Natural Rubber 3號煙膠片 新加坡SGX最近期貨 (中國商務部·日度·美分/kg)"
+seqno = 175
+unit = "UScent/kg"
+currency = "USD"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+lookback_days = 20
+initial_days = 3000
+
+# ② 交易所結算價（新浪 K 線 JSON，大商所被反爬的免費繞道；主力連續，2007 起）：獨立於生意社的官方日頻，
+#    與生意社現貨成 ★ 同族並列。既有 czce_daily/shfe_daily 的 7 個序列不動。
+[[series]]
+key = "cn.fut.dce.meg"
+source = "sina_futures"
+display_name = "乙二醇期货 MEG Futures 大商所 eg 主力結算價 (新浪, CNY/MT)"
+symbol = "EG0"
+field = "settle"
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+lookback_days = 5
+initial_days = 7000
+
+[[series]]
+key = "cn.fut.dce.pp"
+source = "sina_futures"
+display_name = "聚丙烯期货 PP Futures 大商所 pp 主力結算價 (新浪, CNY/MT)"
+symbol = "PP0"
+field = "settle"
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+lookback_days = 5
+initial_days = 7000
+
+[[series]]
+key = "cn.fut.dce.lldpe"
+source = "sina_futures"
+display_name = "聚乙烯期货 LLDPE Futures 大商所 l 主力結算價 (新浪, CNY/MT)"
+symbol = "L0"
+field = "settle"
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+lookback_days = 5
+initial_days = 7000
+
+[[series]]
+key = "cn.fut.dce.pvc"
+source = "sina_futures"
+display_name = "聚氯乙烯期货 PVC Futures 大商所 v 主力結算價 (新浪, CNY/MT)"
+symbol = "V0"
+field = "settle"
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+lookback_days = 5
+initial_days = 7000
+
+[[series]]
+key = "cn.fut.dce.styrene"
+source = "sina_futures"
+display_name = "苯乙烯期货 Styrene Futures 大商所 eb 主力結算價 (新浪, CNY/MT)"
+symbol = "EB0"
+field = "settle"
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+lookback_days = 5
+initial_days = 7000
+
+[[series]]
+key = "cn.fut.dce.lpg"
+source = "sina_futures"
+display_name = "液化石油气期货 LPG Futures 大商所 pg 主力結算價 (新浪, CNY/MT)"
+symbol = "PG0"
+field = "settle"
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+lookback_days = 5
+initial_days = 7000
+
+[[series]]
+key = "cn.fut.czce.px"
+source = "sina_futures"
+display_name = "对二甲苯期货 PX Futures 鄭商所 PX 主力結算價 (新浪, CNY/MT)"
+symbol = "PX0"
+field = "settle"
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+lookback_days = 5
+initial_days = 7000
+
+[[series]]
+key = "cn.fut.dce.benzene"
+source = "sina_futures"
+display_name = "纯苯期货 Benzene Futures 大商所 bz 主力結算價 (新浪, CNY/MT)"
+symbol = "BZ0"
+field = "settle"
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+lookback_days = 5
+initial_days = 7000
+
+[[series]]
+key = "cn.fut.dce.propylene"
+source = "sina_futures"
+display_name = "丙烯期货 Propylene Futures 大商所 pl 主力結算價 (新浪, CNY/MT)"
+symbol = "PL0"
+field = "settle"
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+lookback_days = 5
+initial_days = 7000
+
+[[series]]
+key = "cn.fut.czce.psf"
+source = "sina_futures"
+display_name = "短纤期货 Polyester Staple Fiber Futures 鄭商所 PF 主力結算價 (新浪, CNY/MT)"
+symbol = "PF0"
+field = "settle"
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+lookback_days = 5
+initial_days = 7000
+
+[[series]]
+key = "cn.fut.czce.pet_bottle"
+source = "sina_futures"
+display_name = "瓶片期货 PET Bottle Chip Futures 鄭商所 PR 主力結算價 (新浪, CNY/MT)"
+symbol = "PR0"
+field = "settle"
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+lookback_days = 5
+initial_days = 7000
+
+[[series]]
+key = "cn.fut.shfe.br"
+source = "sina_futures"
+display_name = "丁二烯橡胶期货 Butadiene Rubber Futures 上期所 br 主力結算價 (新浪, CNY/MT)"
+symbol = "BR0"
+field = "settle"
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+lookback_days = 5
+initial_days = 7000
+
+# ============================================ 每日史回補（2026-09-03）：卓創 sci99 + 金投 cngold
+# 生意社 非期貨品只有 ~92 天的日度圖表，其餘為月末檔；使用者要每日史回到 2025-07-29。
+# 兩個免費非隆众源：卓創 searchInfoList 摘要（滾動一年，最早 2025-09-03，接受 5 週缺口）與
+# 金投价格网 /c/ 日貼（~3 年）。export 的 HISTORY_FILL 把它們 setdefault 進生意社脊柱欄，脊柱優先。
+# _sci = 卓創當日評估（或早間提示回推一日）、_sciw = 卓創周評（週度點）、_cngold = 金投全國參考價；
+# mma / sbac / mea / nr 沒有生意社脊柱，自身即為欄位。
+
+[[series]]
+key = "cn.spot.mek_sci"
+source = "sci99_infolist"
+display_name = "丁酮 MEK 江蘇加權均價 (卓創價格評估日度報告, CNY/MT)"
+host = "https://ochem.sci99.com"
+product_id = 12595
+tag = "Ta190071d595e4e78b8bc3abdf0be5099"
+title_regex = '丁酮市场价格评估日度报告[（(](?P<ymd>\d{8})[）)]'
+value_regex = '江苏市场加权均值在(\d{4,5}(?:\.\d+)?)元/吨'
+search_key = "丁酮市场价格评估日度报告"
+prev_session = false
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+lookback_days = 10
+initial_days = 402
+
+[[series]]
+key = "cn.spot.cyclohexanone_sci"
+source = "sci99_infolist"
+display_name = "環己酮 Cyclohexanone 山東市場價中點 (卓創價格評估日度報告, CNY/MT)"
+host = "https://ochem.sci99.com"
+product_id = 12744
+tag = "Tb7cd390db6a04a618f3267b9081cddbc"
+title_regex = '环己酮市场价格评估日度报告[（(](?P<ymd>\d{8})[）)]'
+value_regex = '山东市场价格[^\d]{0,6}(\d{4,5})(?:-(\d{4,5}))?元/吨'
+search_key = "环己酮市场价格评估日度报告"
+prev_session = false
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+lookback_days = 10
+initial_days = 402
+
+[[series]]
+key = "cn.spot.ethanol_sci"
+source = "sci99_infolist"
+display_name = "乙醇 Ethanol 95%全國均價 (卓創價格評估日度報告, CNY/MT)"
+host = "https://ochem.sci99.com"
+product_id = 12610
+tag = "Tcc3686d1e7414643adfb664d480747c0"
+title_regex = '95%乙醇市场价格评估日度报告[（(](?P<ymd>\d{8})[）)]'
+value_regex = '95%乙醇全国均价(\d{4,5}(?:\.\d+)?)元/吨'
+search_key = "95%乙醇市场价格评估日度报告"
+prev_session = false
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+lookback_days = 10
+initial_days = 402
+
+[[series]]
+key = "cn.spot.pg_sci"
+source = "sci99_infolist"
+display_name = "丙二醇 Propylene Glycol 華東估價中點 承兌送到 (卓創價格評估日度報告, CNY/MT)"
+host = "https://ochem.sci99.com"
+product_id = 12588
+tag = "T1eeb70156e0e42d0852dcc971a45e830"
+title_regex = '丙二醇市场价格评估日度报告[（(](?P<ymd>\d{8})[）)]'
+value_regex = '华东丙二醇估价参考(\d{4,5})-(\d{4,5})元/吨'
+search_key = "丙二醇市场价格评估日度报告"
+prev_session = false
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+lookback_days = 10
+initial_days = 402
+
+[[series]]
+key = "cn.spot.acrylic_acid_sci"
+source = "sci99_infolist"
+display_name = "丙烯酸 Acrylic Acid 華東收盤中點 (卓創價格評估日度報告, CNY/MT)"
+host = "https://ochem.sci99.com"
+product_id = 12578
+tag = "T87cccc6341f64caa836f84f18a5326b0"
+title_regex = '丙烯酸市场价格评估日度报告[（(](?P<ymd>\d{8})[）)]'
+value_regex = '华东(\d{4,5})-(\d{4,5})'
+search_key = "丙烯酸市场价格评估日度报告"
+prev_session = false
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+lookback_days = 10
+initial_days = 402
+
+[[series]]
+key = "cn.spot.epoxy_resin_sci"
+source = "sci99_infolist"
+display_name = "環氧樹脂 Epoxy Resin E-51淨水 華東自提中點 (卓創價格評估日度報告, CNY/MT)"
+host = "https://ochem.sci99.com"
+product_id = 12601
+tag = "T9f258c46d7d643959b4d82827fcb3e8f"
+title_regex = '环氧树脂市场价格评估日度报告[（(](?P<ymd>\d{8})[）)]'
+value_regex = 'E-51(?:净水)?(?:收盘)?价格(?:参考|为)(\d{4,5})-(\d{4,5})元/吨'
+search_key = "环氧树脂市场价格评估日度报告"
+prev_session = false
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+lookback_days = 10
+initial_days = 402
+
+[[series]]
+key = "cn.spot.bpa_sci"
+source = "sci99_infolist"
+display_name = "雙酚A Bisphenol A 華東商談中點 (卓創價格評估日度報告, CNY/MT)"
+host = "https://ochem.sci99.com"
+product_id = 12603
+tag = "Td789512e797549d394a2db3aa97585e2"
+title_regex = '双酚A市场价格评估日度报告[（(](?P<ymd>\d{8})[）)]'
+value_regex = '华东双酚A市场参考商谈在(\d{4,5})-(\d{4,5})元/吨'
+search_key = "双酚A市场价格评估日度报告"
+prev_session = false
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+lookback_days = 10
+initial_days = 402
+
+[[series]]
+key = "cn.spot.cpl_sci"
+source = "sci99_infolist"
+display_name = "己內酰胺 Caprolactam 華東液體成交中點 (卓創價格評估日度報告, CNY/MT)"
+host = "https://ochem.sci99.com"
+product_id = 12695
+tag = "Tb4cd6b9711b84403909c6c2a0fc1b3ee"
+title_regex = '己内酰胺市场价格评估日度报告[（(](?P<ymd>\d{8})[）)]'
+value_regex = '华东液体己内酰胺市场[^\d]{0,14}(\d{4,5})(?:-(\d{4,5}))?元/吨'
+search_key = "己内酰胺市场价格评估日度报告"
+prev_session = false
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+lookback_days = 10
+initial_days = 402
+
+[[series]]
+key = "cn.spot.mma"
+source = "sci99_infolist"
+display_name = "MMA 甲基丙烯酸甲酯 Methyl Methacrylate 華東一級市場收盤中點 (卓創早間提示, CNY/MT)"
+host = "https://ochem.sci99.com"
+product_id = 12582
+tag = "Tc9d4bae807b54e0fbd8ed7434a6875dc"
+title_regex = 'MMA市场早间提示[（(](?P<ymd>\d{8})[）)]'
+value_regex = '华东一级市场收盘价格在(\d{4,5})-(\d{4,5})元/吨'
+search_key = "MMA市场早间提示"
+prev_session = true
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+lookback_days = 10
+initial_days = 402
+
+[[series]]
+key = "cn.spot.mibk_sciw"
+source = "sci99_infolist"
+display_name = "MIBK 華東市場價中點 (卓創周評, CNY/MT)"
+host = "https://ochem.sci99.com"
+product_id = 12630
+tag = "T5163da1a639d4806abbcc1e566fc3d97"
+title_regex = 'MIBK周评：.*?[（(](?P<y>\d{4})\d{4}-(?P<m>\d{2})(?P<d>\d{2})[）)]'
+value_regex = '华东市场价格为(\d{4,5})-(\d{4,5})元/吨'
+search_key = "MIBK周评"
+prev_session = false
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "W"
+decimals = 2
+lookback_days = 21
+initial_days = 402
+
+[[series]]
+key = "cn.spot.ea_sciw"
+source = "sci99_infolist"
+display_name = "醋酸乙酯 Ethyl Acetate 江蘇市場價區間中點 (卓創周評, CNY/MT)"
+host = "https://ochem.sci99.com"
+product_id = 12619
+tag = "Tcce32ea6c8994eac91953533649aea10"
+title_regex = '醋酸乙酯周评：.*?[（(](?P<y>\d{4})\d{4}-(?P<m>\d{2})(?P<d>\d{2})[）)]'
+value_regex = '醋酸乙酯市场价格运行区间在(\d{4,5})-(\d{4,5})元/吨'
+search_key = "醋酸乙酯周评"
+prev_session = false
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "W"
+decimals = 2
+lookback_days = 21
+initial_days = 402
+
+[[series]]
+key = "cn.spot.bac_sciw"
+source = "sci99_infolist"
+display_name = "醋酸丁酯 n-Butyl Acetate 江蘇主流價區間中點 (卓創周評, CNY/MT)"
+host = "https://ochem.sci99.com"
+product_id = 12647
+tag = "T6e3b85455fec41f79e3b600bed850f68"
+title_regex = '醋酸丁酯周评：.*?[（(](?P<y>\d{4})\d{4}-(?P<m>\d{2})(?P<d>\d{2})[）)]'
+value_regex = '主流价格运行区间在(\d{4,5})-(\d{4,5})元/吨'
+search_key = "醋酸丁酯周评"
+prev_session = false
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "W"
+decimals = 2
+lookback_days = 21
+initial_days = 402
+
+[[series]]
+key = "cn.spot.sbac"
+source = "sci99_infolist"
+display_name = "醋酸仲丁酯 sec-Butyl Acetate 華東市場價 (卓創周評, CNY/MT)"
+host = "https://ochem.sci99.com"
+product_id = 12674
+tag = "Te719030d249349d5888a3b88ba6e0d4b"
+title_regex = '醋酸仲丁酯周评：.*?[（(](?P<y>\d{4})\d{4}-(?P<m>\d{2})(?P<d>\d{2})[）)]'
+value_regex = '华东地区市场价格为(\d{4,5})元/吨'
+search_key = "醋酸仲丁酯周评"
+prev_session = false
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "W"
+decimals = 2
+lookback_days = 21
+initial_days = 402
+
+[[series]]
+key = "cn.spot.mea"
+source = "sci99_infolist"
+display_name = "一乙醇胺 Monoethanolamine 華東均價 (卓創周評, CNY/MT)"
+host = "https://ochem.sci99.com"
+product_id = 12655
+tag = "Tbfc3bad40a9e4bf6aa50600ff57c06d0"
+title_regex = '乙醇胺周评：.*?[（(](?P<y>\d{4})\d{4}-(?P<m>\d{2})(?P<d>\d{2})[）)]'
+value_regex = '一乙醇胺均价(\d{4,5})元/吨'
+search_key = "乙醇胺周评"
+prev_session = false
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "W"
+decimals = 2
+lookback_days = 21
+initial_days = 402
+
+[[series]]
+key = "cn.spot.acetone_cngold"
+source = "cngold_price"
+display_name = "丙酮 Acetone 金投价格网全国参考价 (jiage.cngold.org 日度, CNY/MT)"
+section = "bingtong"
+list_id = "3560"
+grade_match = "优等品"
+daily = true
+title_match = "丙酮"
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+max_pages = 6
+lookback_days = 10
+initial_days = 402
+
+[[series]]
+key = "cn.spot.toluene_cngold"
+source = "cngold_price"
+display_name = "甲苯 Toluene 金投价格网全国参考价 (jiage.cngold.org 日度, CNY/MT)"
+section = "jiaben"
+list_id = "4343"
+grade_match = "甲苯"
+daily = true
+title_match = "甲苯"
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+max_pages = 6
+lookback_days = 10
+initial_days = 402
+
+[[series]]
+key = "cn.spot.ipa_cngold"
+source = "cngold_price"
+display_name = "異丙醇 Isopropanol 金投价格网全国参考价 (jiage.cngold.org 日度, CNY/MT)"
+section = "yibingchun"
+list_id = "4360"
+grade_match = "优等品"
+daily = true
+title_match = "异丙醇"
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+max_pages = 6
+lookback_days = 10
+initial_days = 402
+
+[[series]]
+key = "cn.spot.n_butanol_cngold"
+source = "cngold_price"
+display_name = "正丁醇 n-Butanol 金投价格网全国参考价 (jiage.cngold.org 日度, CNY/MT)"
+section = "zhengdingchun"
+list_id = "4371"
+grade_match = "优等品"
+daily = true
+title_match = "正丁醇"
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+max_pages = 6
+lookback_days = 10
+initial_days = 402
+
+[[series]]
+key = "cn.spot.phenol_cngold"
+source = "cngold_price"
+display_name = "苯酚 Phenol 金投价格网全国参考价 (jiage.cngold.org 日度, CNY/MT)"
+section = "benfen"
+list_id = "3559"
+grade_match = "优等品"
+daily = true
+title_match = "苯酚"
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+max_pages = 6
+lookback_days = 10
+initial_days = 402
+
+[[series]]
+key = "cn.spot.aniline_cngold"
+source = "cngold_price"
+display_name = "苯胺 Aniline 金投价格网全国参考价 (jiage.cngold.org 日度, CNY/MT)"
+section = "benan"
+list_id = "4372"
+grade_match = "苯胺质量分数"
+daily = true
+title_match = "苯胺"
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+max_pages = 6
+lookback_days = 10
+initial_days = 402
+
+[[series]]
+key = "cn.spot.bd_cngold"
+source = "cngold_price"
+display_name = "丁二烯 Butadiene 金投价格网全国参考价 (jiage.cngold.org 日度, CNY/MT)"
+section = "dingerxi"
+list_id = "4356"
+grade_match = "优级品"
+daily = true
+title_match = "丁二烯"
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+max_pages = 6
+lookback_days = 10
+initial_days = 402
+
+[[series]]
+key = "cn.spot.acn_an_cngold"
+source = "cngold_price"
+display_name = "丙烯腈 Acrylonitrile 金投价格网全国参考价 (jiage.cngold.org 日度, CNY/MT)"
+section = "bingxijing"
+list_id = "3536"
+grade_match = "丙烯腈质量分数"
+daily = true
+title_match = "丙烯腈"
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+max_pages = 6
+lookback_days = 10
+initial_days = 402
+
+[[series]]
+key = "cn.spot.ma_cngold"
+source = "cngold_price"
+display_name = "順酐 Maleic Anhydride 金投价格网全国参考价 (jiage.cngold.org 日度, CNY/MT)"
+section = "shungan"
+list_id = "4359"
+grade_match = "顺酐含量"
+daily = true
+title_match = "顺酐"
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+max_pages = 6
+lookback_days = 10
+initial_days = 402
+
+[[series]]
+key = "cn.spot.adipic_acid_cngold"
+source = "cngold_price"
+display_name = "己二酸 Adipic Acid 金投价格网全国参考价 (jiage.cngold.org 日度, CNY/MT)"
+section = "jiersuan"
+list_id = "4355"
+grade_match = "99.7%min"
+daily = true
+title_match = "己二酸"
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+max_pages = 6
+lookback_days = 10
+initial_days = 402
+
+[[series]]
+key = "cn.spot.bdo_cngold"
+source = "cngold_price"
+display_name = "1,4-丁二醇 BDO 金投价格网全国参考价 (jiage.cngold.org 日度, CNY/MT)"
+section = "dingerchun"
+list_id = "4357"
+grade_match = "99.7%min"
+daily = true
+title_match = "1,4-丁二醇"
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+max_pages = 6
+lookback_days = 10
+initial_days = 402
+
+[[series]]
+key = "cn.spot.dop_cngold"
+source = "cngold_price"
+display_name = "DOP 鄰苯二甲酸二辛酯 金投价格网全国参考价 (jiage.cngold.org 日度, CNY/MT)"
+section = "dop"
+list_id = "3553"
+grade_match = "DOP"
+daily = true
+title_match = "二辛酯"
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+max_pages = 6
+lookback_days = 10
+initial_days = 402
+
+# DBP 鄰苯二甲酸二丁酯：金投价格网 section dbp / list 4445（索引頁未列，slug 直探），貼表格
+# 「DBP | 一级品 | 9385.00 | （元/吨）」；生意社 cn.spot.dbp 日板 2026-05-27 起、月板到 2026-05，
+# 金投日度回補到 2025-07-22（HISTORY_FILL "dbp"）。標題「（2026年9月3日）今日DBP价格行情最新报价」。
+[[series]]
+key = "cn.spot.dbp_cngold"
+source = "cngold_price"
+display_name = "DBP 鄰苯二甲酸二丁酯 金投价格网全国参考价 (jiage.cngold.org 日度, CNY/MT)"
+section = "dbp"
+list_id = "4445"
+grade_match = "DBP"
+daily = true
+title_match = "DBP"
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+max_pages = 6
+lookback_days = 10
+initial_days = 402
+
+# DOTP 對苯二甲酸二辛酯：金投价格网 section dotp / list 4444（索引頁未列），貼表格
+# 「DOTP | 一级品 | 9825.00 | （元/吨）」，第 5 頁到 2025-07-24。生意社無 DOTP 板，本序列自己是主幹。
+[[series]]
+key = "cn.spot.dotp"
+source = "cngold_price"
+display_name = "DOTP 對苯二甲酸二辛酯 金投价格网全国参考价 (jiage.cngold.org 日度, CNY/MT)"
+section = "dotp"
+list_id = "4444"
+grade_match = "DOTP"
+daily = true
+title_match = "DOTP"
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+max_pages = 6
+lookback_days = 10
+initial_days = 402
+
+# 聚合物樹脂／聚氨酯 分頁的金投日更回補（2026-09-04，第 5 頁到 2025-07-23）：生意社脊柱在 2026-05-27
+# 日板前只有月板，金投全國參考價逐日補上（HISTORY_FILL）。title_match 帶「今日」前綴，避免側欄
+# 同日的 LLDPE／EPS 貼被 LDPE／PS 認領；grade_match 用產品名格（標題格先命中，下一個數字格即價格）。
+
+[[series]]
+key = "cn.spot.hdpe_cngold"
+source = "cngold_price"
+display_name = "HDPE 高密度聚乙烯（5000S 拉絲級） 金投价格网全国参考价 (jiage.cngold.org 日度, CNY/MT)"
+section = "hdpe"
+list_id = "4484"
+grade_match = "HDPE"
+daily = true
+title_match = "今日HDPE"
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+max_pages = 6
+lookback_days = 10
+initial_days = 402
+
+[[series]]
+key = "cn.spot.ldpe_cngold"
+source = "cngold_price"
+display_name = "LDPE 低密度聚乙烯（2426H 薄膜級） 金投价格网全国参考价 (jiage.cngold.org 日度, CNY/MT)"
+section = "ldpe"
+list_id = "4485"
+grade_match = "LDPE"
+daily = true
+title_match = "今日LDPE"
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+max_pages = 6
+lookback_days = 10
+initial_days = 402
+
+[[series]]
+key = "cn.spot.eva_cngold"
+source = "cngold_price"
+display_name = "EVA（發泡級） 金投价格网全国参考价 (jiage.cngold.org 日度, CNY/MT)"
+section = "eva"
+list_id = "4463"
+grade_match = "EVA"
+daily = true
+title_match = "今日EVA"
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+max_pages = 6
+lookback_days = 10
+initial_days = 402
+
+[[series]]
+key = "cn.spot.ps_cngold"
+source = "cngold_price"
+display_name = "PS 聚苯乙烯（525 注塑級） 金投价格网全国参考价 (jiage.cngold.org 日度, CNY/MT)"
+section = "ps"
+list_id = "4459"
+grade_match = "PS"
+daily = true
+title_match = "今日PS"
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+max_pages = 6
+lookback_days = 10
+initial_days = 402
+
+[[series]]
+key = "cn.spot.abs_cngold"
+source = "cngold_price"
+display_name = "ABS（通用級） 金投价格网全国参考价 (jiage.cngold.org 日度, CNY/MT)"
+section = "abs"
+list_id = "4461"
+grade_match = "ABS"
+daily = true
+title_match = "今日ABS"
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+max_pages = 6
+lookback_days = 10
+initial_days = 402
+
+[[series]]
+key = "cn.spot.pc_cngold"
+source = "cngold_price"
+display_name = "PC 聚碳酸酯（通用級） 金投价格网全国参考价 (jiage.cngold.org 日度, CNY/MT)"
+section = "pc"
+list_id = "4466"
+grade_match = "PC"
+daily = true
+title_match = "今日PC"
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+max_pages = 6
+lookback_days = 10
+initial_days = 402
+
+[[series]]
+key = "cn.spot.pmma_cngold"
+source = "cngold_price"
+display_name = "PMMA（通用透明級） 金投价格网全国参考价 (jiage.cngold.org 日度, CNY/MT)"
+section = "pmma"
+list_id = "4467"
+grade_match = "PMMA"
+daily = true
+title_match = "今日PMMA"
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+max_pages = 6
+lookback_days = 10
+initial_days = 402
+
+[[series]]
+key = "cn.spot.mdi_cngold"
+source = "cngold_price"
+display_name = "聚合MDI（PM200 合格品） 金投价格网全国参考价 (jiage.cngold.org 日度, CNY/MT)"
+section = "juhemdi"
+list_id = "4378"
+grade_match = "聚合MDI"
+daily = true
+title_match = "今日聚合MDI"
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+max_pages = 6
+lookback_days = 10
+initial_days = 402
+
+# 氨綸 40D 華東主流成交價中點（卓創 pu 站 product/spandex，navDictId 12772，價格評估日度報告欄）。
+# 2025 年措辭「主流规格40D市场重心在A-B」、2026 年「氨纶40D市场主流成交价格在A-B」。gate -0.6% → 併入生意社脊柱。
+[[series]]
+key = "cn.spot.tdi_cngold"
+source = "cngold_price"
+display_name = "TDI 甲苯二異氰酸酯（優級品 99.5%） 金投价格网全国参考价 (jiage.cngold.org 日度, CNY/MT)"
+section = "tdi"
+list_id = "4383"
+grade_match = "TDI"
+daily = true
+title_match = "今日TDI"
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+max_pages = 6
+lookback_days = 10
+initial_days = 402
+
+# 醇二醇醚 分頁的金投日更回補（2026-09-04，第 5 頁到 2025-07-24）：乙醇（95% 食品級）、二甘醇（優等品
+# ≥99.9%）、丙二醇（優級 ≥99.5%）；生意社脊柱 2026-05-27 前只有月板。乙醇是否同口徑由 overlap gate 決定。
+
+[[series]]
+key = "cn.spot.ethanol_cngold"
+source = "cngold_price"
+display_name = "乙醇 95%食品級 金投价格网全国参考价 (jiage.cngold.org 日度, CNY/MT)"
+section = "yichun"
+list_id = "4365"
+grade_match = "乙醇"
+daily = true
+title_match = "今日乙醇"
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+max_pages = 6
+lookback_days = 10
+initial_days = 402
+
+[[series]]
+key = "cn.spot.deg_cngold"
+source = "cngold_price"
+display_name = "二甘醇 優等品 ≥99.9% 金投价格网全国参考价 (jiage.cngold.org 日度, CNY/MT)"
+section = "erganchun"
+list_id = "4435"
+grade_match = "二甘醇"
+daily = true
+title_match = "今日二甘醇"
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+max_pages = 6
+lookback_days = 10
+initial_days = 402
+
+[[series]]
+key = "cn.spot.pg_cngold"
+source = "cngold_price"
+display_name = "丙二醇 優級 ≥99.5% 金投价格网全国参考价 (jiage.cngold.org 日度, CNY/MT)"
+section = "bingerchun"
+list_id = "4432"
+grade_match = "丙二醇"
+daily = true
+title_match = "今日丙二醇"
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+max_pages = 6
+lookback_days = 10
+initial_days = 402
+
+# 溶劑酮酯／酸酸酐 分頁的金投日更回補（2026-09-04，第 5 頁到 2025-07-22/24）：生意社脊柱 2026-05-27 前
+# 只有月板。環己酮／己內酰胺／MIBK 的金投日填放在既有卓創填充之前（日填優先於週評、並補卓創假日）。
+
+[[series]]
+key = "cn.spot.mek_cngold"
+source = "cngold_price"
+display_name = "丁酮 通用級 ≥99.5% 金投价格网全国参考价 (jiage.cngold.org 日度, CNY/MT)"
+section = "dingtong"
+list_id = "4419"
+grade_match = "丁酮"
+daily = true
+title_match = "今日丁酮"
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+max_pages = 6
+lookback_days = 10
+initial_days = 402
+
+[[series]]
+key = "cn.spot.cyclohexane_cngold"
+source = "cngold_price"
+display_name = "環己烷 優等品 99% 金投价格网全国参考价 (jiage.cngold.org 日度, CNY/MT)"
+section = "huanjiwan"
+list_id = "4451"
+grade_match = "环己烷"
+daily = true
+title_match = "今日环己烷"
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+max_pages = 6
+lookback_days = 10
+initial_days = 402
+
+[[series]]
+key = "cn.spot.ea_cngold"
+source = "cngold_price"
+display_name = "醋酸乙酯 國標優等品 金投价格网全国参考价 (jiage.cngold.org 日度, CNY/MT)"
+section = "cusuanyizhi"
+list_id = "4415"
+grade_match = "醋酸乙酯"
+daily = true
+title_match = "今日醋酸乙酯"
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+max_pages = 6
+lookback_days = 10
+initial_days = 402
+
+[[series]]
+key = "cn.spot.bac_cngold"
+source = "cngold_price"
+display_name = "醋酸丁酯 國標 99.9% 金投价格网全国参考价 (jiage.cngold.org 日度, CNY/MT)"
+section = "cusuandingzhi"
+list_id = "4443"
+grade_match = "醋酸丁酯"
+daily = true
+title_match = "今日醋酸丁酯"
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+max_pages = 6
+lookback_days = 10
+initial_days = 402
+
+[[series]]
+key = "cn.spot.pa_cngold"
+source = "cngold_price"
+display_name = "苯酐 ≥99.0% 金投价格网全国参考价 (jiage.cngold.org 日度, CNY/MT)"
+section = "bengan"
+list_id = "4367"
+grade_match = "苯酐"
+daily = true
+title_match = "今日苯酐"
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+max_pages = 6
+lookback_days = 10
+initial_days = 402
+
+[[series]]
+key = "cn.spot.mibk_cngold"
+source = "cngold_price"
+display_name = "MIBK 99.5 金投价格网全国参考价 (jiage.cngold.org 日度, CNY/MT)"
+section = "mibk"
+list_id = "4441"
+grade_match = "MIBK"
+daily = true
+title_match = "今日MIBK"
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+max_pages = 6
+lookback_days = 10
+initial_days = 402
+
+[[series]]
+key = "cn.spot.cyclohexanone_cngold"
+source = "cngold_price"
+display_name = "環己酮 優等品 金投价格网全国参考价 (jiage.cngold.org 日度, CNY/MT)"
+section = "huanjitong"
+list_id = "3537"
+grade_match = "环己酮"
+daily = true
+title_match = "今日环己酮"
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+max_pages = 6
+lookback_days = 10
+initial_days = 402
+
+[[series]]
+key = "cn.spot.cpl_cngold"
+source = "cngold_price"
+display_name = "己內酰胺 優等品 金投价格网全国参考价 (jiage.cngold.org 日度, CNY/MT)"
+section = "jineixianan"
+list_id = "3538"
+grade_match = "己内酰胺"
+daily = true
+title_match = "今日己内酰胺"
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+max_pages = 6
+lookback_days = 10
+initial_days = 402
+
+# 環氧乙烷（烯烴分頁）：金投 huanyangyiwan / 4368，列「环氧乙烷 | 优等品 工业级 99.90% | 8300.00 | 元/吨」
+# （單位格不帶括號，parser v2 以單位格前一格取價無礙），第 5 頁到 2025-07-23。
+[[series]]
+key = "cn.spot.eo_cngold"
+source = "cngold_price"
+display_name = "環氧乙烷 優等品 工業級 99.90% 金投价格网全国参考价 (jiage.cngold.org 日度, CNY/MT)"
+section = "huanyangyiwan"
+list_id = "4368"
+grade_match = "环氧乙烷"
+daily = true
+title_match = "今日环氧乙烷"
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+max_pages = 6
+lookback_days = 10
+initial_days = 402
+
+[[series]]
+key = "cn.spot.spandex_sci"
+source = "sci99_infolist"
+display_name = "氨綸 40D 華東主流成交價中點 (卓創價格評估日度報告, CNY/MT)"
+host = "https://pu.sci99.com"
+product_id = 12772
+product_name = "氨纶"
+tag = "T3d103e220b334fb981018ac57b4165f9"
+title_regex = '氨纶市场价格评估日度报告[（(](?P<ymd>\d{8})[）)]'
+value_regex = '(?:氨纶40D市场主流成交价格在|主流规格40D市场重心在)(\d{4,6})-(\d{4,6})元/吨'
+search_key = "氨纶市场价格评估日度报告"
+prev_session = false
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+lookback_days = 10
+initial_days = 402
+
+# 尼龍 PA6／PA66（卓創 plast 站 product/pa6 12703、product/pa66 12731，價格評估日度報告欄）。
+# overlap gate（71 個重疊日）：PA6 中位差 -1.6%（差 0.09 個百分點，使用者 2026-09-04 裁示併入生意社脊柱）；
+# PA66 -7.4% → 獨立成欄（生意社欄右側）。
+# 措辭漂移：PA6 2025 年寫「中国常规纺…」、2026 年寫「华东常规纺…」；PA66 2026-04 前是「华东EPR27主流成交
+# 价格为N元/吨」（單值）、2026-03～04「华东工塑级主流成交价格为A-B」、之後「华东工塑级工厂出厂价格为A-B」
+# （區間中點），三種措辭接成一欄。氨綸 2026-05-18→07-26 的摘要不含數字（價格句在登入牆內），真實缺口。
+[[series]]
+key = "cn.spot.pa6_sci"
+source = "sci99_infolist"
+display_name = "PA6 華東常規紡中粘有光市場價中點 (卓創價格評估日度報告, CNY/MT)"
+host = "https://plast.sci99.com"
+product_id = 12703
+product_name = "PA6"
+tag = "T9d9714029784461c8320303a610341b5"
+title_regex = 'PA6市场价格评估日度报告[（(](?P<ymd>\d{8})[）)]'
+value_regex = '(?:华东|中国)常规纺中粘有光市场价收于(\d{4,6})-(\d{4,6})元/吨'
+search_key = "PA6市场价格评估日度报告"
+prev_session = false
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+lookback_days = 10
+initial_days = 402
+
+[[series]]
+key = "cn.spot.pa66_sci"
+source = "sci99_infolist"
+display_name = "PA66 華東工塑級工廠出廠價中點 (卓創價格評估日度報告, CNY/MT)"
+host = "https://plast.sci99.com"
+product_id = 12731
+product_name = "PA66"
+tag = "T7af993fb85bf4fdda5fb837c28e16dff"
+title_regex = 'PA66市场价格评估日度报告[（(](?P<ymd>\d{8})[）)]'
+value_regex = '代表性市场华东(?:工塑级(?:工厂出厂|主流成交)价格为|EPR27主流成交价格为)(\d{4,6})(?:-(\d{4,6}))?元/吨'
+search_key = "PA66市场价格评估日度报告"
+prev_session = false
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+lookback_days = 10
+initial_days = 402
+
+# 純MDI 華東現貨參考區間中點（卓創 pu 站 product/pure_mdi，navDictId 12668）。用「市场快讯」欄
+# （tag Ta8ebc6a…）的華東貼：價格句在摘要開頭，每日一篇，2025-09-04 起；「本网观察」的日度報告
+# 華東價格句在 200 字摘要之外，只有一半能抓到，不用。分頁原無純MDI 欄、無生意社脊柱，獨立成欄。
+# 措辭：现货参考A-B／现货参考N元/吨附近／现货主流参考价为A-B／现货参考在A-B；標題含「地区」與否、
+# 「价格」與否皆有（华东(地区)纯MDI市场(价格)稳定（YYYYMMDD））。
+[[series]]
+key = "cn.spot.pure_mdi_sci"
+source = "sci99_infolist"
+display_name = "純MDI 華東現貨參考價中點 (卓創市場快訊, CNY/MT)"
+host = "https://pu.sci99.com"
+product_id = 12668
+product_name = "纯MDI"
+tag = "Ta8ebc6a228d441a1a45093f3b5113393"
+search_key = "华东"
+title_regex = '^华东(?:地区)?纯MDI市场[^（(]{0,20}[（(](?P<ymd>\d{8})[）)]$'
+value_regex = '现货(?:主流)?参考(?:价为|价|在)?(\d{4,6})(?:-(\d{4,6}))?元/吨'
+prev_session = false
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+lookback_days = 10
+initial_days = 402
+
+# 四氫呋喃 桶裝 華東主力成交價中點（卓創 pu 站 product/tetrahydrofuran，navDictId 12681，日評欄
+# tag Ta93a691…）。標題 2025-09→2026-04「THF市场动态（日期）」、之後「THF市场价格评估日度报告（日期）」；
+# 桶裝句「(副产)THF桶装华东市场主力成交价格为A-B元/吨」每篇都有（舊貼在首句、新貼在「华东市场：」段）。
+# 部分標題把括號打成兩個「（（20260807）」，title_regex 用「（+」；product_name 不可填（填了 API 回空）。
+# 散水句「副产THF散水华东…」新貼才有且只三成抓得到、對生意社差 -16%；桶裝對生意社脊柱差 -6.4% →
+# 兩者都過不了 gate，用桶裝獨立成欄「四氫呋喃桶裝·華東卓創」。
+[[series]]
+key = "cn.spot.thf_sci"
+source = "sci99_infolist"
+display_name = "四氫呋喃 桶裝 華東主力成交價中點 (卓創日評, 含稅承兌送到, CNY/MT)"
+host = "https://pu.sci99.com"
+product_id = 12681
+tag = "Ta93a691b4ac2430891656de2d41e2096"
+title_regex = 'THF市场(?:动态|价格评估日度报告)[（(]+(?P<ymd>\d{8})[）)]'
+value_regex = 'THF桶装华东市场主力成交价格为(\d{4,6})(?:-(\d{4,6}))?元/吨'
+prev_session = false
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+lookback_days = 10
+initial_days = 402
+
+# 丙烯酰胺 江浙主流工廠晶體報盤（卓創 ochem 站 product/am，navDictId 12770；頁面無 tag 按鈕，取第一個
+# 欄位 id T62199cf…＝「丙烯酰胺、聚丙烯酰胺市场早间提示」）。早間提示報上一交易日，prev_session 預設 true。
+# 聚丙烯酰胺同頁欄位是各廠快訊與精酸動態混雜，沒有單一每日參考價，不接。
+[[series]]
+key = "cn.spot.am_sci"
+source = "sci99_infolist"
+display_name = "丙烯酰胺 晶體 江浙主流工廠報盤 (卓創早間提示, CNY/MT)"
+host = "https://ochem.sci99.com"
+product_id = 12770
+tag = "T62199cfe083b40f6b17d0af982de26f4"
+title_regex = '丙烯酰胺、聚丙烯酰胺市场早间提示[（(](?P<ymd>\d{8})[）)]'
+value_regex = '江浙主流工厂晶体报盘(\d{4,6})元/吨'
+search_key = "丙烯酰胺、聚丙烯酰胺市场早间提示"
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+lookback_days = 10
+initial_days = 402
+
+[[series]]
+key = "cn.spot.mixed_xylene_cngold"
+source = "cngold_price"
+display_name = "混二甲苯 Mixed Xylene 異構級 金投价格网全国参考价 (jiage.cngold.org 日度, CNY/MT)"
+section = "hunerjiaben"
+list_id = "4376"
+grade_match = "优等品"
+daily = true
+title_match = "混二甲苯"
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+max_pages = 6
+lookback_days = 10
+initial_days = 402
+
+[[series]]
+key = "cn.spot.po_cngold"
+source = "cngold_price"
+display_name = "環氧丙烷 Propylene Oxide 金投价格网全国参考价 (jiage.cngold.org 日度, CNY/MT)"
+section = "huanyangbingwan"
+list_id = "4369"
+grade_match = "优等品"
+daily = true
+title_match = "环氧丙烷"
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+max_pages = 6
+lookback_days = 10
+initial_days = 402
+
+[[series]]
+key = "cn.spot.ech_cngold"
+source = "cngold_price"
+display_name = "環氧氯丙烷 Epichlorohydrin 金投价格网全国参考价 (jiage.cngold.org 日度, CNY/MT)"
+section = "huanyanglvbingwan"
+list_id = "4370"
+grade_match = "99.9%min"
+daily = true
+title_match = "环氧氯丙烷"
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+max_pages = 6
+lookback_days = 10
+initial_days = 402
+
+[[series]]
+key = "cn.spot.mtbe_cngold"
+source = "cngold_price"
+display_name = "MTBE 甲基叔丁基醚 金投价格网全国参考价 (jiage.cngold.org 日度, CNY/MT)"
+section = "mtbe"
+list_id = "3554"
+grade_match = "MTBE含量"
+daily = true
+title_match = "甲基叔丁基醚"
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+max_pages = 6
+lookback_days = 10
+initial_days = 402
+
+[[series]]
+key = "cn.spot.nbr_cngold"
+source = "cngold_price"
+display_name = "丁腈橡膠 NBR 金投价格网全国参考价 (jiage.cngold.org 日度, CNY/MT)"
+section = "dingjingxiangjiao"
+list_id = "3543"
+grade_match = "门尼粘度"
+daily = true
+title_match = "丁腈橡胶"
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+max_pages = 6
+lookback_days = 10
+initial_days = 402
+
+[[series]]
+key = "cn.spot.sbr_cngold"
+source = "cngold_price"
+display_name = "丁苯橡膠 SBR 1502 金投价格网全国参考价 (jiage.cngold.org 日度, CNY/MT)"
+section = "dingbenxiangjiao"
+list_id = "3546"
+grade_match = "1502"
+daily = true
+title_match = "丁苯橡胶"
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+max_pages = 6
+lookback_days = 10
+initial_days = 402
+
+[[series]]
+key = "cn.spot.br_cngold"
+source = "cngold_price"
+display_name = "順丁橡膠 BR9000 金投价格网全国参考价 (jiage.cngold.org 日度, CNY/MT)"
+section = "shundingxiangjiao"
+list_id = "3545"
+grade_match = "BR9000"
+daily = true
+title_match = "顺丁橡胶"
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+max_pages = 6
+lookback_days = 10
+initial_days = 402
+
+[[series]]
+key = "cn.spot.nr"
+source = "cngold_price"
+display_name = "天然橡膠 Natural Rubber SCRWF 全國參考價 金投价格网全国参考价 (jiage.cngold.org 日度, CNY/MT)"
+section = "tianranxiangjiao"
+list_id = "3547"
+grade_match = "天然橡胶"
+daily = true
+title_match = "天然橡胶"
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+max_pages = 6
+lookback_days = 10
+initial_days = 402
+
+# ============================================================
+# S1a — new mainline series (non-卓創 channels only), added by mech-executor
+# ============================================================
+
+# ---------------- 生意社 day boards (ppi_board) ----------------
+
+[[series]]
+key = "cn.spot.petroleum_coke"
+source = "ppi_board"
+display_name = "石油焦 Petroleum Coke 生意社日板 (CNY/MT)"
+board = 11
+commodity = "石油焦"
+ppid = 947
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+lookback_days = 3
+
+[[series]]
+key = "cn.spot.asphalt"
+source = "ppi_board"
+display_name = "沥青 Asphalt 生意社日板 (CNY/MT)"
+board = 17
+commodity = "沥青"
+ppid = 1022
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+lookback_days = 3
+
+[[series]]
+key = "cn.spot.sulfur"
+source = "ppi_board"
+display_name = "硫磺 Sulfur 生意社日板 (CNY/MT)"
+board = 14
+commodity = "硫磺"
+ppid = 427
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+lookback_days = 3
+
+[[series]]
+key = "cn.spot.dea"
+source = "ppi_board"
+display_name = "二乙醇胺 Diethanolamine 生意社日板 (CNY/MT)"
+board = 14
+commodity = "二乙醇胺"
+ppid = 1483
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+lookback_days = 3
+
+[[series]]
+key = "cn.spot.tea"
+source = "ppi_board"
+display_name = "三乙醇胺 Triethanolamine 生意社日板 (CNY/MT)"
+board = 14
+commodity = "三乙醇胺"
+ppid = 1470
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+lookback_days = 3
+
+[[series]]
+key = "cn.spot.octanol"
+source = "ppi_board"
+display_name = "异辛醇 Octanol 生意社日板 (CNY/MT)"
+board = 14
+commodity = "异辛醇"
+ppid = 489
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+lookback_days = 3
+
+[[series]]
+key = "cn.spot.n_propanol"
+source = "ppi_board"
+display_name = "正丙醇 n-Propanol 生意社日板 (CNY/MT)"
+board = 14
+commodity = "正丙醇"
+ppid = 1020
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+lookback_days = 3
+
+[[series]]
+key = "cn.spot.tba"
+source = "ppi_board"
+display_name = "叔丁醇 TBA 生意社日板 (CNY/MT)"
+board = 14
+commodity = "叔丁醇"
+ppid = 1477
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+lookback_days = 3
+
+[[series]]
+key = "cn.spot.npg"
+source = "ppi_board"
+display_name = "新戊二醇 NPG 生意社日板 (CNY/MT)"
+board = 14
+commodity = "新戊二醇"
+ppid = 1355
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+lookback_days = 3
+
+[[series]]
+key = "cn.spot.dpg"
+source = "ppi_board"
+display_name = "二丙二醇 DPG 生意社日板 (CNY/MT)"
+board = 14
+commodity = "二丙二醇"
+ppid = 1519
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+lookback_days = 3
+
+[[series]]
+key = "cn.spot.acetic_acid"
+source = "ppi_board"
+display_name = "醋酸 Acetic Acid 生意社日板 (CNY/MT)"
+board = 14
+commodity = "醋酸"
+ppid = 218
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+lookback_days = 3
+
+[[series]]
+key = "cn.spot.acetic_anhydride"
+source = "ppi_board"
+display_name = "醋酐 Acetic Anhydride 生意社日板 (CNY/MT)"
+board = 14
+commodity = "醋酐"
+ppid = 970
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+lookback_days = 3
+
+[[series]]
+key = "cn.spot.solvent_d40"
+source = "ppi_board"
+display_name = "D40 溶剂油 生意社日板 (CNY/MT)"
+board = 14
+commodity = "D40"
+ppid = 1659
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+lookback_days = 3
+
+[[series]]
+key = "cn.spot.solvent_d80"
+source = "ppi_board"
+display_name = "D80 溶剂油 生意社日板 (CNY/MT)"
+board = 14
+commodity = "D80"
+ppid = 1682
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+lookback_days = 3
+
+[[series]]
+key = "cn.spot.n_hexane"
+source = "ppi_board"
+display_name = "正己烷 n-Hexane 生意社日板 (CNY/MT)"
+board = 14
+commodity = "正己烷"
+ppid = 1594
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+lookback_days = 3
+
+[[series]]
+key = "cn.spot.n_heptane"
+source = "ppi_board"
+display_name = "正庚烷 n-Heptane 生意社日板 (CNY/MT)"
+board = 14
+commodity = "正庚烷"
+ppid = 1484
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+lookback_days = 3
+
+[[series]]
+key = "cn.spot.petroleum_ether"
+source = "ppi_board"
+display_name = "石油醚 Petroleum Ether 生意社日板 (CNY/MT)"
+board = 14
+commodity = "石油醚"
+ppid = 1551
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+lookback_days = 3
+
+[[series]]
+key = "cn.spot.dmf"
+source = "ppi_board"
+display_name = "DMF 二甲基甲酰胺 生意社日板 (CNY/MT)"
+board = 14
+commodity = "DMF"
+ppid = 786
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+lookback_days = 3
+
+[[series]]
+key = "cn.spot.dmac"
+source = "ppi_board"
+display_name = "DMAC 二甲基乙酰胺 生意社日板 (CNY/MT)"
+board = 14
+commodity = "DMAC"
+ppid = 1488
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+lookback_days = 3
+
+[[series]]
+key = "cn.spot.triethylamine"
+source = "ppi_board"
+display_name = "三乙胺 Triethylamine 生意社日板 (CNY/MT)"
+board = 14
+commodity = "三乙胺"
+ppid = 1462
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+lookback_days = 3
+
+[[series]]
+key = "cn.spot.formic_acid"
+source = "ppi_board"
+display_name = "甲酸 Formic Acid 生意社日板 (CNY/MT)"
+board = 14
+commodity = "甲酸"
+ppid = 1302
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+lookback_days = 3
+
+[[series]]
+key = "cn.spot.propionic_acid"
+source = "ppi_board"
+display_name = "丙酸 Propionic Acid 生意社日板 (CNY/MT)"
+board = 14
+commodity = "丙酸"
+ppid = 1468
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+lookback_days = 3
+
+[[series]]
+key = "cn.spot.isobutyric_acid"
+source = "ppi_board"
+display_name = "异丁酸 Isobutyric Acid 生意社日板 (CNY/MT)"
+board = 14
+commodity = "异丁酸"
+ppid = 1718
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+lookback_days = 3
+
+[[series]]
+key = "cn.spot.succinic_anhydride"
+source = "ppi_board"
+display_name = "丁二酸酐 Succinic Anhydride 生意社日板 (CNY/MT)"
+board = 14
+commodity = "丁二酸酐"
+ppid = 1699
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+lookback_days = 3
+
+[[series]]
+key = "cn.spot.fumaric_acid"
+source = "ppi_board"
+display_name = "富马酸 Fumaric Acid 生意社日板 (CNY/MT)"
+board = 14
+commodity = "富马酸"
+ppid = 1593
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+lookback_days = 3
+
+[[series]]
+key = "cn.spot.isophorone"
+source = "ppi_board"
+display_name = "异氟尔酮 Isophorone 生意社日板 (CNY/MT)"
+board = 14
+commodity = "异氟尔酮"
+ppid = 1509
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+lookback_days = 3
+
+[[series]]
+key = "cn.spot.isobutyraldehyde"
+source = "ppi_board"
+display_name = "异丁醛 Isobutyraldehyde 生意社日板 (CNY/MT)"
+board = 14
+commodity = "异丁醛"
+ppid = 1347
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+lookback_days = 3
+
+[[series]]
+key = "cn.spot.eps"
+source = "ppi_board"
+display_name = "EPS 可发性聚苯乙烯 生意社日板 (CNY/MT)"
+board = 15
+commodity = "EPS"
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+lookback_days = 3
+
+[[series]]
+key = "cn.spot.silicone_dmc"
+source = "ppi_board"
+display_name = "有机硅DMC 生意社日板 (CNY/MT)"
+board = 14
+commodity = "有机硅DMC"
+ppid = 751
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+lookback_days = 3
+
+[[series]]
+key = "cn.spot.trimethylbenzene"
+source = "ppi_board"
+display_name = "三甲苯 Trimethylbenzene 生意社日板 (CNY/MT)"
+board = 14
+commodity = "三甲苯"
+ppid = 1626
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+lookback_days = 3
+
+[[series]]
+key = "cn.spot.cyclohexylamine"
+source = "ppi_board"
+display_name = "环己胺 Cyclohexylamine 生意社日板 (CNY/MT)"
+board = 14
+commodity = "环己胺"
+ppid = 1532
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+lookback_days = 3
+
+# ---------------- 金投价格网 (cngold_price, daily /c/ posts) ----------------
+# list_id／grade_match 皆 2026-09-06 親抓確認（見報告：section 列表頁 list_<id>_2.html
+# 分頁連結 + 當日一篇 /c/ 文章的規格欄位）。
+
+[[series]]
+key = "cn.spot.acetic_acid_cngold"
+source = "cngold_price"
+display_name = "醋酸 Acetic Acid 优等品 金投价格网全国参考价 (jiage.cngold.org 日度, CNY/MT)"
+section = "cusuan"
+list_id = "3557"
+grade_match = "优等品"
+daily = true
+title_match = "今日醋酸"
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+max_pages = 6
+lookback_days = 10
+initial_days = 402
+
+[[series]]
+key = "cn.spot.acetic_anhydride_cngold"
+source = "cngold_price"
+display_name = "醋酐 Acetic Anhydride 优等品 金投价格网全国参考价 (jiage.cngold.org 日度, CNY/MT)"
+section = "cugan"
+list_id = "4340"
+grade_match = "优等品"
+daily = true
+title_match = "今日醋酐"
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+max_pages = 6
+lookback_days = 10
+initial_days = 402
+
+[[series]]
+key = "cn.spot.dmf_cngold"
+source = "cngold_price"
+display_name = "DMF 二甲基甲酰胺 含量99% 金投价格网全国参考价 (jiage.cngold.org 日度, CNY/MT)"
+section = "dmf"
+list_id = "4339"
+grade_match = "含量99%"
+daily = true
+title_match = "今日dmf"
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+max_pages = 6
+lookback_days = 10
+initial_days = 402
+
+[[series]]
+key = "cn.spot.sulfur_cngold"
+source = "cngold_price"
+display_name = "硫磺 Sulfur 工业级 金投价格网全国参考价 (jiage.cngold.org 日度, CNY/MT)"
+section = "liuhuang"
+list_id = "3561"
+grade_match = "工业级"
+daily = true
+title_match = "今日硫磺"
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+max_pages = 6
+lookback_days = 10
+initial_days = 402
+
+[[series]]
+key = "cn.spot.meg_cngold"
+source = "cngold_price"
+display_name = "乙二醇 MEG 聚酯级 金投价格网全国参考价 (jiage.cngold.org 日度, CNY/MT)"
+section = "yierchun"
+list_id = "4412"
+grade_match = "聚酯级"
+daily = true
+title_match = "今日乙二醇"
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+max_pages = 6
+lookback_days = 10
+initial_days = 402
+
+# ---------------- 新浪期貨 (sina_futures) ----------------
+
+[[series]]
+key = "cn.fut.ine.nr20"
+source = "sina_futures"
+display_name = "20号胶期货 NR20 Futures 上期能源 nr 主力結算價 (新浪, CNY/MT)"
+symbol = "NR0"
+field = "settle"
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+lookback_days = 5
+initial_days = 7000
+
+# ---------------- 國統局旬報 (nbs_bulk_price) ----------------
+
+[[series]]
+key = "cn.idx.nbs_acetic_acid"
+source = "nbs_bulk_price"
+display_name = "冰醋酸 Acetic Acid 99.5%及以上 (NBS) 國統局旬報 流通领域重要生产资料市场价格 (旬均價, CNY/MT)"
+product = "冰醋酸（99.5%及以上）"
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "I"
+cap_days = 11
+price_type = "assessment"
+decimals = 1
+lookback_days = 40
+
+[[series]]
+key = "cn.idx.nbs_paraffin"
+source = "nbs_bulk_price"
+display_name = "石蜡 Paraffin Wax 58#半 (NBS) 國統局旬報 流通领域重要生产资料市场价格 (旬均價, CNY/MT)"
+product = "石蜡（58#半）"
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "I"
+cap_days = 11
+price_type = "assessment"
+decimals = 1
+lookback_days = 40
+
+[[series]]
+key = "cn.idx.nbs_ethanol"
+source = "nbs_bulk_price"
+display_name = "乙醇 Ethanol 95.0% (NBS) 國統局旬報 流通领域重要生产资料市场价格 (旬均價, CNY/MT)"
+product = "乙醇（95.0%）"
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "I"
+cap_days = 11
+price_type = "assessment"
+decimals = 1
+lookback_days = 40
+
+[[series]]
+key = "cn.idx.nbs_lldpe"
+source = "nbs_bulk_price"
+display_name = "聚乙烯 LLDPE 熔融指数2薄膜料 (NBS) 國統局旬報 流通领域重要生产资料市场价格 (旬均價, CNY/MT)"
+product = "聚乙烯（LLDPE，熔融指数2薄膜料）"
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "I"
+cap_days = 11
+price_type = "assessment"
+decimals = 1
+lookback_days = 40
+
+[[series]]
+key = "cn.idx.nbs_pp"
+source = "nbs_bulk_price"
+display_name = "聚丙烯 PP 拉丝料 (NBS) 國統局旬報 流通领域重要生产资料市场价格 (旬均價, CNY/MT)"
+product = "聚丙烯（拉丝料）"
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "I"
+cap_days = 11
+price_type = "assessment"
+decimals = 1
+lookback_days = 40
+
+[[series]]
+key = "cn.idx.nbs_br"
+source = "nbs_bulk_price"
+display_name = "顺丁橡胶 BR9000 (NBS) 國統局旬報 流通领域重要生产资料市场价格 (旬均價, CNY/MT)"
+product = "顺丁胶（BR9000）"
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "I"
+cap_days = 11
+price_type = "assessment"
+decimals = 1
+lookback_days = 40
+
+[[series]]
+key = "cn.idx.nbs_benzene"
+source = "nbs_bulk_price"
+display_name = "纯苯 Benzene 石油苯工业级 (NBS) 國統局旬報 流通领域重要生产资料市场价格 (旬均價, CNY/MT)"
+product = "纯苯（石油苯，工业级）"
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "I"
+cap_days = 11
+price_type = "assessment"
+decimals = 1
+lookback_days = 40
+
+[[series]]
+key = "cn.idx.nbs_lng"
+source = "nbs_bulk_price"
+display_name = "液化天然气 LNG (NBS) 國統局旬報 流通领域重要生产资料市场价格 (旬均價, CNY/MT)"
+product = "液化天然气（LNG）"
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "I"
+cap_days = 11
+price_type = "assessment"
+decimals = 1
+lookback_days = 40
+
+[[series]]
+key = "cn.idx.nbs_lpg"
+source = "nbs_bulk_price"
+display_name = "液化石油气 LPG (NBS) 國統局旬報 流通领域重要生产资料市场价格 (旬均價, CNY/MT)"
+product = "液化石油气（LPG）"
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "I"
+cap_days = 11
+price_type = "assessment"
+decimals = 1
+lookback_days = 40
+
+[[series]]
+key = "cn.idx.nbs_gasoline95"
+source = "nbs_bulk_price"
+display_name = "汽油 Gasoline 95#国VI (NBS) 國統局旬報 流通领域重要生产资料市场价格 (旬均價, CNY/MT)"
+product = "汽油（95#国VI）"
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "I"
+cap_days = 11
+price_type = "assessment"
+decimals = 1
+lookback_days = 40
+
+[[series]]
+key = "cn.idx.nbs_diesel0"
+source = "nbs_bulk_price"
+display_name = "柴油 Diesel 0#国VI (NBS) 國統局旬報 流通领域重要生产资料市场价格 (旬均價, CNY/MT)"
+product = "柴油（0#国VI）"
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "I"
+cap_days = 11
+price_type = "assessment"
+decimals = 1
+lookback_days = 40
+
+[[series]]
+key = "cn.idx.nbs_nr"
+source = "nbs_bulk_price"
+display_name = "天然橡胶 Natural Rubber SCRWF (NBS) 國統局旬報 流通领域重要生产资料市场价格 (旬均價, CNY/MT)"
+product = "天然橡胶（标准胶SCRWF）"
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "I"
+cap_days = 11
+price_type = "assessment"
+decimals = 1
+lookback_days = 40
+
+[[series]]
+key = "cn.idx.nbs_polysilicon"
+source = "nbs_bulk_price"
+display_name = "多晶矽 Polysilicon 致密料 (NBS) 國統局旬報 流通领域重要生产资料市场价格 (旬均價, CNY/KG)"
+product = "多晶硅（致密料）"
+unit = "CNY/KG"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "I"
+cap_days = 11
+price_type = "assessment"
+decimals = 1
+lookback_days = 40
+
+# ---------------- World Bank Pink Sheet (worldbank_pinksheet) ----------------
+# 欄位字串照 brief 給定原樣抄錄（含尾隨空格／雙星號）；本次未連網核對（brief 限定僅
+# jiage.cngold.org 可連網）——若標頭實際不同，adapter 會在 ingest 時丟
+# ParseError「header 'X' not found」，屆時再核對修正。
+
+[[series]]
+key = "intl.wb.natgas_us"
+source = "worldbank_pinksheet"
+display_name = "天然氣 Natural Gas US (World Bank 月度, USD/MMBtu)"
+url = "https://thedocs.worldbank.org/en/doc/74e8be41ceb20fa0da750cda2f6b9e4e-0050012026/related/CMO-Historical-Data-Monthly.xlsx"
+column = "Natural gas, US"
+unit = "USD/MMBtu"
+currency = "USD"
+tz = "UTC"
+frequency = "M"
+decimals = 2
+lookback_days = 70
+
+[[series]]
+key = "intl.wb.natgas_europe"
+source = "worldbank_pinksheet"
+display_name = "天然氣 Natural Gas Europe (World Bank 月度, USD/MMBtu)"
+url = "https://thedocs.worldbank.org/en/doc/74e8be41ceb20fa0da750cda2f6b9e4e-0050012026/related/CMO-Historical-Data-Monthly.xlsx"
+column = "Natural gas, Europe"
+unit = "USD/MMBtu"
+currency = "USD"
+tz = "UTC"
+frequency = "M"
+decimals = 2
+lookback_days = 70
+
+[[series]]
+key = "intl.wb.lng_japan"
+source = "worldbank_pinksheet"
+display_name = "液化天然氣 LNG Japan (World Bank 月度, USD/MMBtu)"
+url = "https://thedocs.worldbank.org/en/doc/74e8be41ceb20fa0da750cda2f6b9e4e-0050012026/related/CMO-Historical-Data-Monthly.xlsx"
+column = "Liquefied natural gas, Japan"
+unit = "USD/MMBtu"
+currency = "USD"
+tz = "UTC"
+frequency = "M"
+decimals = 2
+lookback_days = 70
+
+[[series]]
+key = "intl.wb.rubber_tsr20"
+source = "worldbank_pinksheet"
+display_name = "天然橡膠 Rubber TSR20 (World Bank 月度, USD/kg)"
+url = "https://thedocs.worldbank.org/en/doc/74e8be41ceb20fa0da750cda2f6b9e4e-0050012026/related/CMO-Historical-Data-Monthly.xlsx"
+column = "Rubber, TSR20 **"
+unit = "USD/kg"
+currency = "USD"
+tz = "UTC"
+frequency = "M"
+decimals = 4
+lookback_days = 70
+
+[[series]]
+key = "intl.wb.rubber_rss3"
+source = "worldbank_pinksheet"
+display_name = "天然橡膠 Rubber RSS3 (World Bank 月度, USD/kg)"
+url = "https://thedocs.worldbank.org/en/doc/74e8be41ceb20fa0da750cda2f6b9e4e-0050012026/related/CMO-Historical-Data-Monthly.xlsx"
+column = "Rubber, RSS3"
+unit = "USD/kg"
+currency = "USD"
+tz = "UTC"
+frequency = "M"
+decimals = 4
+lookback_days = 70
+
+# intl.wb.coal_australia / intl.wb.coal_south_africa moved to feedstock.coalchem.toml as
+# coal.intl.wb.coal_australia / coal.intl.wb.coal_south_africa (S1d, 2026-09-06) — 煤炭書擁有
+# 這兩個 World Bank 序列，主線目錄不再需要它們。
+
+# ---------------- Yahoo Finance (yahoo_chart) ----------------
+
+[[series]]
+key = "intl.fut.natgas_hh"
+source = "yahoo_chart"
+display_name = "Henry Hub 天然氣期货 (NYMEX, NG=F)"
+symbol = "NG=F"
+field = "close"
+unit = "USD/MMBtu"
+currency = "USD"
+tz = "America/New_York"
+frequency = "B"
+decimals = 4
+
+# ---------------- 卓創 sci99 主線補充 (S1b) ----------------
+# 2026-09-06 探勘：energy/ochem/pu.sci99.com 逐產品頁 GET → probe searchInfoList 各欄，只留摘要
+# 200餘字內帶絕對數字的欄位；多數「涨跌互现／稳中有涨」型早間提示無數字，已捨棄（見任務報告）。
+# DMF「華東市場：華東DMF價格評估參考6000-63」在摘要第200字被截斷（同一句永遠斷在數字中間），
+# 三日樣本皆同一斷點，判定為結構性截斷、無法解析，未收錄。
+
+# 硫磺（卓創 energy 早間提示，T…d4451f…，247篇，最早約2025-09）：「國產固體硫磺均價為X元/噸；
+# 液體硫磺均價為Y元/噸」，逐日皆在摘要前80字內完整出現。prev_session=true（早間提示回推一日）。
+[[series]]
+key = "cn.spot.sulfur_solid_sci"
+source = "sci99_infolist"
+display_name = "硫磺 固體(國產)均價 (卓創 energy 早間提示, CNY/MT)"
+host = "https://energy.sci99.com"
+product_id = 12291
+tag = "Td4451fbadd004a45bd4f1d79f6a8af37"
+title_regex = '硫磺市场早间提示[（(](?P<ymd>\d{8})[）)]'
+value_regex = '国产固体硫磺均价为(\d{3,5}(?:\.\d+)?)元/吨'
+prev_session = true
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+lookback_days = 10
+initial_days = 402
+
+[[series]]
+key = "cn.spot.sulfur_liquid_sci"
+source = "sci99_infolist"
+display_name = "硫磺 液體(國產)均價 (卓創 energy 早間提示, CNY/MT)"
+host = "https://energy.sci99.com"
+product_id = 12291
+tag = "Td4451fbadd004a45bd4f1d79f6a8af37"
+title_regex = '硫磺市场早间提示[（(](?P<ymd>\d{8})[）)]'
+value_regex = '液体硫磺均价为(\d{3,5}(?:\.\d+)?)元/吨'
+prev_session = true
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+lookback_days = 10
+initial_days = 402
+
+# 白油（卓創 energy，slug white_oil，navDictId 12285，"最新動態"tag 混多廠牌快報 2175篇；
+# search_key「大連恒力」篩出單一廠牌 68#工業白油日報 248篇，最早約2025-09）。
+# 2026-09-07 首次深度回填 ParseError修正：近期標題「…最新价格快报」，約 2025-09 起舊檔掉了
+# 「最新」二字變成「…价格快报」，title_regex 把「最新」設為可省略；value_regex 兩種都命中。
+[[series]]
+key = "cn.spot.white_oil_dalian_hengli_sci"
+source = "sci99_infolist"
+display_name = "白油 大連恒力工業68# 廠報價 (卓創 energy 廠家日報, CNY/MT)"
+host = "https://energy.sci99.com"
+product_id = 12285
+tag = "T7a633150914c4ec3ab36298f58ec6be4"
+search_key = "大连恒力"
+title_regex = '大连恒力工业白油(?:最新)?价格快报'
+value_regex = '68#报(\d{3,5})元/吨'
+prev_session = false
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+lookback_days = 10
+initial_days = 402
+
+# 石蜡 FOB大連港（卓創 energy，slug paraffin_wax，navDictId 12294，「卓創分析」tag 混日評+FOB快訊；
+# search_key「FOB大连港」篩出出口貿易商報價 CNY內盤無數字、只有此FOB欄有絕對數字，USD/MT）。
+[[series]]
+key = "intl.spot.paraffin_wax_fob_dalian_sci"
+source = "sci99_infolist"
+display_name = "石蠟 FOB大連港貿易商報價 (卓創 energy 市場動態, USD/MT)"
+host = "https://energy.sci99.com"
+product_id = 12294
+tag = "T9d005cacd02542b8845d98a82c953193"
+search_key = "FOB大连港"
+title_regex = 'FOB大连港石蜡市场动态[（(](?P<ymd>\d{8})[）)]'
+value_regex = '贸易商报(\d{3,4})美元/吨'
+prev_session = false
+unit = "USD/MT"
+currency = "USD"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+lookback_days = 10
+initial_days = 402
+
+# 微晶蠟（卓創 energy，slug microcrystalline_wax，navDictId 63635，單一無標題tag混多廠快報997篇；
+# search_key「济南炼化微晶蜡」篩出濟南煉化80A廠報，249篇，最早約2025-09）。
+[[series]]
+key = "cn.spot.microwax_jinan_sci"
+source = "sci99_infolist"
+display_name = "微晶蠟 濟南煉化80A 廠報價 (卓創 energy 廠家日報, CNY/MT)"
+host = "https://energy.sci99.com"
+product_id = 63635
+tag = "T55591576d3af420189a50527d994bfd2"
+search_key = "济南炼化微晶蜡"
+title_regex = '济南炼化微晶蜡价格'
+value_regex = '济南炼化80A微晶蜡报价(\d{3,5})元/吨'
+prev_session = false
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+lookback_days = 10
+initial_days = 402
+
+# LNG（卓創 energy，slug lng，navDictId 12480，「市場快訊」tag 混多省日報3955篇；search_key
+# 「江苏LNG地区成交价格」篩出江蘇欄，247篇，最早約2025-09）。
+[[series]]
+key = "cn.spot.lng_jiangsu_sci"
+source = "sci99_infolist"
+display_name = "LNG 江蘇地區成交價 (卓創 energy 市場快訊, CNY/MT)"
+host = "https://energy.sci99.com"
+product_id = 12480
+tag = "T8d24acea8c8645328a157e2457989d02"
+search_key = "江苏LNG地区成交价格"
+title_regex = '江苏LNG地区成交价格.{0,4}[（(](?P<ymd>\d{8})[）)]'
+value_regex = '江苏LNG主流地区成交价(\d{4,5})(?:-(\d{4,5}))?元/吨'
+prev_session = false
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+lookback_days = 10
+initial_days = 402
+
+# 石油醚（卓創 energy，slug petroleum_ether，navDictId 60375，單一無標題tag混多廠快報501篇；
+# search_key「神木富油能源科技有限公司石油醚」篩出神木富油Ⅱ類報價）。
+[[series]]
+key = "cn.spot.petroleum_ether_shenmu_sci"
+source = "sci99_infolist"
+display_name = "石油醚 神木富油第Ⅱ類 廠報價 (卓創 energy 廠家日報, CNY/MT)"
+host = "https://energy.sci99.com"
+product_id = 60375
+tag = "T915481b0be4f4025b6b44a20cc0e90c1"
+search_key = "神木富油能源科技有限公司石油醚"
+title_regex = '神木富油能源科技有限公司石油醚.{0,6}价格快报'
+value_regex = '第Ⅱ类报价(\d{3,5})元/吨'
+prev_session = false
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+lookback_days = 10
+initial_days = 402
+
+# 烷基化油（卓創 energy，slug alkylate，navDictId 12517，早間提示，247篇，最早約2025-09）：
+# 「9月X日烷基化油均價在Y元/噸」，數字在摘要前15字內。
+[[series]]
+key = "cn.spot.alkylate_sci"
+source = "sci99_infolist"
+display_name = "烷基化油 山東均價 (卓創 energy 早間提示, CNY/MT)"
+host = "https://energy.sci99.com"
+product_id = 12517
+tag = "T4516dc6c657d471fb9dda022e1114e55"
+title_regex = '烷基化油市场早间提示[（(](?P<ymd>\d{8})[）)]'
+value_regex = '烷基化油均价在(\d{4,5})元/吨'
+prev_session = true
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+lookback_days = 10
+initial_days = 402
+
+# 船用油（卓創 energy，slug bunker_oil，navDictId 12542，「內貿船用油周評」，50篇/週度，
+# 最早約2025-09）：「截X月X日，船用180CST供船均價收於Y元/噸」。
+[[series]]
+key = "cn.spot.bunker_180cst_sci"
+source = "sci99_infolist"
+display_name = "船用油 180CST內貿供船均價 (卓創 energy 周評, CNY/MT)"
+host = "https://energy.sci99.com"
+product_id = 12542
+tag = "T248ebbc2dfa3444b9150e11fa4eeaf14"
+title_regex = '内贸船用油周评：.*?[（(](?P<y>\d{4})\d{4}-(?P<m>\d{2})(?P<d>\d{2})[）)]'
+value_regex = '船用180CST供船均价收于(\d{4,5})元/吨'
+prev_session = false
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "W"
+decimals = 2
+lookback_days = 21
+initial_days = 402
+
+# 丁烷（卓創 energy，slug butane，navDictId 13144，同一「卓創分析」tag 混正丁烷／異丁烷周評
+# 各100篇；search_key 分流。「山東地區正/異丁烷當日收盤價格為X元/噸」）。
+[[series]]
+key = "cn.spot.n_butane_sci"
+source = "sci99_infolist"
+display_name = "正丁烷 山東當日收盤價 (卓創 energy 周評, CNY/MT)"
+host = "https://energy.sci99.com"
+product_id = 13144
+tag = "Te65fab1914c54f65a2ce77b1124d98b5"
+search_key = "正丁烷周评"
+title_regex = '正丁烷周评：.*?[（(](?P<y>\d{4})\d{4}-(?P<m>\d{2})(?P<d>\d{2})[）)]'
+value_regex = '山东地区正丁烷当日收盘价格为(\d{4,5})元/吨'
+prev_session = false
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "W"
+decimals = 2
+lookback_days = 21
+initial_days = 402
+
+[[series]]
+key = "cn.spot.isobutane_sci"
+source = "sci99_infolist"
+display_name = "異丁烷 山東當日收盤價 (卓創 energy 周評, CNY/MT)"
+host = "https://energy.sci99.com"
+product_id = 13144
+tag = "Te65fab1914c54f65a2ce77b1124d98b5"
+search_key = "异丁烷周评"
+title_regex = '异丁烷周评：.*?[（(](?P<y>\d{4})\d{4}-(?P<m>\d{2})(?P<d>\d{2})[）)]'
+value_regex = '山东地区异丁烷当日收盘价格为(\d{4,5})元/吨'
+prev_session = false
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "W"
+decimals = 2
+lookback_days = 21
+initial_days = 402
+
+# 乙二醇丁醚/二乙二醇丁醚（卓創 ochem，slug glycol_ether，navDictId 39469，早間提示247篇，
+# 最早約2025-09）：「華東乙二醇丁醚實單參考X-Y元/噸…華東二乙二醇丁醚…參考A-B元/噸」。
+[[series]]
+key = "cn.spot.glycol_ether_eb_sci"
+source = "sci99_infolist"
+display_name = "乙二醇丁醚(EB) 華東實單參考中點 (卓創 ochem 早間提示, CNY/MT)"
+host = "https://ochem.sci99.com"
+product_id = 39469
+tag = "Te30f87a5df094f44bef6b5db3141d831"
+title_regex = '乙二醇丁醚/二乙二醇丁醚市场早间提示[（(](?P<ymd>\d{8})[）)]'
+value_regex = '华东乙二醇丁醚实单参考(\d{4,5})-(\d{4,5})元/吨'
+prev_session = true
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+lookback_days = 10
+initial_days = 402
+
+[[series]]
+key = "cn.spot.glycol_ether_deb_sci"
+source = "sci99_infolist"
+display_name = "二乙二醇丁醚(DEB) 華東意向成交中點 (卓創 ochem 早間提示, CNY/MT)"
+host = "https://ochem.sci99.com"
+product_id = 39469
+tag = "Te30f87a5df094f44bef6b5db3141d831"
+title_regex = '乙二醇丁醚/二乙二醇丁醚市场早间提示[（(](?P<ymd>\d{8})[）)]'
+value_regex = '二乙二醇丁醚.{0,30}参考(\d{4,5})-(\d{4,5})元/吨'
+prev_session = true
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+lookback_days = 10
+initial_days = 402
+
+# 丙二醇甲醚(PM)（卓創 ochem，slug propylene_glycol_ether，navDictId 63111，「市場報盤動態」
+# 混多省份990篇；search_key「华东地区丙二醇甲醚」篩出華東欄，247篇，最早約2025-09）。
+[[series]]
+key = "cn.spot.pm_glycol_ether_sci"
+source = "sci99_infolist"
+display_name = "丙二醇甲醚(PM) 華東桶裝市場價中點 (卓創 ochem 市場報盤動態, CNY/MT)"
+host = "https://ochem.sci99.com"
+product_id = 63111
+tag = "T1f67e5c4b4024ba69b382b0bc98032ad"
+search_key = "华东地区丙二醇甲醚"
+title_regex = '华东地区丙二醇甲醚\(PM\)市场报盘动态'
+value_regex = '华东市场主流成交价格为(\d{4,5})-(\d{4,5})元/吨'
+prev_session = false
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+lookback_days = 10
+initial_days = 402
+
+# 冰醋酸 FOB中國（卓創 ochem，slug acetic_acid，navDictId 12584，「卓創分析」tag 混日評+FOB表；
+# search_key「冰醋酸FOB中国收盘价格表」篩出出口欄，USD/MT，週度更新）。
+[[series]]
+key = "intl.spot.acetic_acid_fob_china_sci"
+source = "sci99_infolist"
+display_name = "冰醋酸 FOB中國收盤商談中點 (卓創 ochem 外盤報告, USD/MT)"
+host = "https://ochem.sci99.com"
+product_id = 12584
+tag = "T14d2cba1698745d983f5edc55ec15fc6"
+search_key = "冰醋酸FOB中国收盘价格表"
+title_regex = '冰醋酸FOB中国收盘价格表[（(](?P<ymd>\d{8})[）)]'
+value_regex = 'FOB中国主流商谈区间在(\d{3,4})-(\d{3,4})美元/吨'
+prev_session = false
+unit = "USD/MT"
+currency = "USD"
+tz = "Asia/Shanghai"
+frequency = "W"
+decimals = 2
+lookback_days = 21
+initial_days = 402
+
+# 聚乙烯醇(PVA)（卓創 ochem，slug pva，navDictId 12585，「聚乙烯醇日評」233篇，最早約2025-09）：
+# 「西北電石法1799#片狀送到價格在X-Y元/噸」（1799#數字先於同句後段的2699#，不受截斷影響）。
+[[series]]
+key = "cn.spot.pva_1799_sci"
+source = "sci99_infolist"
+display_name = "聚乙烯醇(PVA) 西北電石法1799#送到價中點 (卓創 ochem 日評, CNY/MT)"
+host = "https://ochem.sci99.com"
+product_id = 12585
+tag = "Td02131d9e8794a0ba18cf13d13c9cd0c"
+title_regex = '聚乙烯醇日评：.*?[（(](?P<ymd>\d{8})[）)]'
+value_regex = '西北电石法1799#片状送到价格在(\d{4,5})-(\d{4,5})元/吨'
+prev_session = false
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+lookback_days = 10
+initial_days = 402
+
+# 鄰二甲苯(OX)（卓創 ochem，slug ox，navDictId 12470，「卓創分析」tag 混苯酐+OX日評494篇；
+# search_key「邻二甲苯市场价格评估日度报告」篩出OX日評，247篇，最早約2025-09）。
+[[series]]
+key = "cn.spot.ox_sci"
+source = "sci99_infolist"
+display_name = "鄰二甲苯(OX) 華東主流意向成交價 (卓創 ochem 價格評估日度報告, CNY/MT)"
+host = "https://ochem.sci99.com"
+product_id = 12470
+tag = "Ta05fea6679574b02a1312222029cb4c7"
+search_key = "邻二甲苯市场价格评估日度报告"
+title_regex = '邻二甲苯市场价格评估日度报告[（(](?P<ymd>\d{8})[）)]'
+value_regex = '邻二甲苯华东市场主流意向成交价格为(\d{4,5})元/吨'
+prev_session = false
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+lookback_days = 10
+initial_days = 402
+
+# 異丁烯（卓創 ochem，slug isobutylene，navDictId 12520，「異丁烯市場日度小結」245篇，
+# 最早約2025-09）：「今日山東市場價格在X-Y元/噸」。
+[[series]]
+key = "cn.spot.isobutylene_sci"
+source = "sci99_infolist"
+display_name = "異丁烯 山東市場價中點 (卓創 ochem 日度小結, CNY/MT)"
+host = "https://ochem.sci99.com"
+product_id = 12520
+tag = "T0048b3b2bd5147978863881f0d8a2d7c"
+title_regex = '异丁烯市场日度小结[（(](?P<ymd>\d{8})[）)]'
+value_regex = '今日山东市场价格在(\d{4,5})-(\d{4,5})元/吨'
+prev_session = false
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+lookback_days = 10
+initial_days = 402
+
+# 間戊二烯／C5石油樹脂（卓創 ochem，slug piperylene，navDictId 3272，同一頁混三欄：中韓石化
+# 間戊二烯廠報、華東C5石油樹脂市場動態、其餘雜項。search_key 分流。）
+[[series]]
+key = "cn.spot.piperylene_sci"
+source = "sci99_infolist"
+display_name = "間戊二烯 中韓石化(含量65%+)廠報價 (卓創 ochem 廠家動態, CNY/MT)"
+host = "https://ochem.sci99.com"
+product_id = 3272
+tag = "T5d37f49a743e41c7af76a544b21b4789"
+search_key = "中韩石化间戊二烯"
+title_regex = '中韩石化间戊二烯价格动态'
+value_regex = '间戊二烯含量65%以上出厂报价(\d{3,5})元/吨'
+prev_session = false
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+lookback_days = 10
+initial_days = 402
+
+# 2026-09-07 深度回填 ParseError 修正：page1/8（近期～2026-01）標題「华东市场C5石油树脂市场动态」
+# 不變，但約 2025-09（page13，存檔尾端）改用完全不同的欄目名「C5石油树脂小结」，title_regex 改
+# 用兩式擇一；value_regex 現場核對出三種措辭（近期「…意向成交价格X-Y元/吨」／2026年初「…主流
+# 意向成交价格在X-Y元/吨」／2025-09尾端「胶黏剂专用C5石油树脂主流价格在X-Y元/吨」），三者皆收。
+[[series]]
+key = "cn.spot.c5_petroleum_resin_sci"
+source = "sci99_infolist"
+display_name = "C5石油樹脂 華東膠黏劑用意向成交中點 (卓創 ochem 市場動態, CNY/MT)"
+host = "https://ochem.sci99.com"
+product_id = 3272
+tag = "T403c17a77aae4ddf927cb9d9eb6aabec"
+title_regex = '(?:华东市场C5石油树脂市场动态|C5石油树脂小结)[（(](?P<ymd>\d{8})[）)]'
+value_regex = '(?:华东地区石油树脂-胶黏剂用(?:主流)?意向成交价格(?:在)?|胶黏剂专用C5石油树脂主流价格在)(\d{4,5})-(\d{4,5})元/吨'
+prev_session = false
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+lookback_days = 10
+initial_days = 402
+
+# 甲酸（卓創 ochem，slug formic_acid，navDictId 78006，單一無標題tag，181篇；search_key「鲁西
+# 化工甲酸」篩出魯西化工廠報，四規格全列於同句，99%規格未被截斷）。
+[[series]]
+key = "cn.spot.formic_acid_99_sci"
+source = "sci99_infolist"
+display_name = "甲酸 魯西化工99%水溶液報價 (卓創 ochem 廠家日報, CNY/MT)"
+host = "https://ochem.sci99.com"
+product_id = 78006
+tag = "T56232d72406e490e84822d23c3e9fe5e"
+search_key = "鲁西化工甲酸"
+title_regex = '鲁西化工甲酸价格'
+value_regex = '99%水溶液甲酸报价.{0,4}参考(\d{3,5})元/吨'
+prev_session = false
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+lookback_days = 10
+initial_days = 402
+
+# 乙烷（卓創 ochem，slug ethane，navDictId 13235，「乙烷市場價格評估日度報告」247篇，
+# 最早約2025-09）：「今日陝西液化乙烷地區成交價格…成交均價為X元/噸」。
+[[series]]
+key = "cn.spot.ethane_shaanxi_sci"
+source = "sci99_infolist"
+display_name = "乙烷 陝西液化成交均價 (卓創 ochem 價格評估日度報告, CNY/MT)"
+host = "https://ochem.sci99.com"
+product_id = 13235
+tag = "Tb6c6278858bd4cb19ab58a2d666d5f09"
+title_regex = '乙烷市场价格评估日度报告[（(](?P<ymd>\d{8})[）)]'
+value_regex = '成交均价为(\d{3,5})元/吨'
+prev_session = false
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+lookback_days = 10
+initial_days = 402
+
+# 丙烷（卓創 ochem，slug propane，navDictId 12513，「丙烷周評」（同tag混套利觀察/市場解讀，
+# 靠標題篩選），最早約2025-09）：「截至本週X（M月D日），國內丙烷市場均價在X元/噸」。
+[[series]]
+key = "cn.spot.propane_sci"
+source = "sci99_infolist"
+display_name = "丙烷 國內市場均價 (卓創 ochem 周評, CNY/MT)"
+host = "https://ochem.sci99.com"
+product_id = 12513
+tag = "Tad750c72217a48a990979f180b76fa43"
+title_regex = '丙烷周评：.*?[（(](?P<y>\d{4})\d{4}-(?P<m>\d{2})(?P<d>\d{2})[）)]'
+value_regex = '国内丙烷市场均价在(\d{4,5})元/吨'
+prev_session = false
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "W"
+decimals = 2
+lookback_days = 21
+initial_days = 402
+
+# 丁基橡膠(IIR)／異戊二烯橡膠（卓創 ochem，slug isoprene，navDictId 2078，同一頁混「丁基橡膠市場
+# 價格評估日度報告」「異戊二烯橡膠市場價格評估日度報告」740篇——異戊二烯單體本身在此頁無獨立日報
+# （search_key「异戊二烯」只命中橡膠報告），故以此二衍生橡膠代替異戊二烯monomer，並涵蓋 rubber
+# 清單的 butyl_rubber／iir 需求，省去另訪 rubber.sci99.com）。
+[[series]]
+key = "cn.spot.butyl_rubber_1675n_sci"
+source = "sci99_infolist"
+display_name = "丁基橡膠(IIR) 1675N華東意向成交中點 (卓創 ochem 價格評估日度報告, CNY/MT)"
+host = "https://ochem.sci99.com"
+product_id = 2078
+tag = "T0579070f236540848b710b53ad004c17"
+search_key = "丁基橡胶市场价格评估日度报告"
+title_regex = '丁基橡胶市场价格评估日度报告[（(](?P<ymd>\d{8})[）)]'
+value_regex = '普通丁基橡胶主流意向成交价格1675N为(\d{4,5})-(\d{4,5})元/吨'
+prev_session = false
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+lookback_days = 10
+initial_days = 402
+
+[[series]]
+key = "cn.spot.isoprene_rubber_ski3_sci"
+source = "sci99_infolist"
+display_name = "異戊二烯橡膠 SKI-3上海意向成交中點 (卓創 ochem 價格評估日度報告, CNY/MT)"
+host = "https://ochem.sci99.com"
+product_id = 2078
+tag = "T0579070f236540848b710b53ad004c17"
+search_key = "异戊二烯橡胶市场价格评估日度报告"
+title_regex = '异戊二烯橡胶市场价格评估日度报告[（(](?P<ymd>\d{8})[）)]'
+value_regex = '上海市场SKI-3主流意向成交价格为(\d{4,5})-(\d{4,5})元/吨'
+prev_session = false
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+lookback_days = 10
+initial_days = 402
+
+# 新戊二醇(NPG)（卓創 pu，slug npg，navDictId 12580，「新戊二醇市場價格評估日度報告」247篇，
+# 最早約2025-09）：「華東加氫新戊二醇評估價格為X-Y元/噸」（先於同句後段的歧化路線，不受截斷影響）。
+[[series]]
+key = "cn.spot.npg_hydrogenated_sci"
+source = "sci99_infolist"
+display_name = "新戊二醇(NPG) 華東加氫評估價中點 (卓創 pu 價格評估日度報告, CNY/MT)"
+host = "https://pu.sci99.com"
+product_id = 12580
+tag = "T275c4b6c922a4b78bd87e2980f33c4cb"
+title_regex = '新戊二醇市场价格评估日度报告[（(](?P<ymd>\d{8})[）)]'
+value_regex = '华东加氢新戊二醇评估价格为(\d{4,5})-(\d{4,5})元/吨'
+prev_session = false
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+lookback_days = 10
+initial_days = 402
+
+# ---------------- S1b 續篇：pu／plast／ne／ct／rubber／energy／ochem 補充 ----------------
+# 2026-09-06 延續探勘（budget ≤110次，實耗約104次；14:45-15:20／22:45-23:20黑名單前完成）。
+# n-丁醛／異丁醛（pu／ochem 皆404）、辛醇／異丁醇／醋酸乙烯（ochem 404）、己二胺（plast／ochem
+# 404）：slug猜測失敗，未進一步試錯。石油焦（energy 12296，探3/18欄，早間提示與周評皆僅定性
+# 漲跌無絕對價，數據統計欄為消費量非價格）、PLA（plast 78638，4欄皆空摘要或誤配玉米澱粉）、
+# 醋酸甲酯（ochem 12680，3欄皆空或「暫不報價」）：無可用數字欄，未收錄。己二腈／加氫樹脂／
+# SAP／聚乙二醇：budget所限未探。
+
+# GBL（卓創 pu，slug gbl，navDictId 13037，「GBL華東市場價格評估週度報告」週評53篇，最早
+# 約2025-09）：摘要僅含「預計下週市場價格或…，價格區間或為X-Y元/噸」（下週前瞻語句，非當週
+# 成交價，卓創摘要200字截斷所限、找不到當週絕對價句），以此為近似值，標示於display_name。
+[[series]]
+key = "cn.spot.gbl_sci"
+source = "sci99_infolist"
+display_name = "GBL 華東評估價中點(下週預測) (卓創 pu 週度報告, CNY/MT)"
+host = "https://pu.sci99.com"
+product_id = 13037
+tag = "T13b4fe4857e54bcbba17d8edb2efde04"
+search_key = "GBL华东市场价格评估周度报告"
+title_regex = 'GBL华东市场价格评估周度报告[（(](?P<y>\d{4})\d{4}-(?P<m>\d{2})(?P<d>\d{2})[）)]'
+value_regex = '预计下周.{0,10}价格区间或为(\d{3,5})-(\d{3,5})元/吨'
+prev_session = false
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "W"
+decimals = 2
+lookback_days = 21
+initial_days = 402
+
+# TPU（卓創 pu，slug tpu，navDictId 12990，「TPU月評」12篇/月度，最早約2025-09；date-less
+# 標題，取pubDateDate）：「華東鞋材類部分評估參考商談在X-Y元/噸承兌送到」，dry-run 12/12。
+[[series]]
+key = "cn.spot.tpu_sci"
+source = "sci99_infolist"
+display_name = "TPU 華東鞋材類評估參考中點 (卓創 pu 月評, CNY/MT)"
+host = "https://pu.sci99.com"
+product_id = 12990
+tag = "T43874d92472640ddb893e0a684c2e8f1"
+title_regex = 'TPU月评：.*?[（(]\d{4}年\d{1,2}月[）)]'
+value_regex = '华东鞋材类部分评估参考商谈在(\d{4,5})-(\d{4,5})元/吨承兑送到'
+prev_session = false
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "M"
+decimals = 2
+lookback_days = 40
+initial_days = 402
+
+# PTMEG（卓創 pu，slug ptmeg，navDictId 12687，「PTMEG市場價格評估日度報告」search_key篩出
+# 247篇，最早約2025-09）：「1800分子量PTMEG散水國產主流意向價格為X-Y元/噸」，dry-run 20/20。
+[[series]]
+key = "cn.spot.ptmeg_1800_sci"
+source = "sci99_infolist"
+display_name = "PTMEG 1800分子量散水國產意向中點 (卓創 pu 價格評估日度報告, CNY/MT)"
+host = "https://pu.sci99.com"
+product_id = 12687
+tag = "T4d6448fe71954b818af3a23ceecad764"
+search_key = "PTMEG市场价格评估日度报告"
+title_regex = 'PTMEG市场价格评估日度报告[（(](?P<ymd>\d{8})[）)]'
+value_regex = '1800分子量PTMEG散水国产主流意向价格为(\d{4,5})-(\d{4,5})元/吨'
+prev_session = false
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+lookback_days = 10
+initial_days = 402
+
+# 軟泡聚醚（卓創 pu，slug soft-foam_polyether，navDictId 12637，「軟泡聚醚週評」50篇，最早
+# 約2025-09）：「華北市場均價為X元/噸」，dry-run 20/20。
+[[series]]
+key = "cn.spot.soft_foam_polyether_sci"
+source = "sci99_infolist"
+display_name = "軟泡聚醚 華北市場週均價 (卓創 pu 週評, CNY/MT)"
+host = "https://pu.sci99.com"
+product_id = 12637
+tag = "Tf27057b9dddd493b82d74adc24d25044"
+title_regex = '软泡聚醚周评：.*?[（(](?P<y>\d{4})\d{4}-(?P<m>\d{2})(?P<d>\d{2})[）)]'
+value_regex = '华北市场均价为(\d{4,5}(?:\.\d+)?)元/吨'
+prev_session = false
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "W"
+decimals = 2
+lookback_days = 21
+initial_days = 402
+
+# 硬泡聚醚（卓創 pu，slug hard-foam_polyether，navDictId 12618，「硬泡聚醚市場價格評估日度
+# 報告」247篇，最早約2025-09）：「華北市場硬泡聚醚主流意向價格X-Y元/噸」，dry-run 18/20。
+[[series]]
+key = "cn.spot.hard_foam_polyether_sci"
+source = "sci99_infolist"
+display_name = "硬泡聚醚 華北市場主流意向中點 (卓創 pu 價格評估日度報告, CNY/MT)"
+host = "https://pu.sci99.com"
+product_id = 12618
+tag = "T4962b5c0b5814b0aaa632f437ec87400"
+title_regex = '硬泡聚醚市场价格评估日度报告[（(](?P<ymd>\d{8})[）)]'
+value_regex = '华北市场硬泡聚醚主流意向价格(\d{4,5})-(\d{4,5})元/吨'
+prev_session = false
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+lookback_days = 10
+initial_days = 402
+
+# POP聚醚（卓創 pu，slug pop_polyether，navDictId 12667，search_key篩出「華東POP聚醚市場
+# 價格評估日度報告」249篇，最早約2025-09）：「華東地區POP2045（散水送到）市場主流意向價格為
+# X-Y元/噸」，dry-run 20/20。
+[[series]]
+key = "cn.spot.pop_polyether_2045_sci"
+source = "sci99_infolist"
+display_name = "POP聚醚(2045) 華東散水送到意向中點 (卓創 pu 價格評估日度報告, CNY/MT)"
+host = "https://pu.sci99.com"
+product_id = 12667
+tag = "Ta332492445c7467e9758af98243dd28a"
+search_key = "华东POP聚醚市场价格评估日度报告"
+title_regex = '华东POP聚醚市场价格评估日度报告[（(](?P<ymd>\d{8})[）)]'
+value_regex = 'POP2045（散水送到）市场主流意向价格为(\d{4,5})-(\d{4,5})元/吨'
+prev_session = false
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+lookback_days = 10
+initial_days = 402
+
+# POM（卓創 plast，slug pom，navDictId 12631，「POM周評」49篇，最早約2025-09）：「餘姚雲天化
+# M90市場價格收盤X-Y元/噸」，dry-run 21/21。
+[[series]]
+key = "cn.spot.pom_yuyao_yth_m90_sci"
+source = "sci99_infolist"
+display_name = "POM 餘姚雲天化M90收盤中點 (卓創 plast 周評, CNY/MT)"
+host = "https://plast.sci99.com"
+product_id = 12631
+tag = "T7808f53604f74856b15b6b6225cb93ef"
+title_regex = 'POM周评.*?[（(](?P<y>\d{4})\d{4}-(?P<m>\d{2})(?P<d>\d{2})[）)]'
+value_regex = '余姚云天化M90市场价格收盘(\d{4,5})-(\d{4,5})元/吨'
+prev_session = false
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "W"
+decimals = 2
+lookback_days = 21
+initial_days = 402
+
+# PBT（卓創 plast，slug pbt，navDictId 12706，「PBT月評」12篇/月度，最早約2025-10）：「本月
+# 均價X元/噸」，dry-run 11/12。
+[[series]]
+key = "cn.spot.pbt_sci"
+source = "sci99_infolist"
+display_name = "PBT 本月均價 (卓創 plast 月評, CNY/MT)"
+host = "https://plast.sci99.com"
+product_id = 12706
+tag = "T519b23375dfb47b4b73d728f479d104d"
+title_regex = 'PBT月评：.*?[（(]\d{4}年\d{1,2}月[）)]'
+value_regex = '本月均价(\d{3,5}(?:\.\d+)?)元/吨'
+prev_session = false
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "M"
+decimals = 2
+lookback_days = 40
+initial_days = 402
+
+# POE（卓創 plast，slug poe，navDictId 12280，「POE周評」50篇，最早約2025-09）：「4C主流進口
+# 貨源報價維持在X-Y元/噸」，dry-run 20/20。
+[[series]]
+key = "cn.spot.poe_4c_import_sci"
+source = "sci99_infolist"
+display_name = "POE 4C主流進口貨源報價中點 (卓創 plast 周評, CNY/MT)"
+host = "https://plast.sci99.com"
+product_id = 12280
+tag = "T2c10b0f650eb416e98e5e5514c5b8bf5"
+title_regex = 'POE周评：.*?[（(](?P<y>\d{4})\d{4}-(?P<m>\d{2})(?P<d>\d{2})[）)]'
+value_regex = '4C主流进口货源报价维持在(\d{4,5})-(\d{4,5})元/吨'
+prev_session = false
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "W"
+decimals = 2
+lookback_days = 21
+initial_days = 402
+
+# PETG（卓創 plast，slug petg，navDictId 63517，search_key篩出「河南銀金達PETG價格快訊」
+# 49篇/週度，最早約2025-09）：「YH101報價X元/噸」，dry-run 20/20。
+[[series]]
+key = "cn.spot.petg_yinjinda_yh101_sci"
+source = "sci99_infolist"
+display_name = "PETG 河南銀金達YH101廠報價 (卓創 plast 廠家快訊, CNY/MT)"
+host = "https://plast.sci99.com"
+product_id = 63517
+tag = "T189141b07ff744468305ec0cad4122a1"
+search_key = "河南银金达PETG价格快讯"
+title_regex = '河南银金达PETG价格快讯'
+value_regex = 'YH101报价(\d{4,5})元/吨'
+prev_session = false
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "W"
+decimals = 2
+lookback_days = 21
+initial_days = 402
+
+# PBAT（卓創 plast，slug pbat，navDictId 57996，search_key篩出「華東市場PBAT市場行情快訊」
+# 46篇/週度，最早約2025-09）：「華東市場PBAT主流成交區間在X-Y元/噸」，dry-run 20/20。
+[[series]]
+key = "cn.spot.pbat_east_china_sci"
+source = "sci99_infolist"
+display_name = "PBAT 華東市場主流成交中點 (卓創 plast 行情快訊, CNY/MT)"
+host = "https://plast.sci99.com"
+product_id = 57996
+tag = "T7e56836eb59c43e58f84bb8080b38d4b"
+search_key = "华东市场PBAT市场行情快讯"
+title_regex = '华东市场PBAT市场行情快讯[（(](?P<ymd>\d{8})[）)]'
+value_regex = '华东市场PBAT主流成交区间在(\d{4,5})-(\d{4,5})元/吨'
+prev_session = false
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "W"
+decimals = 2
+lookback_days = 21
+initial_days = 402
+
+# PVC糊樹脂（卓創 plast，slug pvc_paste，navDictId 12350，「PVC糊樹脂周評」50篇，最早約
+# 2025-09）：「華東市場大盤料送到價格在X-Y元/噸」，dry-run 20/20。
+[[series]]
+key = "cn.spot.pvc_paste_east_china_sci"
+source = "sci99_infolist"
+display_name = "PVC糊樹脂 華東大盤料送到中點 (卓創 plast 周評, CNY/MT)"
+host = "https://plast.sci99.com"
+product_id = 12350
+tag = "T0f14a86c7ac942309fe01188627314f2"
+title_regex = 'PVC糊树脂周评：.*?[（(](?P<y>\d{4})\d{4}-(?P<m>\d{2})(?P<d>\d{2})[）)]'
+value_regex = '华东市场大盘料送到价格在(\d{4,5})-(\d{4,5})元/吨'
+prev_session = false
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "W"
+decimals = 2
+lookback_days = 21
+initial_days = 402
+
+# PP粉料（卓創 plast，slug pp_powder，navDictId 12271，「PP粉料周評」50篇，最早約2025-09）：
+# 「山東地區價格在X-Y元/噸」，dry-run 20/20。
+[[series]]
+key = "cn.spot.pp_powder_shandong_sci"
+source = "sci99_infolist"
+display_name = "PP粉料 山東地區價格中點 (卓創 plast 周評, CNY/MT)"
+host = "https://plast.sci99.com"
+product_id = 12271
+tag = "T1b1ff40aa4cb4aed9c6a2c87300459a4"
+title_regex = 'PP粉料周评：.*?[（(](?P<y>\d{4})\d{4}-(?P<m>\d{2})(?P<d>\d{2})[）)]'
+value_regex = '山东地区价格在(\d{4,5}(?:\.\d+)?)-(\d{4,5}(?:\.\d+)?)元/吨'
+prev_session = false
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "W"
+decimals = 2
+lookback_days = 21
+initial_days = 402
+
+# NMP（卓創 ne，slug nmp，navDictId 62016，「華東地區NMP市場價格動態」date-less標題52篇/
+# 週度，取pubDateDate）：「主流成交價格收於X-Y元/噸」，dry-run 20/20。
+[[series]]
+key = "cn.spot.nmp_east_china_sci"
+source = "sci99_infolist"
+display_name = "NMP 華東主流成交中點 (卓創 ne 市場動態, CNY/MT)"
+host = "https://ne.sci99.com"
+product_id = 62016
+tag = "T5f6d5de339714cbf8e08dc4827420d1c"
+title_regex = '华东地区NMP市场价格动态'
+value_regex = '主流成交价格收于(\d{4,5})-(\d{4,5})元/吨'
+prev_session = false
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "W"
+decimals = 2
+lookback_days = 21
+initial_days = 402
+
+# 二丙酮醇(DAA)（卓創 ct，slug diacetone_alcohol，navDictId 12761，search_key篩出「江蘇濟業
+# 醫藥化工有限公司二丙酮醇（DAA）報盤動態」248篇，最早約2025-09）：「出庫參考X元/噸」，
+# dry-run 19/20。
+[[series]]
+key = "cn.spot.daa_jiangsu_jiye_sci"
+source = "sci99_infolist"
+display_name = "二丙酮醇(DAA) 江蘇濟業出庫參考 (卓創 ct 廠家報盤, CNY/MT)"
+host = "https://ct.sci99.com"
+product_id = 12761
+tag = "T1291c68936784628b8e4d5c3cbbc001a"
+search_key = "江苏济业医药化工有限公司二丙酮醇"
+title_regex = '江苏济业医药化工有限公司二丙酮醇[（(]DAA[）)]报盘动态'
+value_regex = '出库参考(\d{4,5})元/吨'
+prev_session = false
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+lookback_days = 10
+initial_days = 402
+
+# 環己胺（卓創 rubber，slug cyclohexylamine，navDictId 12994，「華北地區環己胺市場動態」
+# date-less標題248篇/日度）：「華北地區環己胺市場參考價格在X元/噸」，dry-run 20/20。既有
+# cn.spot.cyclohexylamine（100ppi生意社日板）為主源，此為卓創伴生第二來源。
+[[series]]
+key = "cn.spot.cyclohexylamine_sci"
+source = "sci99_infolist"
+display_name = "環己胺 華北市場參考價 (卓創 rubber 市場動態, CNY/MT)"
+host = "https://rubber.sci99.com"
+product_id = 12994
+tag = "T46dd1a0074ba41a7b44474de965bc807"
+title_regex = '华北地区环己胺市场动态'
+value_regex = '华北地区环己胺市场参考价格在(\d{4,5})元/吨'
+prev_session = false
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+lookback_days = 10
+initial_days = 402
+
+# SBS（卓創 rubber，slug sbs，navDictId 12948，「SBS周評」50篇，最早約2025-09；200字截斷
+# 明顯，僅6/20週落在句首未被截斷）：「福建F875市場送到價格在X元/噸」，dry-run 6/20（非零，
+# 覆蓋率偏低為已知限制）。
+[[series]]
+key = "cn.spot.sbs_fujian_f875_sci"
+source = "sci99_infolist"
+display_name = "SBS 福建F875送到價 (卓創 rubber 周評, CNY/MT)"
+host = "https://rubber.sci99.com"
+product_id = 12948
+tag = "T4dc9f60388bc4a2ca4aed1a59c89ca3c"
+title_regex = 'SBS周评：.*?[（(](?P<y>\d{4})\d{4}-(?P<m>\d{2})(?P<d>\d{2})[）)]'
+value_regex = '福建F875市场送到价格在(\d{4,5}(?:\.\d+)?)元/吨'
+prev_session = false
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "W"
+decimals = 2
+lookback_days = 21
+initial_days = 402
+
+# 氯丁橡膠(CR)（卓創 rubber，slug chloroprene_rubber，navDictId 12958，「氯丁橡膠周評」50篇，
+# 最早約2025-09）：「衡水市場CR244市場價格X-Y元/噸」，dry-run 20/20。
+[[series]]
+key = "cn.spot.cr244_hengshui_sci"
+source = "sci99_infolist"
+display_name = "氯丁橡膠(CR244) 衡水市場中點 (卓創 rubber 周評, CNY/MT)"
+host = "https://rubber.sci99.com"
+product_id = 12958
+tag = "T090cf34bdc074040a4640516aaf606a6"
+title_regex = '氯丁橡胶周评：.*?[（(](?P<y>\d{4})\d{4}-(?P<m>\d{2})(?P<d>\d{2})[）)]'
+value_regex = '衡水市场CR244市场价格(\d{4,6})-(\d{4,6})元/吨'
+prev_session = false
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "W"
+decimals = 2
+lookback_days = 21
+initial_days = 402
+
+# 天然乳膠（卓創 rubber，slug natural_latex，navDictId 12947，「天然乳膠市場價格評估日度
+# 報告」245篇，最早約2025-09）：「華東地區泰國散裝參考X-Y元/噸」，dry-run 18/20。
+[[series]]
+key = "cn.spot.natural_latex_thai_east_china_sci"
+source = "sci99_infolist"
+display_name = "天然乳膠 華東泰國散裝參考中點 (卓創 rubber 價格評估日度報告, CNY/MT)"
+host = "https://rubber.sci99.com"
+product_id = 12947
+tag = "Tb87582d1f4f847c3b60bd04516520b81"
+title_regex = '天然乳胶市场价格评估日度报告[（(](?P<ymd>\d{8})[）)]'
+value_regex = '华东地区泰国散装参考(\d{4,5})-(\d{4,5})元/吨'
+prev_session = false
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+lookback_days = 10
+initial_days = 402
+
+# 基礎油（卓創 energy，slug base_oil，navDictId 12290，「基礎油周評」50篇，最早約2025-09）：
+# 「國內一類150SN主流含稅報價區間X-Y元/噸」（再生基礎油），dry-run 18/19。
+# 2026-09-07 深度回填 ParseError 修正：page1 標題「基础油周评：…」，但約 2025-12 以前（page2 尾端）
+# 標題只剩泛用括號欄名「【周评】…」，title_regex 改用兩式擇一（皆保留日期段取尾碼的規則不變）；
+# value_regex 對舊檔措辭「…主流含税价格在X-Y元/吨」（而非「报价区间」）一併收，現場核對兩式皆命中
+# ≥1 點；部分舊週次的 150SN 句落在摘要截斷點之後，抓不到值，這是免費摘要長度限制，非 regex 問題。
+[[series]]
+key = "cn.spot.base_oil_150sn_regen_sci"
+source = "sci99_infolist"
+display_name = "基礎油 一類150SN再生料含稅報價中點 (卓創 energy 周評, CNY/MT)"
+host = "https://energy.sci99.com"
+product_id = 12290
+tag = "Tc84848f8704141d8a97fe7704642a7f1"
+title_regex = '(?:基础油周评：|【周评】).*?[（(](?P<y>\d{4})\d{4}-(?P<m>\d{2})(?P<d>\d{2})[）)]'
+value_regex = '国内一类150SN主流含税(?:报价区间|价格在)(\d{4,5})-(\d{4,5})元/吨'
+prev_session = false
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "W"
+decimals = 2
+lookback_days = 21
+initial_days = 402
+
+# 正己烷（卓創 energy，slug n-hexane，navDictId 13090，單一無標題tag混多廠報，search_key
+# 「金陵石化貿易商食品添加劑正己烷」篩出56篇，最早約2025-09）：「食品添加劑正己烷報價X元/
+# 噸」，dry-run 17/18。既有 cn.spot.n_hexane（100ppi生意社日板）為主源，此為卓創伴生。
+[[series]]
+key = "cn.spot.n_hexane_jinling_sci"
+source = "sci99_infolist"
+display_name = "正己烷 金陵石化食品添加劑報價 (卓創 energy 廠家動態, CNY/MT)"
+host = "https://energy.sci99.com"
+product_id = 13090
+tag = "T1910a0332d8e4127adcae3565b4fca8d"
+search_key = "金陵石化贸易商食品添加剂正己烷"
+title_regex = '金陵石化贸易商食品添加剂正己烷价格动态'
+value_regex = '食品添加剂正己烷报价(\d{4,5})元/吨'
+prev_session = false
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "W"
+decimals = 2
+lookback_days = 21
+initial_days = 402
+
+# 石蠟 CNY廠報（卓創 energy，slug paraffin_wax，navDictId 12294，「石蠟月評」12篇/月度，
+# 最早約2025-09；同頁FOB大連港欄已用於 intl.spot.paraffin_wax_fob_dalian_sci）：「國內
+# 煉廠石蠟主流型號58#月均價在X元/噸」，dry-run 12/12。
+[[series]]
+key = "cn.spot.paraffin_wax_58_refinery_sci"
+source = "sci99_infolist"
+display_name = "石蠟 58#煉廠主流型號月均價 (卓創 energy 月評, CNY/MT)"
+host = "https://energy.sci99.com"
+product_id = 12294
+tag = "T75398ab6767c4a508b408f7a76af657b"
+title_regex = '石蜡月评：.*?[（(]\d{4}年\d{1,2}月[）)]'
+value_regex = '国内炼厂石蜡主流型号58#月均价在(\d{3,5}(?:\.\d+)?)元/吨'
+prev_session = false
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "M"
+decimals = 2
+lookback_days = 40
+initial_days = 402
+
+# 酚醛樹脂（卓創 ochem，slug phenolic_resin，navDictId 12635，search_key篩出「河北任縣成豐
+# 樹脂廠酚醛樹脂產銷動態」249篇，最早約2025-09）：「2123固體酚醛樹脂報價在X元/噸」，
+# dry-run 19/20。
+[[series]]
+key = "cn.spot.phenolic_resin_2123_chengfeng_sci"
+source = "sci99_infolist"
+display_name = "酚醛樹脂(2123固體) 河北任縣成豐廠報 (卓創 ochem 廠家動態, CNY/MT)"
+host = "https://ochem.sci99.com"
+product_id = 12635
+tag = "Te0515d6290b14ad79299d5a094854361"
+search_key = "河北任县成丰树脂厂酚醛树脂"
+title_regex = '河北任县成丰树脂厂酚醛树脂产销动态'
+value_regex = '2123固体酚醛树脂报价在(\d{4,5})元/吨'
+prev_session = false
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+lookback_days = 10
+initial_days = 402
+
+# DINP（卓創 ochem，slug dinp，navDictId 12462，search_key篩出「DINP市場價格評估日度報告」
+# 247篇，最早約2025-09）：「華東地區意向參考價格X-Y元/噸」，dry-run 20/20。
+[[series]]
+key = "cn.spot.dinp_east_china_sci"
+source = "sci99_infolist"
+display_name = "DINP 華東地區意向參考中點 (卓創 ochem 價格評估日度報告, CNY/MT)"
+host = "https://ochem.sci99.com"
+product_id = 12462
+tag = "T9e5307b81c9344d69fb7c6716ad3689b"
+search_key = "DINP市场价格评估日度报告"
+title_regex = 'DINP市场价格评估日度报告[（(](?P<ymd>\d{8})[）)]'
+value_regex = '华东地区意向参考价格(\d{4,5})-(\d{4,5})元/吨'
+prev_session = false
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+lookback_days = 10
+initial_days = 402
+
+# EPS（卓創 ochem，slug eps，navDictId 25749，「EPS周評」50篇，最早約2025-09）：「江蘇地區
+# 主流EPS企業普通料現金出廠價在X-Y元/噸」，dry-run 20/20。既有 cn.spot.eps（100ppi生意社
+# 日板）為主源，此為卓創伴生第二來源。
+[[series]]
+key = "cn.spot.eps_jiangsu_sci"
+source = "sci99_infolist"
+display_name = "EPS 江蘇普通料現金出廠中點 (卓創 ochem 周評, CNY/MT)"
+host = "https://ochem.sci99.com"
+product_id = 25749
+tag = "T5d7c03c274ed4d7fb9f290ed409a3a13"
+title_regex = 'EPS周评：.*?[（(](?P<y>\d{4})\d{4}-(?P<m>\d{2})(?P<d>\d{2})[）)]'
+value_regex = '江苏地区主流EPS企业普通料现金出厂价在(\d{4,5})-(\d{4,5})元/吨'
+prev_session = false
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "W"
+decimals = 2
+lookback_days = 21
+initial_days = 402
+
+# ---------------- 台灣中油 牌價史 (cpc_price, S1d) ----------------
+# 汽柴油／漁船油／低硫燃料油 (showhistoryprice_oil.aspx)、海運油／船用燃油 (showhistoryprice_d2.aspx)、
+# LPG (showhistoryprice_r1.aspx) 三個 iframe 頁面各為多產品表格：cpc_price 新增的 `header` 依表頭文字
+# 選欄（與 JET 頁的 `column` 二擇一），同一份 GET 逐欄拆成多個序列。事件式調價、obs_date=調價日期、
+# point_key=''（同 JET 慣例）。皆為含稅牌價 TWD（非國際線 USD-native），目錄以當日 USD/TWD 換算
+# USD/MT（見 export.TWD_PROXY 的密度換算表）。
+# 驗證於 2026-09-06（curl -k，host 已在 relaxed_tls_hosts）：
+#   showhistoryprice_oil.aspx 627 列、2020-01-06 起：無鉛汽油92/95/98、超級/高級柴油 (TWD/L)；
+#     甲種漁船油/低硫燃料油(0.5%) (TWD/KL) 皆有數字；「低硫鍋爐油(1%)(KL)」欄在整份歷史（627 列）
+#     從未出現非空值——中油牌價表仍保留該欄名但該牌號實際上從未報價，故本次不建這一格（僅 13/14）。
+#   showhistoryprice_d2.aspx 339 列、2020-01-06 起：海運輕/重柴油、船用燃油MF-380、低硫船用燃油
+#     MF-180 (TWD/KL) 皆有數字。
+#   showhistoryprice_r1.aspx 151 列、1999-01-06 起：深澳(丙烷)、丁烷、丙丁烷 (TWD/kg) 皆有數字。
+
+[[series]]
+key = "tw.spot.gasoline92_cpc"
+source = "cpc_price"
+display_name = "92無鉛汽油 Unleaded Gasoline 92 台灣中油牌價 (官方調價·TWD/公升)"
+header = "無鉛汽油92"
+page_url = "https://vipmbr.cpc.com.tw/mbwebs/showhistoryprice_oil.aspx"
+unit = "TWD/L"
+currency = "TWD"
+tz = "Asia/Taipei"
+frequency = "M"
+decimals = 2
+lookback_days = 45
+initial_days = 11000
+
+[[series]]
+key = "tw.spot.gasoline95_cpc"
+source = "cpc_price"
+display_name = "95無鉛汽油 Unleaded Gasoline 95 台灣中油牌價 (官方調價·TWD/公升)"
+header = "無鉛汽油95"
+page_url = "https://vipmbr.cpc.com.tw/mbwebs/showhistoryprice_oil.aspx"
+unit = "TWD/L"
+currency = "TWD"
+tz = "Asia/Taipei"
+frequency = "M"
+decimals = 2
+lookback_days = 45
+initial_days = 11000
+
+[[series]]
+key = "tw.spot.gasoline98_cpc"
+source = "cpc_price"
+display_name = "98無鉛汽油 Unleaded Gasoline 98 台灣中油牌價 (官方調價·TWD/公升)"
+header = "無鉛汽油98"
+page_url = "https://vipmbr.cpc.com.tw/mbwebs/showhistoryprice_oil.aspx"
+unit = "TWD/L"
+currency = "TWD"
+tz = "Asia/Taipei"
+frequency = "M"
+decimals = 2
+lookback_days = 45
+initial_days = 11000
+
+[[series]]
+key = "tw.spot.diesel_cpc"
+source = "cpc_price"
+display_name = "超級柴油 Super Diesel 台灣中油牌價 (官方調價·TWD/公升)"
+header = "超級/高級柴油"
+page_url = "https://vipmbr.cpc.com.tw/mbwebs/showhistoryprice_oil.aspx"
+unit = "TWD/L"
+currency = "TWD"
+tz = "Asia/Taipei"
+frequency = "M"
+decimals = 2
+lookback_days = 45
+initial_days = 11000
+
+[[series]]
+key = "tw.spot.fishing_oil_a_cpc"
+source = "cpc_price"
+display_name = "甲種漁船油 Fishing Boat Fuel Oil A 台灣中油牌價 (官方調價·TWD/公秉)"
+header = "甲種漁船油(KL)"
+page_url = "https://vipmbr.cpc.com.tw/mbwebs/showhistoryprice_oil.aspx"
+unit = "TWD/KL"
+currency = "TWD"
+tz = "Asia/Taipei"
+frequency = "M"
+decimals = 0
+lookback_days = 45
+initial_days = 11000
+
+[[series]]
+key = "tw.spot.lsfo05_cpc"
+source = "cpc_price"
+display_name = "低硫燃料油0.5% Low-Sulfur Fuel Oil 0.5% 台灣中油牌價 (官方調價·TWD/公秉)"
+header = "低硫燃料油(0.5%)(KL)"
+page_url = "https://vipmbr.cpc.com.tw/mbwebs/showhistoryprice_oil.aspx"
+unit = "TWD/KL"
+currency = "TWD"
+tz = "Asia/Taipei"
+frequency = "M"
+decimals = 0
+lookback_days = 45
+initial_days = 11000
+
+[[series]]
+key = "tw.spot.marine_diesel_light_cpc"
+source = "cpc_price"
+display_name = "海運輕柴油 Marine Light Diesel 台灣中油牌價 (官方調價·TWD/公秉)"
+header = "海運輕柴油"
+page_url = "https://vipmbr.cpc.com.tw/mbwebs/showhistoryprice_d2.aspx"
+unit = "TWD/KL"
+currency = "TWD"
+tz = "Asia/Taipei"
+frequency = "M"
+decimals = 0
+lookback_days = 45
+initial_days = 11000
+
+[[series]]
+key = "tw.spot.marine_diesel_heavy_cpc"
+source = "cpc_price"
+display_name = "海運重柴油 Marine Heavy Diesel 台灣中油牌價 (官方調價·TWD/公秉)"
+header = "海運重柴油"
+page_url = "https://vipmbr.cpc.com.tw/mbwebs/showhistoryprice_d2.aspx"
+unit = "TWD/KL"
+currency = "TWD"
+tz = "Asia/Taipei"
+frequency = "M"
+decimals = 0
+lookback_days = 45
+initial_days = 11000
+
+[[series]]
+key = "tw.spot.mf380_cpc"
+source = "cpc_price"
+display_name = "船用燃油MF-380 Marine Fuel Oil MF-380 台灣中油牌價 (官方調價·TWD/公秉)"
+header = "船用燃油MF-380"
+page_url = "https://vipmbr.cpc.com.tw/mbwebs/showhistoryprice_d2.aspx"
+unit = "TWD/KL"
+currency = "TWD"
+tz = "Asia/Taipei"
+frequency = "M"
+decimals = 0
+lookback_days = 45
+initial_days = 11000
+
+[[series]]
+key = "tw.spot.mf180_lsfo_cpc"
+source = "cpc_price"
+display_name = "低硫船用燃油MF-180 Low-Sulfur Marine Fuel Oil MF-180 台灣中油牌價 (官方調價·TWD/公秉)"
+header = "低硫船用燃油MF-180"
+page_url = "https://vipmbr.cpc.com.tw/mbwebs/showhistoryprice_d2.aspx"
+unit = "TWD/KL"
+currency = "TWD"
+tz = "Asia/Taipei"
+frequency = "M"
+decimals = 0
+lookback_days = 45
+initial_days = 11000
+
+[[series]]
+key = "tw.spot.propane_cpc"
+source = "cpc_price"
+display_name = "丙烷 Propane 台灣中油牌價 (官方調價·TWD/公斤)"
+header = "深澳(丙烷)"
+page_url = "https://vipmbr.cpc.com.tw/mbwebs/showhistoryprice_r1.aspx"
+unit = "TWD/kg"
+currency = "TWD"
+tz = "Asia/Taipei"
+frequency = "M"
+decimals = 2
+lookback_days = 45
+initial_days = 11000
+
+[[series]]
+key = "tw.spot.butane_cpc"
+source = "cpc_price"
+display_name = "丁烷 Butane 台灣中油牌價 (官方調價·TWD/公斤)"
+header = "丁烷"
+page_url = "https://vipmbr.cpc.com.tw/mbwebs/showhistoryprice_r1.aspx"
+unit = "TWD/kg"
+currency = "TWD"
+tz = "Asia/Taipei"
+frequency = "M"
+decimals = 2
+lookback_days = 45
+initial_days = 11000
+
+[[series]]
+key = "tw.spot.lpg_mix_cpc"
+source = "cpc_price"
+display_name = "丙丁烷 LPG (Propane-Butane Mix) 台灣中油牌價 (官方調價·TWD/公斤)"
+header = "丙丁烷"
+page_url = "https://vipmbr.cpc.com.tw/mbwebs/showhistoryprice_r1.aspx"
+unit = "TWD/kg"
+currency = "TWD"
+tz = "Asia/Taipei"
+frequency = "M"
+decimals = 2
+lookback_days = 45
+initial_days = 11000
+
+# 工業 LPG 不調價確認：獨立調整額事件，0 不是商品價格；只在公告明示的
+# 生效日至該月月底確認牌價，缺公告月份不外推。I 使每日更新也檢查最新公告。
+# 匯出只將此證據與上列丙烷／丁烷／丙丁烷價格史結合，不列入商品價格欄。
+[[series]]
+key = "tw.event.lpg_industrial_cpc"
+source = "cpc_lpg_notice"
+display_name = "台灣中油工業 LPG 不調價確認（調整額事件，非商品價）"
+unit = "TWD/kg"
+currency = "TWD"
+tz = "Asia/Taipei"
+frequency = "I"
+price_type = "adjustment"
+decimals = 2
+lookback_days = 62
+# 丁烷前一調價錨點為 2020-12-02；首次須建立其後完整月公告鏈。
+initial_since = "2021-01-01"
+archive_pages = 12
+
+# ---------------- 美元兌新台幣 (yahoo_chart, S1d) ----------------
+# 用來把上列台灣中油 TWD 牌價換算成 USD/MT，與 intl.fx.usdcny 同一慣例（as-of 匯率、B 頻）。
+[[series]]
+key = "intl.fx.usdtwd"
+source = "yahoo_chart"
+display_name = "美元兌新台幣 USD/TWD (Yahoo, TWD=X)"
+symbol = "TWD=X"
+field = "close"
+unit = "TWD/USD"
+currency = "TWD"
+tz = "America/New_York"
+frequency = "B"
+decimals = 4
+on_duplicate = "last_wins"
+lookback_days = 20
+initial_days = 3000
+
+# ---------------- 百川盈孚 基礎油 (baiinfo_lead, S1d) ----------------
+# 百川盈孚 產品頁當日評語（免登入），僅此一句帶價格，往前逐日累積（無歷史存檔）。
+# 驗證 2026-09-06：「9月4日,国内二类150N全国现货均价9935元/吨…」，預設 value_regex 即可抓到 9935。
+[[series]]
+key = "cn.spot.base_oil_150n_baiinfo"
+source = "baiinfo_lead"
+display_name = "基礎油 二類150N Base Oil Group II 150N 全國現貨均價 (百川盈孚日評, CNY/MT)"
+path = "runhuayoulei/jichuyou"
+unit = "CNY/MT"
+currency = "CNY"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+lookback_days = 5
+initial_days = 10

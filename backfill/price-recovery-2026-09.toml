@@ -1,0 +1,145 @@
+version = 1
+id = "price-recovery-2026-09"
+
+[settings]
+delay_ms = 1500
+timeout_seconds = 30
+max_attempts = 2
+
+[[jobs]]
+id = "map-archive"
+series = "fert.cn.spot.map_cngold"
+mode = "reparse"
+reason = "同一磷酸一銨55%粉狀表列的舊規格別名；保留完整原文與修訂鏈。"
+
+[[jobs]]
+id = "mdi-archive"
+series = "cn.spot.pure_mdi_sci"
+mode = "reparse"
+reason = "修正華東純MDI標題匹配後重解析，既有價格不得改變。"
+
+[[jobs]]
+id = "kcl-archive"
+series = "fert.cn.spot.potassium_chloride_sci"
+mode = "reparse"
+reason = "中國進口／國內進口62%白鉀同欄文字別名；排除主要港口價格。"
+
+[[jobs]]
+id = "mdi-current"
+series = "cn.spot.pure_mdi_sci"
+mode = "ingest"
+since = "2026-08-31"
+until = "2026-09-08"
+reason = "補讀修正前未識別的近期同規格摘要。"
+
+[[jobs]]
+id = "kcl-current"
+series = "fert.cn.spot.potassium_chloride_sci"
+mode = "ingest"
+since = "2026-08-01"
+until = "2026-09-08"
+reason = "重解析後補查近期同一全國進口價格；不接受港口參考價。"
+
+[[jobs]]
+id = "cpc-propane-history"
+series = "tw.spot.propane_cpc"
+mode = "ingest"
+since = "2025-08-01"
+until = "2026-09-08"
+reason = "官方工業丙烷調價表，作為不調價公告有效期間的價格錨點。"
+
+[[jobs]]
+id = "cpc-butane-history"
+series = "tw.spot.butane_cpc"
+mode = "ingest"
+since = "2025-08-01"
+until = "2026-09-08"
+reason = "官方工業丁烷調價表，作為不調價公告有效期間的價格錨點。"
+
+[[jobs]]
+id = "cpc-lpg-mix-history"
+series = "tw.spot.lpg_mix_cpc"
+mode = "ingest"
+since = "2025-08-01"
+until = "2026-09-08"
+reason = "官方工業混合丙丁烷調價表，作為不調價公告有效期間的價格錨點。"
+
+[[jobs]]
+id = "cpc-unchanged-notices"
+series = "tw.event.lpg_industrial_cpc"
+mode = "ingest"
+since = "2021-01-01"
+until = "2026-09-08"
+reason = "官方公告明示三種工業LPG不調價；記錄零調整事件及有限有效期，不作商品價。"
+
+[[jobs]]
+id = "bromine-missing-month"
+series = "chlor.cn.spot.bromine_cngold"
+mode = "ingest"
+since = "2025-08-01"
+until = "2025-08-31"
+chunk = "month"
+reason = "舊月份迴圈未走2025-08；逾時或空回應保留未完成。"
+
+[[jobs]]
+id = "fluorite-missing-month"
+series = "chlor.cn.spot.fluorite_cngold"
+mode = "ingest"
+since = "2025-08-01"
+until = "2025-08-31"
+chunk = "month"
+reason = "舊月份迴圈未走2025-08；僅接受現有同規格解析。"
+
+[[jobs]]
+id = "hydrofluoric-acid-missing-month"
+series = "chlor.cn.spot.hydrofluoric_acid_cngold"
+mode = "ingest"
+since = "2025-08-01"
+until = "2025-08-31"
+chunk = "month"
+reason = "舊月份迴圈未走2025-08；僅接受現有同規格解析。"
+
+[[jobs]]
+id = "calcium-carbide-missing-month"
+series = "coal.cn.spot.calcium_carbide_cngold"
+mode = "ingest"
+since = "2025-08-01"
+until = "2025-08-31"
+chunk = "month"
+reason = "舊月份迴圈未走2025-08；僅接受現有同規格解析。"
+
+[[jobs]]
+id = "sulfuric-acid-august"
+series = "fert.cn.spot.sulfuric_acid_cngold"
+mode = "ingest"
+since = "2025-08-01"
+until = "2025-08-31"
+chunk = "month"
+reason = "舊月份迴圈未走2025-08；僅接受現有同規格解析。"
+
+[[jobs]]
+id = "sulfuric-acid-october"
+series = "fert.cn.spot.sulfuric_acid_cngold"
+mode = "ingest"
+since = "2025-10-01"
+until = "2025-10-31"
+chunk = "month"
+reason = "先前逾時未取得月份；有明確失敗記錄而非無報價。"
+
+[[jobs]]
+id = "hydrogen-peroxide-missing-month"
+series = "inorg.cn.spot.hydrogen_peroxide_cngold"
+mode = "ingest"
+since = "2025-08-01"
+until = "2025-08-31"
+chunk = "month"
+reason = "舊月份迴圈未走2025-08；僅接受現有同規格解析。"
+
+[[jobs]]
+id = "titanium-dioxide-missing-month"
+series = "inorg.cn.spot.titanium_dioxide_cngold"
+mode = "ingest"
+since = "2025-08-01"
+until = "2025-08-31"
+chunk = "month"
+reason = "舊月份迴圈未走2025-08；僅接受現有同規格解析。"
