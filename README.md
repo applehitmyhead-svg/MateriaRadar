@@ -2,7 +2,7 @@ English | [繁體中文](README.zh-TW.md)
 
 # MateriaRadar · 原料海巡雷達
 
-Current version: **0.3.12**.
+Current version: **0.3.13**.
 
 A local-first price pipeline for petrochemicals, oleochemicals, and the commodity and
 customs data around them. Adapters fetch free public sources on a schedule, everything
@@ -15,7 +15,7 @@ free government and exchange channels instead.
 
 ## Desktop edition
 
-The 0.3.12 Windows build uses the MateriaRadar / 原料海巡雷達 name, a large remove button in trend comparisons, and large tick-style checkboxes for favorites and scheduled-update settings. The complete current private [v0.3.12 release](https://github.com/applehitmyhead-svg/MateriaRadar/releases/tag/v0.3.12) is available to authorized GitHub collaborators and includes the Windows installer, portable full-seed package, standalone compressed database, manifest, smoke report, and SHA-256 checksums. See the [0.3.12 delivery record](docs/development/release-0.3.12.md). Version 0.3.12 is the initial single-snapshot release of the private [MateriaRadar repository](https://github.com/applehitmyhead-svg/MateriaRadar). The Python package, CLI, data directory and scheduler identifiers remain feedstock for upgrade compatibility.
+The 0.3.13 Windows build refreshes the MateriaRadar / 原料海巡雷達 interface with a dark navigation surface, blue primary actions, tinted secondary controls, clearer hover and pressed states, and an expand-chart action inside the trend chart's upper-right corner. The complete current private [v0.3.13 release](https://github.com/applehitmyhead-svg/MateriaRadar/releases/tag/v0.3.13) is available to authorized GitHub collaborators and includes the Windows installer, portable full-seed package, standalone compressed database, manifest, smoke report, and SHA-256 checksums. See the [0.3.13 delivery record](docs/development/release-0.3.13.md). The Python package, CLI, data directory and scheduler identifiers remain feedstock for upgrade compatibility.
 
 Feedstock 0.3.0 for Windows and Mac includes an English / Traditional Chinese price dashboard, native-unit quotes, favorites, and comparisons of up to four series. It ships complete price history and creates seven industry workbooks plus a cross-industry summary. End users do not need Python or Excel macros.
 

@@ -1,4 +1,4 @@
-# 原料海巡雷達 0.3.13，本機完整資料版
+# 原料海巡雷達 0.3.13，完整正式發行
 
 日期：2026-09-16。本版依 [PlayStation Design.md](https://getdesign.md/playstation/design-md) 的表面層次、強調色與互動狀態重新整理桌面介面，保留原料海巡雷達的深藍、藍色與青綠品牌配色。
 
@@ -12,7 +12,7 @@
 
 ## 成品
 
-本機成品位於 `dist/release-0.3.13/`，未推送 GitHub。
+授權使用者可從私人 [GitHub Release v0.3.13](https://github.com/applehitmyhead-svg/MateriaRadar/releases/tag/v0.3.13)下載；相同的本機成品位於 `dist/release-0.3.13/`。
 
 | 檔案 | 大小 | SHA-256 |
 |---|---:|---|
@@ -21,7 +21,7 @@
 | MateriaRadar-0.3.13-database.db.xz | 42,350,788 bytes | `5788f6493336d2c151b004d9e7b5d19f0315d2afe72d4518f0f7f0327615566c` |
 | MateriaRadar-0.3.13-database-manifest.json | 977 bytes | `e5db6f5d4f682bec10f828a11260012a65b8acefe5737315d625150dab90928f` |
 | MateriaRadar-0.3.13-windows-x64-full-seed-smoke.json | 7,449 bytes | `3de1dfa3217021ea271fca15e7a23458ebaed8fb1a8473a570aaf8160c2be6a4` |
-| MateriaRadar-0.3.13-SHA256SUMS.txt | 678 bytes | `b1c6eaa5efeecfa39233cb3570ca72d2bdad7070e42694fa79922f95654f8950` |
+| MateriaRadar-0.3.13-SHA256SUMS.txt | 549 bytes | `6f19a92f5c8a9d314b9a9303b3c881416ce2d10a4cb673affab9733aaee15acf` |
 
 安裝檔及可攜完整版沿用 0.3.12 已驗證的完整正式資料快照 seed `56e37a900f6e4ffab146c246ed2d7931`，包含 490,378 筆 observation。安裝及升級不覆蓋既有資料庫、收藏、比較組合、來源金鑰或 Excel 輸出設定。
 
@@ -31,4 +31,4 @@
 
 完整資料版建置通過種子匯入、schema／資料筆數、八份 Excel、三輪 frozen GUI、TkAgg、雙語介面及排程 preview。三輪 GUI 都實際執行 `chart-corner-expand` 與 `high-contrast-buttons` 驗收。可攜 ZIP 共 2,166 項，CRC 全數通過，未包含 raw、個人設定、來源金鑰或執行中的資料庫；六份交付檔案的 SHA-256 已再次核對。
 
-本輪沒有執行正式安裝／解除安裝，沒有修改正式排程、正式資料庫或正式 Excel，也沒有建置新版 Mac 安裝檔或推送 GitHub。
+本輪沒有執行正式安裝／解除安裝，沒有修改正式排程、正式資料庫或正式 Excel，也沒有建置新版 Mac 安裝檔。原始碼與交付檔發布至私人 `applehitmyhead-svg/MateriaRadar`，供已授權的 GitHub 協作者使用。

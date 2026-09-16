@@ -302,4 +302,4 @@ GUI 建置 commit `44c88c820a47f4b54e8e063ea1397fb1312b4559`。665 tests（40.28
 
 成品在主專案 `dist/release-0.3.13/`，詳見[0.3.13 本機交付](release-0.3.13.md)。安裝檔 SHA `9aeedc0194053249f7f3a3b31a087f85c28adef468429ea52427a3c35ed03856`；可攜 ZIP SHA `fb616e58fae143b9befab055bf6f7b7a9250757353c51a3ef160d68a02e5975e`。沿用正式 seed `56e37a900f6e4ffab146c246ed2d7931`（490,378 observation），已有 DB 不覆蓋。
 
-沒有執行使用者正式安裝、修改正式排程、寫入正式資料庫或覆寫正式活頁簿。八項搬移 D 與 output／tmp 保留。**只存本機，不推 GitHub／發布，Mac 0.3.13 未建置；Census 依既有答覆保留待設定。**
+沒有執行使用者正式安裝、修改正式排程、寫入正式資料庫或覆寫正式活頁簿。八項搬移 D 與 output／tmp 保留。原始碼與完整交付檔已發布至私人 [GitHub Release v0.3.13](https://github.com/applehitmyhead-svg/MateriaRadar/releases/tag/v0.3.13)，供已授權的協作者使用。Mac 0.3.13 未建置；Census 依既有答覆保留待設定。
