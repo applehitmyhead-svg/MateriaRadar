@@ -9,6 +9,7 @@ from tkinter import ttk
 
 from .. import catalogs, market
 from .i18n import tr
+from .theme import DANGER, MUTED, SELECTION, TEAL
 
 FREQUENCIES = {"daily": ("日報價", "Daily quotes"), "M": ("月報價", "Monthly quotes"),
                "I": ("旬報價", "Ten-day quotes"), "W": ("週報價", "Weekly quotes"),
@@ -97,7 +98,7 @@ class Rankings(ttk.Frame):
             button.grid(row=0, column=i, sticky="ew", padx=(0, 5), pady=4)
             self.buttons[key] = button
         self.heading = tk.StringVar()
-        ttk.Label(self, textvariable=self.heading, font=("Arial", 17, "bold")).pack(anchor="w")
+        ttk.Label(self, textvariable=self.heading, style="SectionTitle.TLabel").pack(anchor="w")
         lists = ttk.Frame(self)
         lists.pack(fill="both", expand=True, pady=(12, 0))
         lists.rowconfigure(0, weight=1)
@@ -106,7 +107,7 @@ class Rankings(ttk.Frame):
             frame = ttk.Frame(lists, style="Card.TFrame", padding=12)
             lists.columnconfigure(i, weight=1, uniform="ranking")
             frame.grid(row=0, column=i, sticky="nsew", padx=(0, 12 if i == 0 else 0))
-            ttk.Label(frame, text=title, style="Card.TLabel", font=("Arial", 14, "bold")).pack(anchor="w", pady=(0, 10))
+            ttk.Label(frame, text=title, style="CardTitle.TLabel").pack(anchor="w", pady=(0, 10))
             body = ttk.Frame(frame, style="Card.TFrame")
             body.pack(fill="both", expand=True)
             columns = (("rank", "#", "#", 28), ("name", "產品", "Product", 160),
@@ -124,8 +125,8 @@ class Rankings(ttk.Frame):
             ybar.pack(side="right", fill="y")
             xbar.pack(side="bottom", fill="x")
             table.pack(fill="both", expand=True)
-            table.tag_configure("gain", foreground="#A63C45", background="#FFF9F9")
-            table.tag_configure("loss", foreground="#087F75", background="#F2FAF8")
+            table.tag_configure("gain", foreground=DANGER, background="#FFF6F7")
+            table.tag_configure("loss", foreground=TEAL, background="#F1FAF9")
             table.bind("<ButtonRelease-1>", lambda e, t=table: self._open(e, t))
             note = tk.StringVar()
             ttk.Label(frame, textvariable=note, style="Card.TLabel", wraplength=420).pack(anchor="w", pady=(10, 0))
@@ -239,8 +240,8 @@ class ComparisonPicker(ttk.Frame):
         ybar.pack(side="right", fill="y")
         xbar.pack(side="bottom", fill="x")
         self.table.pack(fill="both", expand=True)
-        self.table.tag_configure("chosen", foreground="#087F75", background="#E4F3EF")
-        self.table.tag_configure("empty", foreground="#8B9FA9")
+        self.table.tag_configure("chosen", foreground=TEAL, background=SELECTION)
+        self.table.tag_configure("empty", foreground=MUTED)
         self.table.bind("<ButtonRelease-1>", self._toggle)
         self.table.bind("<space>", self._toggle)
         self.preview = tk.StringVar(value=tx("游標指向商品，可查看完整名稱與來源。", "Point at an item to see its full name and source."))

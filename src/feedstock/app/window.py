@@ -20,13 +20,28 @@ from .branding import asset, window_images
 from .controller import AppController, AppEvent
 from .i18n import message, resolve_language, set_language
 from .i18n import tr as _t
+from .theme import (
+    BORDER,
+    BUTTON,
+    BUTTON_HOVER,
+    BUTTON_PRESSED,
+    DISABLED,
+    DISABLED_TEXT,
+    INK,
+    MUTED,
+    NAVY,
+    PAPER,
+    PRIMARY,
+    PRIMARY_HOVER,
+    PRIMARY_PRESSED,
+    SELECTION,
+    SURFACE,
+    SURFACE_TINT,
+    TEAL,
+    TEAL_HOVER,
+    WHITE,
+)
 
-NAVY = "#142B3B"
-TEAL = "#087F75"
-INK = "#223B49"
-MUTED = "#71818C"
-PAPER = "#F2F5F5"
-WHITE = "#FFFFFF"
 CHECKBOX_STYLE = "Large.TCheckbutton"
 
 
@@ -62,11 +77,11 @@ def _checkbox_images(master: tk.Misc) -> dict[str, tk.PhotoImage]:
         return image
 
     return {
-        "off": draw(WHITE, "#6F8895"),
+        "off": draw(BUTTON, BORDER),
         "on": draw(TEAL, TEAL, WHITE),
-        "active_off": draw(WHITE, TEAL),
-        "active_on": draw("#006C68", "#006C68", WHITE),
-        "disabled_off": draw("#F2F5F5", "#B8C6CC"),
+        "active_off": draw(BUTTON_HOVER, TEAL),
+        "active_on": draw(TEAL_HOVER, TEAL_HOVER, WHITE),
+        "disabled_off": draw(DISABLED, "#B8C6CC"),
         "disabled_on": draw("#B8C6CC", "#B8C6CC", WHITE),
     }
 
@@ -177,35 +192,119 @@ class DesktopWindow:
                 ]}),
             ]}),
         ])
-        style.configure(CHECKBOX_STYLE, padding=(2, 4), background=PAPER, foreground=INK)
-        style.map(CHECKBOX_STYLE, background=[("active", PAPER)], foreground=[("disabled", "#8B9FA9")])
+        style.configure(CHECKBOX_STYLE, padding=(2, 5), background=PAPER, foreground=INK)
+        style.map(CHECKBOX_STYLE, background=[("active", PAPER)], foreground=[("disabled", DISABLED_TEXT)])
         style.configure("TFrame", background=PAPER)
         style.configure("TLabel", background=PAPER, foreground=INK)
         style.configure("Muted.TLabel", foreground=MUTED)
         style.configure("Card.TFrame", background=WHITE)
         style.configure("Card.TLabel", background=WHITE, foreground=INK)
+        style.configure("CardTitle.TLabel", background=WHITE, foreground=NAVY,
+                        font=(font, 14, "bold"))
         style.configure("Caption.TLabel", background=WHITE, foreground=MUTED, font=(font, 9))
         style.configure("Value.TLabel", background=WHITE, foreground=NAVY, font=(font, 13, "bold"))
-        style.configure("TButton", padding=(14, 10), background=WHITE, foreground=INK,
-                        borderwidth=0, relief="flat")
-        style.configure("Primary.TButton", background=TEAL, foreground=WHITE, padding=(16, 10))
-        style.configure("Industry.TButton", padding=(5, 10), font=(font, 9))
-        style.configure("IndustryActive.TButton", background=TEAL, foreground=WHITE,
-                        padding=(5, 10), font=(font, 9))
-        style.map("IndustryActive.TButton", background=[("pressed", "#006C68"), ("active", "#006C68")],
-                  foreground=[("pressed", WHITE), ("active", WHITE)])
-        style.map("Primary.TButton", background=[("active", "#006C68"), ("disabled", "#BCCACA")],
-                  foreground=[("disabled", "#F6F9F9")])
+        style.configure("Panel.TFrame", background=SURFACE_TINT)
+        style.configure("Panel.TLabel", background=SURFACE_TINT, foreground=INK)
+        style.configure("Chart.TFrame", background=SURFACE)
+        style.configure("ChartTitle.TLabel", background=SURFACE, foreground=NAVY,
+                        font=(font, 11, "bold"))
+        style.configure("PageTitle.TLabel", foreground=NAVY, font=(font, 22, "bold"))
+        style.configure("SectionTitle.TLabel", foreground=NAVY, font=(font, 17, "bold"))
+        style.configure(
+            "TButton", padding=(15, 9), background=BUTTON, foreground=INK,
+            bordercolor=BORDER, lightcolor=BUTTON, darkcolor=BUTTON,
+            borderwidth=1, relief="flat", focusthickness=2, focuscolor=PRIMARY,
+        )
+        style.map(
+            "TButton",
+            background=[("disabled", DISABLED), ("pressed", BUTTON_PRESSED), ("active", BUTTON_HOVER)],
+            foreground=[("disabled", DISABLED_TEXT), ("pressed", NAVY), ("active", NAVY)],
+            bordercolor=[("disabled", DISABLED), ("pressed", PRIMARY), ("active", PRIMARY)],
+            lightcolor=[("pressed", BUTTON_PRESSED), ("active", BUTTON_HOVER)],
+            darkcolor=[("pressed", BUTTON_PRESSED), ("active", BUTTON_HOVER)],
+        )
+        style.configure(
+            "Primary.TButton", background=PRIMARY, foreground=WHITE, padding=(17, 10),
+            bordercolor=PRIMARY, lightcolor=PRIMARY, darkcolor=PRIMARY,
+        )
+        style.map(
+            "Primary.TButton",
+            background=[("disabled", "#A9BDD0"), ("pressed", PRIMARY_PRESSED), ("active", PRIMARY_HOVER)],
+            foreground=[("disabled", "#EFF4F7"), ("pressed", WHITE), ("active", WHITE)],
+            bordercolor=[("disabled", "#A9BDD0"), ("pressed", PRIMARY_PRESSED), ("active", PRIMARY_HOVER)],
+            lightcolor=[("pressed", PRIMARY_PRESSED), ("active", PRIMARY_HOVER)],
+            darkcolor=[("pressed", PRIMARY_PRESSED), ("active", PRIMARY_HOVER)],
+        )
+        style.configure("ChartAction.TButton", padding=(14, 7), font=(font, 9, "bold"))
+        style.configure("Industry.TButton", padding=(7, 9), font=(font, 9))
+        style.configure(
+            "IndustryActive.TButton", background=TEAL, foreground=WHITE,
+            bordercolor=TEAL, lightcolor=TEAL, darkcolor=TEAL,
+            padding=(7, 9), font=(font, 9, "bold"),
+        )
+        style.map(
+            "IndustryActive.TButton",
+            background=[("pressed", TEAL_HOVER), ("active", TEAL_HOVER)],
+            foreground=[("pressed", WHITE), ("active", WHITE)],
+            bordercolor=[("pressed", TEAL_HOVER), ("active", TEAL_HOVER)],
+            lightcolor=[("pressed", TEAL_HOVER), ("active", TEAL_HOVER)],
+            darkcolor=[("pressed", TEAL_HOVER), ("active", TEAL_HOVER)],
+        )
+        style.configure(
+            "TMenubutton", padding=(14, 9), background=BUTTON, foreground=INK,
+            bordercolor=BORDER, lightcolor=BUTTON, darkcolor=BUTTON, relief="flat",
+        )
+        style.map(
+            "TMenubutton",
+            background=[("pressed", BUTTON_PRESSED), ("active", BUTTON_HOVER)],
+            bordercolor=[("pressed", PRIMARY), ("active", PRIMARY)],
+            lightcolor=[("pressed", BUTTON_PRESSED), ("active", BUTTON_HOVER)],
+            darkcolor=[("pressed", BUTTON_PRESSED), ("active", BUTTON_HOVER)],
+        )
+        style.configure(
+            "TCombobox", padding=6, fieldbackground=WHITE, background=BUTTON,
+            foreground=INK, arrowcolor=NAVY, bordercolor=BORDER,
+            lightcolor=WHITE, darkcolor=WHITE,
+        )
+        style.map(
+            "TCombobox",
+            fieldbackground=[("readonly", WHITE), ("disabled", DISABLED)],
+            background=[("readonly", BUTTON), ("active", BUTTON_HOVER)],
+            arrowcolor=[("disabled", DISABLED_TEXT), ("active", PRIMARY)],
+            bordercolor=[("focus", PRIMARY), ("active", PRIMARY)],
+        )
+        style.configure("TEntry", padding=7, fieldbackground=WHITE, foreground=INK,
+                        bordercolor=BORDER, lightcolor=WHITE, darkcolor=WHITE)
+        style.map("TEntry", bordercolor=[("focus", PRIMARY)])
+        style.configure("TRadiobutton", padding=(8, 6), background=PAPER, foreground=INK)
+        style.map("TRadiobutton", background=[("active", PAPER)], foreground=[("selected", PRIMARY)])
+        style.configure("Panel.TRadiobutton", padding=(8, 6), background=SURFACE_TINT, foreground=INK)
+        style.map("Panel.TRadiobutton", background=[("active", SURFACE_TINT)],
+                  foreground=[("selected", PRIMARY)])
+        style.configure("Card.TRadiobutton", padding=(7, 5), background=WHITE, foreground=INK)
+        style.map("Card.TRadiobutton", background=[("active", WHITE)],
+                  foreground=[("selected", PRIMARY)])
+        style.configure("TNotebook", background=WHITE, borderwidth=0, tabmargins=(0, 0, 0, 0))
+        style.configure("TNotebook.Tab", padding=(13, 8), background=BUTTON, foreground=INK,
+                        borderwidth=0, lightcolor=BUTTON, darkcolor=BUTTON)
+        style.map(
+            "TNotebook.Tab",
+            background=[("selected", PRIMARY), ("active", BUTTON_HOVER)],
+            foreground=[("selected", WHITE), ("active", NAVY)],
+            lightcolor=[("selected", PRIMARY), ("active", BUTTON_HOVER)],
+            darkcolor=[("selected", PRIMARY), ("active", BUTTON_HOVER)],
+        )
         style.configure("Treeview", rowheight=39, background=WHITE, fieldbackground=WHITE,
                         foreground=INK, borderwidth=0)
         style.configure("Compact.Treeview", rowheight=30)
         style.configure("Picker.Treeview", rowheight=56)
         style.configure("Ranking.Treeview", rowheight=26)
-        style.configure("Treeview.Heading", background="#E5EEF2", foreground=NAVY, padding=8,
+        style.configure("Treeview.Heading", background=SURFACE_TINT, foreground=NAVY, padding=8,
                         relief="flat", borderwidth=0)
-        style.map("Treeview", background=[("selected", "#D2ECE8")],
+        style.map("Treeview.Heading", background=[("active", BUTTON_HOVER)])
+        style.map("Treeview", background=[("selected", SELECTION)],
                   foreground=[("selected", NAVY)])
-        style.configure("Horizontal.TProgressbar", background=TEAL, troughcolor="#DDE7EB")
+        style.configure("Horizontal.TProgressbar", background=PRIMARY, troughcolor=BUTTON)
 
         header = tk.Frame(self.root, background=NAVY, padx=26, pady=12)
         header.pack(fill="x")
@@ -219,7 +318,7 @@ class DesktopWindow:
                  foreground=WHITE, background=NAVY).pack(anchor="w")
         tk.Label(identity, text=_t('市場價格資訊中心'), foreground="#C9DDE7",
                  background=NAVY).pack(anchor="w", pady=(4, 0))
-        tk.Frame(self.root, height=3, background=TEAL).pack(fill="x")
+        tk.Frame(self.root, height=4, background=PRIMARY).pack(fill="x")
 
         from .dashboard import Dashboard
         self.dashboard = Dashboard(self.root, self)
@@ -683,7 +782,8 @@ def run(*, smoke: bool = False, smoke_output: Path | None = None) -> int:
                     or checked_image.width() != 30 or checked_image.height() != 24
                     or checked_image.get(6, 12) != (255, 255, 255)
                     or checked_image.get(18, 7) != (255, 255, 255)
-                    or checked_image.get(6, 7) != (8, 127, 117)
+                    or checked_image.get(6, 7) != (11, 143, 135)
+                    or app.checkbox_images["off"].get(6, 7) != (217, 231, 242)
                     or not toggled
                     or settings_checkbox.instate(("selected",)) != initially_selected):
                 raise ValueError("Visible checkboxes must use the large tick indicator and remain operable")

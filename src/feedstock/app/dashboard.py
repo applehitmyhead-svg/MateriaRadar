@@ -15,9 +15,25 @@ from tkinter import messagebox, simpledialog, ttk
 from .. import catalogs, db, market, market_settings, paths
 from .i18n import tr
 from .market_views import ComparisonPicker, Rankings, display_unit, series_label, star_images
+from .theme import (
+    BORDER,
+    BUTTON,
+    BUTTON_HOVER,
+    CHART_COLORS,
+    DANGER,
+    DANGER_BG,
+    DANGER_HOVER,
+    INK,
+    NAVY,
+    NAVY_ELEVATED,
+    PAPER,
+    PRIMARY,
+    SURFACE,
+    TEAL,
+    WHITE,
+)
 
-NAVY, TEAL, PAPER, WHITE, INK = "#142B3B", "#087F75", "#F2F5F5", "#FFFFFF", "#223B49"
-COLORS = ("#087F75", "#2563A6", "#CE8330", "#8953A6")
+COLORS = CHART_COLORS
 
 
 def number(value: Decimal | None) -> str:
@@ -67,6 +83,7 @@ class Dashboard(ttk.Frame):
         self.detail_canvas = None
         self._filter_timer = None
         self.prefs = market_settings.Preferences()
+        self.current_page = ""
         if not owner.smoke:
             try:
                 self.prefs = market_settings.load()
@@ -89,16 +106,18 @@ class Dashboard(ttk.Frame):
                             ("reports", "Excel 報表", "Excel reports"),
                             ("sources", "來源與排程", "Sources & schedule")):
             b = tk.Button(self.nav, text=self.tx(zh, en), command=lambda k=key: self.show(k),
-                          background=NAVY, foreground="#DDE7ED", activebackground=TEAL,
+                          background=NAVY, foreground="#DDE7ED", activebackground=PRIMARY,
                           activeforeground=WHITE, anchor="w", padx=19, pady=15,
                           relief="flat", borderwidth=0, cursor="hand2")
             b.pack(fill="x", padx=8, pady=3)
+            b.bind("<Enter>", lambda _event, k=key: self._nav_hover(k, True))
+            b.bind("<Leave>", lambda _event, k=key: self._nav_hover(k, False))
             self.nav_buttons[key] = b
         self.sidebar_footer = tk.Frame(self.nav, background=NAVY)
         self.sidebar_footer.pack(side="bottom", fill="x")
         self.settings_button = tk.Button(
             self.sidebar_footer, text=self.tx("設定", "Settings"), command=self.owner._settings,
-            background="#1D3A4C", foreground="#DDE7ED", activebackground=TEAL,
+            background=NAVY_ELEVATED, foreground="#DDE7ED", activebackground=PRIMARY,
             activeforeground=WHITE, anchor="w", padx=19, pady=11,
             relief="flat", borderwidth=0, cursor="hand2",
         )
@@ -122,11 +141,12 @@ class Dashboard(ttk.Frame):
         return en if self.language == "en" else zh
 
     def show(self, page: str) -> None:
+        self.current_page = page
         for frame in self.pages.values():
             frame.pack_forget()
         self.pages[page].pack(fill="both", expand=True)
         for key, button in self.nav_buttons.items():
-            button.configure(background=TEAL if key == page else NAVY)
+            button.configure(background=PRIMARY if key == page else NAVY)
         if page == "search":
             self.search_entry.focus_set()
         elif page == "compare":
@@ -134,11 +154,16 @@ class Dashboard(ttk.Frame):
         elif page == "sources":
             self._render_sources()
 
+    def _nav_hover(self, page: str, entered: bool) -> None:
+        if page == self.current_page:
+            return
+        self.nav_buttons[page].configure(background=NAVY_ELEVATED if entered else NAVY)
+
     def _market_page(self):
         page = self.pages["market"]
         title = ttk.Frame(page)
         title.pack(fill="x")
-        ttk.Label(title, text=self.tx("市場總覽", "Market overview"), font=("Arial", 22, "bold")).pack(side="left")
+        ttk.Label(title, text=self.tx("市場總覽", "Market overview"), style="PageTitle.TLabel").pack(side="left")
         ttk.Button(title, text=self.tx("立即更新", "Update prices"), style="Primary.TButton",
                    command=self.update_all).pack(side="right")
         self.last_success = tk.StringVar()
@@ -151,7 +176,7 @@ class Dashboard(ttk.Frame):
         page = self.pages["search"]
         title = ttk.Frame(page)
         title.pack(fill="x", pady=(0, 8))
-        ttk.Label(title, text=self.tx("商品查詢", "Find commodities"), font=("Arial", 22, "bold")).pack(side="left")
+        ttk.Label(title, text=self.tx("商品查詢", "Find commodities"), style="PageTitle.TLabel").pack(side="left")
         ttk.Button(title, text=self.tx("立即更新", "Update prices"), command=self.update_all,
                    style="Primary.TButton").pack(side="right")
         self.search = tk.StringVar()
@@ -210,8 +235,8 @@ class Dashboard(ttk.Frame):
         self.table.pack(fill="both", expand=True)
         self.table.tag_configure("even", background=WHITE)
         self.table.tag_configure("odd", background="#F3F7F8")
-        self.table.tag_configure("up", foreground="#A63C45")
-        self.table.tag_configure("down", foreground="#087F75")
+        self.table.tag_configure("up", foreground=DANGER)
+        self.table.tag_configure("down", foreground=TEAL)
         self.table.bind("<<TreeviewSelect>>", self._select)
         self.table.bind("<Button-1>", self._star_clicked)
         self.table.bind("<space>", lambda _: self._favorite())
@@ -236,7 +261,8 @@ class Dashboard(ttk.Frame):
         period_row.pack(fill="x", pady=(12, 2))
         for period in ("30", "90", "365"):
             ttk.Radiobutton(period_row, text=period + self.tx(" 日", " days"), value=period,
-                            variable=self.detail_period, command=self._detail_period_changed).pack(side="left")
+                            variable=self.detail_period, command=self._detail_period_changed,
+                            style="Card.TRadiobutton").pack(side="left")
         custom = ttk.Frame(trend, style="Card.TFrame")
         custom.pack(fill="x", pady=(4, 2))
         for var in (self.detail_start, self.detail_end):
@@ -253,10 +279,7 @@ class Dashboard(ttk.Frame):
         page = self.pages["compare"]
         title = ttk.Frame(page)
         title.pack(fill="x")
-        ttk.Label(title, text=self.tx("走勢比較", "Compare trends"), font=("Arial", 22, "bold")).pack(side="left")
-        self.zoom_button = ttk.Button(title, text=self.tx("放大圖表", "Expand chart"),
-                                      command=self._zoom_comparison, state="disabled")
-        self.zoom_button.pack(side="right")
+        ttk.Label(title, text=self.tx("走勢比較", "Compare trends"), style="PageTitle.TLabel").pack(side="left")
         ttk.Label(page, text=self.tx("直接選商品，最多四項；不同單位使用起點＝100。", "Choose up to four commodities. Different units use Start = 100."),
                   style="Muted.TLabel").pack(anchor="w", pady=(8, 14))
         split = ttk.Panedwindow(page, orient="horizontal")
@@ -267,30 +290,32 @@ class Dashboard(ttk.Frame):
         split.add(self.compare_picker, weight=1)
         body = ttk.Frame(split, width=760)
         split.add(body, weight=3)
-        row = ttk.Frame(body)
-        row.pack(fill="x", pady=(0, 6))
+        controls = ttk.Frame(body, style="Panel.TFrame", padding=(12, 8))
+        controls.pack(fill="x", pady=(0, 8))
+        row = ttk.Frame(controls, style="Panel.TFrame")
+        row.pack(fill="x", pady=(0, 4))
         self.period = tk.StringVar(value="365")
         for days, zh, en in (("30", "30 日", "30 days"), ("90", "90 日", "90 days"),
                             ("365", "1 年", "1 year"), ("1095", "3 年", "3 years")):
             ttk.Radiobutton(row, text=self.tx(zh, en), value=days, variable=self.period,
-                            command=self._period_changed).pack(side="left", padx=(0, 8))
+                            command=self._period_changed, style="Panel.TRadiobutton").pack(side="left", padx=(0, 8))
         self.start = tk.StringVar(value=(date.today() - timedelta(days=365)).isoformat())
         self.end = tk.StringVar(value=date.today().isoformat())
-        dates = ttk.Frame(body)
-        dates.pack(fill="x", pady=(4, 8))
+        dates = ttk.Frame(controls, style="Panel.TFrame")
+        dates.pack(fill="x", pady=(4, 6))
         for var, zh, en in ((self.start, "開始", "From"), (self.end, "結束", "To")):
-            ttk.Label(dates, text=self.tx(zh, en)).pack(side="left", padx=(0, 5))
+            ttk.Label(dates, text=self.tx(zh, en), style="Panel.TLabel").pack(side="left", padx=(0, 5))
             entry = ttk.Entry(dates, textvariable=var, width=11)
             entry.pack(side="left", padx=(0, 10))
             entry.bind("<Return>", lambda _: self._draw_comparison())
         ttk.Button(dates, text=self.tx("套用", "Apply"), command=self._draw_comparison).pack(side="left")
         self.mode = tk.StringVar(value="indexed")
         ttk.Radiobutton(row, text=self.tx("起點＝100", "Start = 100"), value="indexed", variable=self.mode,
-                        command=self._draw_comparison).pack(side="right", padx=8)
+                        command=self._draw_comparison, style="Panel.TRadiobutton").pack(side="right", padx=8)
         ttk.Radiobutton(row, text=self.tx("原價走勢", "Native prices"), value="absolute", variable=self.mode,
-                        command=self._draw_comparison).pack(side="right")
-        actions = ttk.Frame(body)
-        actions.pack(fill="x", pady=(0, 8))
+                        command=self._draw_comparison, style="Panel.TRadiobutton").pack(side="right")
+        actions = ttk.Frame(controls, style="Panel.TFrame")
+        actions.pack(fill="x")
         ttk.Button(actions, text=self.tx("儲存組合", "Save group"), command=self._save_comparison).pack(side="left", padx=(0, 6))
         ttk.Button(actions, text=self.tx("清空選取", "Clear selection"), command=self._clear_compare).pack(side="left")
         self.preset = tk.StringVar()
@@ -298,7 +323,7 @@ class Dashboard(ttk.Frame):
                                          values=[p.name for p in self.prefs.comparisons], width=18)
         self.preset_combo.pack(side="right")
         self.preset_combo.bind("<<ComboboxSelected>>", self._load_comparison)
-        ttk.Label(actions, text=self.tx("已儲存：", "Saved: ")).pack(side="right")
+        ttk.Label(actions, text=self.tx("已儲存：", "Saved: "), style="Panel.TLabel").pack(side="right")
         self.compare_details = ttk.Treeview(body, columns=("name", "market", "count", "base", "unit", "remove"),
                                             show="headings", height=4, selectmode="browse", style="Compact.Treeview")
         for key, zh, en, width in (("name", "已選商品", "Commodity", 230),
@@ -314,18 +339,32 @@ class Dashboard(ttk.Frame):
         self.compare_details.bind("<Configure>", self._position_remove_buttons, add="+")
         self.compare_details.bind("<Motion>", self._compare_preview)
         self.compare_details.bind("<Leave>", lambda _: self.compare_info.set(getattr(self, "compare_note", "")))
-        self.compare_details.tag_configure("unavailable", foreground="#A63C45")
+        self.compare_details.tag_configure("unavailable", foreground=DANGER)
         self.compare_info = tk.StringVar()
         ttk.Label(body, textvariable=self.compare_info, wraplength=730, style="Muted.TLabel").pack(anchor="w")
-        self.compare_plot = ttk.Frame(body, style="Card.TFrame")
-        self.compare_plot.pack(fill="both", expand=True, pady=(12, 0))
+        self.compare_card = ttk.Frame(body, style="Chart.TFrame", padding=(14, 10, 14, 14))
+        self.compare_card.pack(fill="both", expand=True, pady=(12, 0))
+        chart_header = ttk.Frame(self.compare_card, style="Chart.TFrame")
+        chart_header.pack(fill="x", pady=(0, 8))
+        ttk.Label(chart_header, text=self.tx("價格走勢", "Price trend"),
+                  style="ChartTitle.TLabel").pack(side="left")
+        self.zoom_button = ttk.Button(
+            chart_header,
+            text=self.tx("↗ 放大圖表", "↗ Expand chart"),
+            style="Primary.TButton",
+            command=self._zoom_comparison,
+            state="disabled",
+        )
+        self.zoom_button.pack(side="right")
+        self.compare_plot = ttk.Frame(self.compare_card, style="Card.TFrame")
+        self.compare_plot.pack(fill="both", expand=True)
         self._comparison_empty()
 
     def _sources_page(self):
         page = self.pages["sources"]
         row = ttk.Frame(page)
         row.pack(fill="x")
-        ttk.Label(row, text=self.tx("來源與排程", "Sources & schedule"), font=("Arial", 22, "bold")).pack(side="left")
+        ttk.Label(row, text=self.tx("來源與排程", "Sources & schedule"), style="PageTitle.TLabel").pack(side="left")
         ttk.Button(row, text=self.tx("排程設定", "Schedule settings"), command=self.owner._schedule_dialog).pack(side="right")
         ttk.Button(row, text=self.tx("完整檢查所有來源", "Check every source"), command=self.check_all).pack(side="right", padx=8)
         ttk.Label(page, text=self.tx("日價成功檢查後一小時內略過；旬、週、月、季價為 24 小時。失敗來源可再次重試，完整檢查可略過時間限制。",
@@ -610,10 +649,12 @@ class Dashboard(ttk.Frame):
                 text="×",
                 command=lambda item=key: self._remove_comparison(item),
                 font=("Arial", 16, "bold"),
-                foreground="#A63C45",
-                background=WHITE,
-                activeforeground="#7F1D2D",
-                activebackground="#FBEAEC",
+                foreground=DANGER,
+                background=DANGER_BG,
+                activeforeground=DANGER,
+                activebackground=DANGER_HOVER,
+                highlightbackground=DANGER_BG,
+                highlightcolor=DANGER,
                 borderwidth=0,
                 relief="flat",
                 cursor="hand2",
@@ -847,6 +888,7 @@ class Dashboard(ttk.Frame):
             return None
         window = tk.Toplevel(self)
         window.title(self.tx("走勢比較圖表", "Trend comparison chart"))
+        window.configure(background=PAPER)
         window.geometry(f"{min(1150, window.winfo_screenwidth() - 80)}x{min(760, window.winfo_screenheight() - 100)}")
         window.minsize(720, 480)
         legend = ttk.Frame(window, padding=12)
@@ -880,12 +922,21 @@ class Dashboard(ttk.Frame):
                     self.canvas.draw_idle()
 
         toolbar = Toolbar(canvas, window, pack_toolbar=False)
+        toolbar.configure(background=SURFACE, borderwidth=0)
         translations = {"Home": self.tx("重設", "Reset"), "Pan": self.tx("移動", "Pan"),
                         "Zoom": self.tx("縮放", "Zoom"), "Save": self.tx("存圖", "Save image")}
         for child in toolbar.winfo_children():
             options = child.keys()
             if "text" in options and child.cget("text") in translations:
                 child.configure(text=translations[child.cget("text")])
+            if "background" in options:
+                child.configure(background=BUTTON)
+            if "activebackground" in options:
+                child.configure(activebackground=BUTTON_HOVER)
+            if "highlightbackground" in options:
+                child.configure(highlightbackground=BORDER)
+            if "relief" in options:
+                child.configure(relief="flat")
         toolbar.pack(side="bottom", fill="x")
         window.canvas = canvas
         window.toolbar = toolbar
@@ -1147,6 +1198,23 @@ class Dashboard(ttk.Frame):
             raise ValueError("Individual comparison removal failed")
         self.show("compare")
         self.update_idletasks()
+        button_styles = ttk.Style(self)
+        button_backgrounds = {
+            name: str(button_styles.lookup(name, "background")).lower()
+            for name in ("TButton", "Primary.TButton", "Industry.TButton", "TMenubutton")
+        }
+        zoom_pack = self.zoom_button.pack_info()
+        if (self.zoom_button.master.master is not self.compare_card
+                or self.compare_plot.master is not self.compare_card
+                or zoom_pack.get("side") != "right"
+                or not self.zoom_button.cget("text").startswith("↗")
+                or any(value in {"", "#ffffff", "white"} for value in button_backgrounds.values())):
+            raise ValueError(
+                "Chart expansion control or global button contrast is incorrect: "
+                f"zoom_parent={self.zoom_button.master.master!r}, "
+                f"chart={self.compare_card!r}, pack={zoom_pack!r}, "
+                f"text={self.zoom_button.cget('text')!r}, backgrounds={button_backgrounds!r}"
+            )
         self._position_remove_buttons()
         self.update_idletasks()
         remove_button = self.remove_buttons.get(quotes[1].series.key)
@@ -1154,6 +1222,7 @@ class Dashboard(ttk.Frame):
         if (remove_button is None or remove_button.cget("text") != "×"
                 or remove_font.actual("weight") != "bold"
                 or abs(int(remove_font.actual("size"))) < 16
+                or str(remove_button.cget("background")).lower() in {"#ffffff", "white"}
                 or not remove_button.winfo_ismapped()):
             raise ValueError(
                 "Comparison remove control must be a visible large bold button: "
@@ -1232,4 +1301,4 @@ class Dashboard(ttk.Frame):
                 "industry-rankings", "recent-monthly-rankings", "simplified-quote-frequencies", "due-update-action", "full-update-action",
                 "single-click-favorite", "comparison-picker", "individual-removal", "expanded-chart", "independent-chart-queries",
                 "large-remove-button", "large-tick-checkboxes", "sidebar-settings", "clean-page-headings",
-                "stable-chart-hover", "concise-price-copy"]
+                "stable-chart-hover", "concise-price-copy", "chart-corner-expand", "high-contrast-buttons"]
