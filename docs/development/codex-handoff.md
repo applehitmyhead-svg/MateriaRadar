@@ -291,3 +291,15 @@ GUI 建置 commit `44c88c820a47f4b54e8e063ea1397fb1312b4559`。665 tests（40.28
 成品在主專案 `dist/release-0.3.12/`，詳見[0.3.12 本機交付](release-0.3.12.md)。安裝檔 SHA `409386d8b75427a266a8bc1c91f024281a75bbb4fab91db1c7fec00a87a46a75`；可攜 ZIP SHA `270dff09836eedff8e214609682a93742e3b211b046e0536df2fab1f560dcb4b`。沿用正式 seed `56e37a900f6e4ffab146c246ed2d7931`（490,378 observation），已有 DB 不覆蓋。
 
 沒有執行使用者正式安裝、修改正式排程、寫入正式資料庫或覆寫正式活頁簿。八項搬移 D 與 output／tmp 保留。私人 `applehitmyhead-svg/MateriaRadar` 保持沒有舊 Git 歷史的 0.3.12 單一快照，並以 [GitHub Release v0.3.12](https://github.com/applehitmyhead-svg/MateriaRadar/releases/tag/v0.3.12)提供 Windows 安裝檔、可攜完整版、獨立壓縮資料庫、manifest、驗證報告及 SHA-256 給授權使用者。Windows x64 與兩種 Mac 分支驗證成功，但沒有 Mac 0.3.12 完整種子安裝檔；Census 依既有答覆保留待設定。Repo 目前沒有開源授權，未來公開程式碼與資料庫再散布需分開決定。
+
+## 0.3.13 介面視覺與圖表操作，本機交付（2026-09-16）
+
+依 PlayStation Design.md 的三層表面與清楚互動狀態重新整理桌面介面，保留原料海巡雷達自身的深藍、藍色與青綠品牌。一般按鍵、主要操作、產業／頻率選項、下拉選單及頁籤不再使用難辨識的白底；加入滑鼠停留、按下及停用狀態。左側導覽增加藍色選取與停留回饋，走勢比較控制項集中在淡藍控制區。
+
+「↗ 放大圖表」已移入價格走勢卡片右上角，隨圖表可用狀態啟用；移除按鍵改為淡紅底，未選取勾選框改為淡藍底。繁中與英文介面共用同一視覺規則。Windows 原始畫面已逐頁核對市場總覽、商品查詢與走勢比較。
+
+程式 commit `ff0ebee4fdd70b4f5517f435db569eb03b0035ef` 已進入本機 0.3.13 安裝檔。677 tests、Ruff、doctor、Windows 完整種子建置、八份 Excel、三輪 frozen GUI、TkAgg、雙語介面、排程 preview、ZIP 2,166 項 CRC 與私密檔案排除均通過；三輪 frozen GUI 均包含 `chart-corner-expand` 與 `high-contrast-buttons`。
+
+成品在主專案 `dist/release-0.3.13/`，詳見[0.3.13 本機交付](release-0.3.13.md)。安裝檔 SHA `9aeedc0194053249f7f3a3b31a087f85c28adef468429ea52427a3c35ed03856`；可攜 ZIP SHA `fb616e58fae143b9befab055bf6f7b7a9250757353c51a3ef160d68a02e5975e`。沿用正式 seed `56e37a900f6e4ffab146c246ed2d7931`（490,378 observation），已有 DB 不覆蓋。
+
+沒有執行使用者正式安裝、修改正式排程、寫入正式資料庫或覆寫正式活頁簿。八項搬移 D 與 output／tmp 保留。**只存本機，不推 GitHub／發布，Mac 0.3.13 未建置；Census 依既有答覆保留待設定。**
