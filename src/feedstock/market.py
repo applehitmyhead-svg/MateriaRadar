@@ -573,15 +573,24 @@ def monthly_ranking_cutoff(today: date) -> date:
     return date(year, month, min(today.day, calendar.monthrange(year, month)[1]))
 
 
+def daily_ranking_cutoff(today: date) -> date:
+    """Inclusive quote-date boundary three calendar days before the viewing date."""
+    return today - timedelta(days=3)
+
+
 def rankings(quotes: list[Quote], frequency: str = "daily", limit: int = 10,
              *, today: date | None = None) -> dict:
-    """Native movers by frequency; monthly rankings require a recent actual quote."""
+    """Native movers by frequency; daily and monthly rankings require recent quotes."""
     frequencies = {"B", "D"} if frequency == "daily" else {frequency}
-    cutoff = monthly_ranking_cutoff(today or date.today()).isoformat() if frequency == "M" else None
+    viewing_day = today or date.today()
+    cutoff = (daily_ranking_cutoff(viewing_day).isoformat() if frequency == "daily" else
+              monthly_ranking_cutoff(viewing_day).isoformat() if frequency == "M" else None)
+    ceiling = viewing_day.isoformat() if frequency == "daily" else None
     result = {}
     for industry in INDUSTRY_ORDER:
         eligible = [q for q in _ranking_quotes(quotes, industry) if q.latest.frequency in frequencies
-                    and (cutoff is None or q.latest.day >= cutoff)]
+                    and (cutoff is None or q.latest.day >= cutoff)
+                    and (ceiling is None or q.latest.day <= ceiling)]
         gains = sorted((q for q in eligible if q.change_pct > 0),
                        key=lambda q: (-q.change_pct, q.series.key))[:limit]
         losses = sorted((q for q in eligible if q.change_pct < 0),

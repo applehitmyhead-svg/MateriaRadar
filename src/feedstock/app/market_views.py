@@ -11,9 +11,8 @@ from .. import catalogs, market
 from .i18n import tr
 from .theme import DANGER, MUTED, SELECTION, TEAL
 
-FREQUENCIES = {"daily": ("日報價", "Daily quotes"), "M": ("月報價", "Monthly quotes"),
-               "I": ("旬報價", "Ten-day quotes"), "W": ("週報價", "Weekly quotes"),
-               "Q": ("季報價", "Quarterly quotes")}
+FREQUENCIES = {"daily": ("日報價", "Daily quotes"), "W": ("週報價", "Weekly quotes"),
+               "M": ("月報價", "Monthly quotes")}
 INDUSTRY_TABS_EN = ("Petrochemicals", "Oleochemicals", "Coal chemicals", "Fertilizers",
                     "Chlor-alkali", "Battery / solar", "Inorganics")
 
@@ -77,15 +76,11 @@ class Rankings(ttk.Frame):
         ttk.Label(toolbar, text=tx("報價頻率", "Quote frequency")).pack(side="left", padx=(0, 8))
         self.frequency = tk.StringVar(value="daily")
         self.primary_frequencies = {}
-        for key in ("daily", "M"):
+        for key in ("daily", "W", "M"):
             button = ttk.Button(toolbar, text=tx(*FREQUENCIES[key]),
                                 command=lambda k=key: self.set_frequency(k))
             button.pack(side="left", padx=(0, 6))
             self.primary_frequencies[key] = button
-        self.other_label = tk.StringVar(value=tx("其他頻率 ▾", "Other frequencies ▾"))
-        self.other_button = ttk.Menubutton(toolbar, textvariable=self.other_label)
-        self.other_menu = tk.Menu(self.other_button, tearoff=False)
-        self.other_button.configure(menu=self.other_menu)
         ttk.Label(toolbar, text=tx("原幣最新價 vs. 上次報價 · 點選產品查看詳情",
                                   "Latest vs. previous native quote · Click a product for details"),
                   style="Muted.TLabel").pack(side="right")
@@ -150,26 +145,15 @@ class Rankings(ttk.Frame):
 
     def choose(self, industry):
         self.industry = industry
-        available = market.ranking_frequencies(self.quotes, industry)
-        other = [key for key in ("I", "W", "Q") if key in available]
-        self.other_menu.delete(0, "end")
-        for key in other:
-            self.other_menu.add_command(label=self.tx(*FREQUENCIES[key]),
-                                        command=lambda k=key: self.set_frequency(k))
-        if other:
-            self.other_button.pack(side="left", padx=(0, 6))
-        else:
-            self.other_button.pack_forget()
         selected = self.frequency.get()
-        if selected not in ("daily", "M") and selected not in other:
+        if selected not in FREQUENCIES:
             self.set_frequency("daily")
             return
         for key, button in self.primary_frequencies.items():
             button.configure(style="IndustryActive.TButton" if key == selected else "Industry.TButton")
-        self.other_label.set(self.tx(*FREQUENCIES[selected]) + " ▾" if selected in other
-                             else self.tx("其他頻率 ▾", "Other frequencies ▾"))
         gains, losses = self.counts[industry]
-        period = self.tx(" · 近兩個月", " · Past two months") if selected == "M" else ""
+        period = (self.tx(" · 近三天", " · Past three days") if selected == "daily" else
+                  self.tx(" · 近兩個月", " · Past two months") if selected == "M" else "")
         self.heading.set(tr(catalogs.book(industry).label) + " · " + self.tx(*FREQUENCIES[selected]) + period + self.tx(
             f" · 上漲 {len(gains)} / 下跌 {len(losses)}", f" · {len(gains)} gainers / {len(losses)} decliners"))
         for key, button in self.buttons.items():
@@ -182,7 +166,15 @@ class Rankings(ttk.Frame):
                     f"{q.change_pct:+.2f}%", number(p.value), display_unit(p.unit),
                     p.day if selected == "M" else p.display_day),
                     tags=("gain" if i == 0 else "loss",))
-            if selected == "M":
+            if selected == "daily":
+                cutoff = market.daily_ranking_cutoff(self.today).isoformat()
+                note = self.tx(f"僅列 {cutoff} 起的日報價；以最後兩筆同口徑原幣報價計算。",
+                               f"Daily quotes dated {cutoff} or later; changes use the last two comparable native quotes.")
+                if not quotes:
+                    note = self.tx("近三天沒有可比較的上漲日報價。" if i == 0 else "近三天沒有可比較的下跌日報價。",
+                                   "No comparable daily gainers in the past three days." if i == 0 else
+                                   "No comparable daily decliners in the past three days.")
+            elif selected == "M":
                 cutoff = market.monthly_ranking_cutoff(self.today).isoformat()
                 note = self.tx(f"僅列 {cutoff} 起的月報價；以最後兩筆同口徑原幣報價計算。",
                                f"Monthly quotes dated {cutoff} or later; changes use the last two comparable native quotes.")

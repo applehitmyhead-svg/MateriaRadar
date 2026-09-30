@@ -122,7 +122,7 @@ def test_rankings_separate_industries_frequency_and_changes_without_filling_gaps
             ("2026-09-01", "", "100"), ("2026-09-11", "", str(112-i))])
     data = market.MarketData(conn, today=date(2026, 9, 12), metadata=False)
     quotes = [data.quote(k) for k in keys]
-    ranked = market.rankings(quotes)
+    ranked = market.rankings(quotes, today=data.today)
     assert tuple(ranked) == market.INDUSTRY_ORDER
     gains, losses = ranked["petrochem"]
     assert len(gains) == len(losses) == 10
@@ -171,13 +171,42 @@ def test_monthly_rankings_use_an_inclusive_calendar_boundary_in_all_industries(c
     assert ranked["petrochem"][0][0].previous.day < cutoff.isoformat()
 
 
-def test_monthly_age_filter_does_not_change_other_frequency_rankings(conn):
+def test_daily_rankings_use_an_inclusive_three_day_boundary_in_all_industries(conn):
+    today = date(2026, 9, 30)
+    cutoff = today - timedelta(days=3)
+    identities = []
+    for industry in market.INDUSTRY_ORDER:
+        for age, day, value in (("old_gain", cutoff - timedelta(days=1), "200"),
+                                ("old_loss", cutoff - timedelta(days=1), "10"),
+                                ("boundary_gain", cutoff, "110"),
+                                ("boundary_loss", cutoff, "90"),
+                                ("recent_gain", today, "105")):
+            key = f"cn.spot.{industry}_{age}"
+            _seed(conn, key, frequency="B", values=[
+                ((cutoff - timedelta(days=40)).isoformat(), "", "100"), (day.isoformat(), "", value)])
+            identities.append((key, industry))
+    data = market.MarketData(conn, today=today, metadata=False)
+    quotes = []
+    for key, industry in identities:
+        quote = data.quote(key)
+        quotes.append(replace(quote, series=replace(quote.series, industry=industry),
+                              latest=replace(quote.latest, confirmed_on=today.isoformat())))
+    assert market.daily_ranking_cutoff(today) == cutoff
+    ranked = market.rankings(quotes, limit=1, today=today)
+    counts = market.rankings(quotes, limit=len(quotes), today=today)
+    for industry, (gains, losses) in ranked.items():
+        assert [q.series.key for q in gains] == [f"cn.spot.{industry}_boundary_gain"]
+        assert [q.series.key for q in losses] == [f"cn.spot.{industry}_boundary_loss"]
+        assert tuple(map(len, counts[industry])) == (2, 1)
+
+
+def test_daily_age_filter_does_not_change_weekly_ten_day_or_quarterly_rankings(conn):
     quotes = []
     for frequency in ("B", "D", "I", "W", "Q"):
         key = f"cn.spot.old_{frequency}"
         _seed(conn, key, frequency=frequency, values=[("2025-01-01", "", "100"), ("2025-02-01", "", "110")])
         quotes.append(market.MarketData(conn, today=date(2026, 9, 14), metadata=False).quote(key))
-    assert len(market.rankings(quotes, today=date(2026, 9, 14))["petrochem"][0]) == 2
+    assert market.rankings(quotes, today=date(2026, 9, 14))["petrochem"][0] == []
     for frequency in ("I", "W", "Q"):
         assert market.rankings(quotes, frequency, today=date(2026, 9, 14))["petrochem"][0][0].latest.frequency == frequency
 

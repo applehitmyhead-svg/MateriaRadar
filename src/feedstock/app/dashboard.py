@@ -1043,6 +1043,9 @@ class Dashboard(ttk.Frame):
             raise ValueError("Settings must be in the sidebar above the local-data note")
         if hasattr(self, "summary") or hasattr(self, "search_summary"):
             raise ValueError("Overview and search count subtitles must stay removed")
+        today = date.today()
+        today_iso = today.isoformat()
+        previous_iso = (today - timedelta(days=1)).isoformat()
         quotes = []
         chart = {}
         sources = ("baiinfo_lead", "mysteel_hot", "mysteel_tip", "fixture")
@@ -1052,10 +1055,10 @@ class Dashboard(ttk.Frame):
             unit, currency = ("TWD/MT", "TWD") if n == 0 else ("USD/bbl", "USD")
             s = market.Series(key, n, f"Sample {n}", f"Sample {n}", "petrochem", "", grades[n],
                               "us", "Test", sources[n], "Fixture", "B", "spot", True, {})
-            a = market.Point(key, "2026-09-01", Decimal(100+n), unit, currency, "B", "spot",
-                             "", 1, "2026-09-02T00:00:00Z", "", "", None, n, {})
-            b = replace(a, day="2026-09-02",
-                        value=a.value + (Decimal("1000.25") if n == 0 else Decimal(10)))
+            a = market.Point(key, previous_iso, Decimal(100+n), unit, currency, "B", "spot",
+                             "", 1, today_iso + "T00:00:00Z", "", "", None, n, {})
+            b = replace(a, day=today_iso,
+                         value=a.value + (Decimal("1000.25") if n == 0 else Decimal(10)))
             quotes.append(market.Quote(s, b, a, "current"))
             chart[key] = [(a, Decimal(100)), (b, b.value / a.value * 100)]
         self.quotes = quotes
@@ -1084,18 +1087,17 @@ class Dashboard(ttk.Frame):
                 f"anchor={self.rankings.tables[0].column('change', 'anchor')!r}, "
                 f"unit={first_ranking[4]!r}"
             )
-        if tuple(self.rankings.primary_frequencies) != ("daily", "M"):
-            raise ValueError("Overview must expose only daily and monthly shortcuts")
+        if tuple(self.rankings.primary_frequencies) != ("daily", "W", "M"):
+            raise ValueError("Overview must expose only daily, weekly and monthly frequencies")
         self.rankings.primary_frequencies["M"].invoke()
         if self.rankings.tables[0].get_children():
             raise ValueError("Monthly ranking included daily quotes")
-        today = date.today().isoformat()
         monthly = []
-        for n, (day, value) in enumerate(((today, "110"), (today, "90"), ("2000-01-01", "200"), ("2000-01-01", "10"))):
+        for n, (day, value) in enumerate(((today_iso, "110"), (today_iso, "90"), ("2000-01-01", "200"), ("2000-01-01", "10"))):
             key = f"smoke.monthly.{n}"
             monthly.append(replace(quotes[0], series=replace(quotes[0].series, key=key, frequency="M"),
                                    latest=replace(quotes[0].latest, key=key, day=day, value=Decimal(value),
-                                                  frequency="M", confirmed_on=today),
+                                                  frequency="M", confirmed_on=today_iso),
                                    previous=replace(quotes[0].previous, key=key, day="1999-12-01", frequency="M")))
         self.rankings.update_quotes(quotes + monthly)
         if (self.rankings.tables[0].get_children() != (monthly[0].series.key,)
@@ -1110,19 +1112,25 @@ class Dashboard(ttk.Frame):
         self.rankings.choose("petrochem")
         self.rankings.update_quotes(quotes)
         self.rankings.primary_frequencies["daily"].invoke()
+        stale_day = (market.daily_ranking_cutoff(today) - timedelta(days=1)).isoformat()
+        stale = replace(quotes[0], series=replace(quotes[0].series, key="smoke.stale.daily"),
+                        latest=replace(quotes[0].latest, key="smoke.stale.daily", day=stale_day),
+                        previous=replace(quotes[0].previous, key="smoke.stale.daily",
+                                         day=(date.fromisoformat(stale_day) - timedelta(days=1)).isoformat()))
+        self.rankings.update_quotes([*quotes, stale])
+        if ("smoke.stale.daily" in self.rankings.tables[0].get_children()
+                or self.tx("近三天", "Past three days") not in self.rankings.heading.get()):
+            raise ValueError("Daily rankings must exclude quotes older than three days")
         periodic = [replace(quotes[0], series=replace(quotes[0].series, key=f"smoke.{f}", frequency=f),
-                            latest=replace(quotes[0].latest, frequency=f),
-                            previous=replace(quotes[0].previous, frequency=f)) for f in ("I", "W", "Q")]
+                            latest=replace(quotes[0].latest, key=f"smoke.{f}", frequency=f),
+                            previous=replace(quotes[0].previous, key=f"smoke.{f}", frequency=f))
+                    for f in ("I", "W", "Q")]
         self.rankings.update_quotes(quotes + periodic)
-        if self.rankings.other_menu.index("end") != 2:
-            raise ValueError("Other frequencies must show available ten-day, weekly and quarterly quotes")
-        self.rankings.other_menu.invoke(0)
-        if self.rankings.frequency.get() != "I" or len(self.rankings.tables[0].get_children()) != 1:
-            raise ValueError("Other-frequency menu did not select ten-day quotes")
-        self.rankings.choose("inorganic")
-        if self.rankings.frequency.get() != "daily" or self.rankings.other_button.winfo_manager():
-            raise ValueError("Unavailable frequencies should hide and fall back to daily quotes")
-        self.rankings.choose("petrochem")
+        self.rankings.primary_frequencies["W"].invoke()
+        if (self.rankings.frequency.get() != "W"
+                or self.rankings.tables[0].get_children() != ("smoke.W",)):
+            raise ValueError("Weekly rankings must be directly available without ten-day or quarterly options")
+        self.rankings.primary_frequencies["daily"].invoke()
         self.rankings.update_quotes(quotes)
         actions, start_job = [], self.owner._start_job
         try:
@@ -1176,8 +1184,8 @@ class Dashboard(ttk.Frame):
         self._select()
         info_lines = self.detail_info.get().splitlines()
         if (self.detail_price.get() != f"{number(quotes[0].latest.value)}  NTD/MT"
-                or info_lines[3:] != [self.tx("報價日期：2026-09-02", "Quote date: 2026-09-02"),
-                                      self.tx("有效期間至：2026-09-02", "Valid through: 2026-09-02"),
+                or info_lines[3:] != [self.tx(f"報價日期：{today_iso}", f"Quote date: {today_iso}"),
+                                      self.tx(f"有效期間至：{today_iso}", f"Valid through: {today_iso}"),
                                       self.tx("來源：百川盈孚", "Source: Baiinfo")]
                 or any(word in self.detail_info.get() for word in ("修訂", "revision", "資料取得", "Retrieved"))):
             raise ValueError("Quote details must use the concise date, validity and source order")
