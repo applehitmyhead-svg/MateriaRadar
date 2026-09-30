@@ -567,8 +567,8 @@ def ranking_frequencies(quotes: list[Quote], industry: str) -> set[str]:
 
 
 def monthly_ranking_cutoff(today: date) -> date:
-    """Inclusive quote-date boundary, two calendar months before the viewing date."""
-    year, month = divmod(today.year * 12 + today.month - 1 - 2, 12)
+    """Inclusive quote-date boundary, one calendar month before the viewing date."""
+    year, month = divmod(today.year * 12 + today.month - 1 - 1, 12)
     month += 1
     return date(year, month, min(today.day, calendar.monthrange(year, month)[1]))
 

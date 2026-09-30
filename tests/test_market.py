@@ -133,11 +133,11 @@ def test_rankings_separate_industries_frequency_and_changes_without_filling_gaps
 
 
 @pytest.mark.parametrize(("today", "cutoff"), [
-    (date(2026, 9, 14), date(2026, 7, 14)),
-    (date(2026, 3, 31), date(2026, 1, 31)),
-    (date(2026, 4, 30), date(2026, 2, 28)),
-    (date(2024, 4, 30), date(2024, 2, 29)),
-    (date(2026, 1, 31), date(2025, 11, 30)),
+    (date(2026, 9, 14), date(2026, 8, 14)),
+    (date(2026, 3, 31), date(2026, 2, 28)),
+    (date(2026, 4, 30), date(2026, 3, 30)),
+    (date(2024, 3, 31), date(2024, 2, 29)),
+    (date(2026, 1, 31), date(2025, 12, 31)),
 ])
 def test_monthly_rankings_use_an_inclusive_calendar_boundary_in_all_industries(conn, today, cutoff):
     identities = []

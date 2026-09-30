@@ -153,7 +153,7 @@ class Rankings(ttk.Frame):
             button.configure(style="IndustryActive.TButton" if key == selected else "Industry.TButton")
         gains, losses = self.counts[industry]
         period = (self.tx(" · 近三天", " · Past three days") if selected == "daily" else
-                  self.tx(" · 近兩個月", " · Past two months") if selected == "M" else "")
+                  self.tx(" · 近一個月", " · Past month") if selected == "M" else "")
         self.heading.set(tr(catalogs.book(industry).label) + " · " + self.tx(*FREQUENCIES[selected]) + period + self.tx(
             f" · 上漲 {len(gains)} / 下跌 {len(losses)}", f" · {len(gains)} gainers / {len(losses)} decliners"))
         for key, button in self.buttons.items():
@@ -179,9 +179,9 @@ class Rankings(ttk.Frame):
                 note = self.tx(f"僅列 {cutoff} 起的月報價；以最後兩筆同口徑原幣報價計算。",
                                f"Monthly quotes dated {cutoff} or later; changes use the last two comparable native quotes.")
                 if not quotes:
-                    note = self.tx("近兩個月沒有可比較的上漲月報價。" if i == 0 else "近兩個月沒有可比較的下跌月報價。",
-                                   "No comparable monthly gainers in the past two months." if i == 0 else
-                                   "No comparable monthly decliners in the past two months.")
+                    note = self.tx("近一個月沒有可比較的上漲月報價。" if i == 0 else "近一個月沒有可比較的下跌月報價。",
+                                   "No comparable monthly gainers in the past month." if i == 0 else
+                                   "No comparable monthly decliners in the past month.")
             else:
                 note = self.tx("本頻率目前沒有可比較的上漲報價。" if i == 0 else "本頻率目前沒有可比較的下跌報價。",
                                "No comparable gainers at this frequency." if i == 0 else "No comparable decliners at this frequency.")

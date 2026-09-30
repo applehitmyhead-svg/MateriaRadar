@@ -1103,12 +1103,12 @@ class Dashboard(ttk.Frame):
         if (self.rankings.tables[0].get_children() != (monthly[0].series.key,)
                 or self.rankings.tables[1].get_children() != (monthly[1].series.key,)
                 or tuple(map(len, self.rankings.counts["petrochem"])) != (1, 1)
-                or self.tx("近兩個月", "Past two months") not in self.rankings.heading.get()):
+                or self.tx("近一個月", "Past month") not in self.rankings.heading.get()):
             raise ValueError("Monthly rankings must exclude old quotes despite a recent confirmation")
         self.rankings.choose("inorganic")
-        if self.rankings.empty_notes[0].get() != self.tx("近兩個月沒有可比較的上漲月報價。",
-                                                         "No comparable monthly gainers in the past two months."):
-            raise ValueError("Empty monthly rankings must explain the two-month period")
+        if self.rankings.empty_notes[0].get() != self.tx("近一個月沒有可比較的上漲月報價。",
+                                                         "No comparable monthly gainers in the past month."):
+            raise ValueError("Empty monthly rankings must explain the one-month period")
         self.rankings.choose("petrochem")
         self.rankings.update_quotes(quotes)
         self.rankings.primary_frequencies["daily"].invoke()
