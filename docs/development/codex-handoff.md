@@ -311,3 +311,13 @@ GUI 建置 commit `44c88c820a47f4b54e8e063ea1397fb1312b4559`。665 tests（40.28
 日報價漲跌榜只收最新實際報價日在畫面日期往前 3 個日曆日內的 B／D 序列，邊界日納入，未來日期排除；週一仍可保留上週五報價。月報價依使用者後續指示由兩個月縮為一個日曆月，週報價邏輯維持不變；標題與空白提示會明示近三天或近一個月。
 
 678 tests、Ruff、doctor，以及繁中／英文 Tk／TkAgg GUI smoke 均通過。正式資料庫只讀核對 703 項報價；2026-09-30 的日榜下限為 2026-09-27，實際進榜最早報價日為 2026-09-28；月榜下限為 2026-08-30，實際進榜最早報價日為 2026-08-31。沒有寫入正式資料庫、修改正式 Excel、重建安裝檔或推送 GitHub；既有七本 M、八項搬移 D 與 output／tmp 均保留。
+
+## 0.3.13 Release 安裝檔重建（2026-09-30）
+
+依使用者要求，以已推送的 `46caee583d8347630f38c12ee3f39cb626b6a451` 重建 Windows 完整資料版，版本維持 0.3.13；市場總覽只有日／週／月選項，日榜三天、月榜一個月。既有 v0.3.13 tag 保留，Release 註明重建來源提交與日期，替換安裝檔、可攜 ZIP、驗證報告與校驗清單。
+
+沿用已發布的 2026-09-15 完整正式快照 seed `56e37a900f6e4ffab146c246ed2d7931`（490,378 observation），獨立資料庫及 manifest 相同。種子匯入、schema／六個資料表筆數、八份 Excel、三輪 frozen GUI（en／zh-TW／en）、TkAgg 與排程 preview 全部通過。GUI 與 CLI 中的 market、market_views、dashboard 內嵌程式碼與來源逐一相同；ZIP 2,166 項 CRC 通過，私密檔案排除。詳細驗證在 `build/rebuild-0.3.13-20260930-verification.json`；完整交付資訊見 [0.3.13 交付紀錄](release-0.3.13.md)。
+
+新版安裝檔 SHA `53b9f1b13bb6d17c0b8d5db35c13308a19cdff61b4b70c7c36ac6bcad6e6e97c`，可攜 ZIP SHA `3e44cc533dd09bc27345c68258749fb8483cc7d8d603b1484a2f570724fe5a11`。已更新桌面單檔 `C:\Users\user\Desktop\MateriaRadar-0.3.13-Windows-x64-Full-Data-Setup.exe`；舊 Release 與桌面安裝檔備份在 `dist/release-0.3.13-backup-20260930-213905/`。
+
+本輪未在使用者正式安裝位置執行安裝／解除安裝，沒有改動正式資料庫、排程或 Excel；七本既有 M、八項搬移 D 與 output／tmp 保留。沒有建置新版 Mac。
