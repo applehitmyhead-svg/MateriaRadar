@@ -79,6 +79,11 @@ def label(values: dict, key: str, language: str = "zh-TW") -> str:
     return values.get(key, (key, key))[language == "en"]
 
 
+def _is_exchange_rate(key: str) -> bool:
+    """FX namespaces in every region are conversion inputs, never products."""
+    return ".fx." in key
+
+
 def quote_type(key: str, source: str, price_type: str) -> str:
     if source in {"krcustoms", "estat_customs", "comtrade", "comext", "census_trade"}:
         return "customs"
@@ -312,7 +317,7 @@ class MarketData:
         self.secret_names = set(load_secrets())
         for r in rows:
             key = r["series_key"]
-            if key.startswith("intl.fx.") or r["price_type"] == "adjustment":
+            if _is_exchange_rate(key) or r["price_type"] == "adjustment":
                 continue
             cfg = json.loads(r["config_json"])
             m = meta.get(key, {})
@@ -332,7 +337,7 @@ class MarketData:
                 r["last_attempt_utc"], r["last_success_utc"], r["last_status"],
                 r["last_error"] or "", fills.get(key, ()))
         for key, spec in configured.items():
-            if key in self.series or not spec.active or key.startswith("intl.fx.") or spec.price_type == "adjustment":
+            if key in self.series or not spec.active or _is_exchange_rate(key) or spec.price_type == "adjustment":
                 continue
             cfg = spec.adapter_config
             industry = next((b.name for b in catalogs.BOOKS if b.prefixes and key.startswith(b.prefixes)), "petrochem")
@@ -479,8 +484,8 @@ def filter_quotes(quotes: list[Quote], *, search: str = "", industry: str = "",
                   region: str = "", source: str = "", kind: str = "", grade: str = "",
                   favorites: set[str] | None = None) -> list[Quote]:
     terms = search.casefold().replace("硅", "矽").split()
-    return [q for q in quotes if
-            all(t in q.series.search_text for t in terms)
+    return [q for q in quotes if not _is_exchange_rate(q.series.key)
+            and all(t in q.series.search_text for t in terms)
             and (not industry or q.series.industry == industry)
             and (not region or q.series.region == region)
             and (not source or q.source == source)
@@ -556,7 +561,8 @@ def compare(data: MarketData, keys: list[str], start: str, end: str,
 
 def _ranking_quotes(quotes: list[Quote], industry: str) -> list[Quote]:
     shared = catalogs.book(industry).shared
-    return [q for q in quotes if (q.series.industry == industry or q.series.key in shared)
+    return [q for q in quotes if not _is_exchange_rate(q.series.key)
+            and (q.series.industry == industry or q.series.key in shared)
             and q.state not in {"disabled", "key_required"} and q.latest
             and q.change_pct is not None]
 

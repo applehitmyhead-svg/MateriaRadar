@@ -17,6 +17,61 @@ def test_configured_adjustment_events_never_become_empty_price_series(conn):
     assert all(q.series.quote_type != "adjustment" for q in data.quotes())
 
 
+def test_configured_exchange_rates_are_not_products_before_first_fetch(conn):
+    from feedstock.config import load
+
+    fx_keys = {s.key for s in load().series if ".fx." in s.key and s.active}
+    assert {"tw.fx.usdtwd", "intl.fx.usdtwd", "intl.fx.usdcny"} <= fx_keys
+    data = market.MarketData(conn, metadata=False)
+    assert not fx_keys.intersection(data.series)
+    assert all(".fx." not in q.series.key for q in data.quotes())
+
+
+def test_stored_exchange_rates_are_hidden_without_losing_historical_conversion(conn):
+    rates = {"tw.fx.usdtwd": ("TWD", "30", "32"),
+             "intl.fx.usdtwd": ("TWD", "30", "32"),
+             "intl.fx.usdcny": ("CNY", "7", "8")}
+    for key, (currency, previous, latest) in rates.items():
+        _seed(conn, key, unit=f"{currency}/USD", currency=currency,
+              values=[("2026-09-10", "", previous), ("2026-09-12", "", latest)])
+    _seed(conn, "tw.spot.test", unit="TWD/kg", currency="TWD",
+          values=[("2026-09-10", "", "300"), ("2026-09-11", "", "330")])
+    _seed(conn, "cn.spot.methanol", values=[("2026-09-10", "", "700"), ("2026-09-11", "", "770")])
+    data = market.MarketData(conn, today=date(2026, 9, 12), metadata=False)
+    quotes = data.quotes()
+    assert not set(rates).intersection(data.series)
+    assert all(".fx." not in q.series.key for q in quotes)
+    assert market.filter_quotes(quotes, search="tw.fx.usdtwd") == []
+    assert market.filter_quotes(quotes, favorites=set(rates)) == []
+    for key, expected, fx_key in (("tw.spot.test", 11, "intl.fx.usdtwd"),
+                                  ("cn.spot.methanol", 110, "intl.fx.usdcny")):
+        value, basis = data.fx(data.quote(key).latest)
+        assert value == expected
+        assert fx_key in basis and "2026-09-10" in basis and "2026-09-12" not in basis
+    result = market.compare(data, ["tw.fx.usdtwd", "tw.spot.test"], "2026-09-01", "2026-09-12")
+    assert result.unavailable == {"tw.fx.usdtwd": "unknown_series"}
+    assert set(result.series) == {"tw.spot.test"}
+    # Display filtering leaves every original rate and date in the database.
+    for key, (_, previous, latest) in rates.items():
+        rows = conn.execute("SELECT obs_date,value_text FROM v_price WHERE series_key=? ORDER BY obs_date", (key,))
+        assert [tuple(row) for row in rows] == [("2026-09-10", previous), ("2026-09-12", latest)]
+
+
+@pytest.mark.parametrize(("frequency", "ranking_frequency"), [("B", "daily"), ("W", "W"), ("M", "M")])
+def test_search_and_rankings_reject_exchange_rates_in_preexisting_quote_lists(conn, frequency, ranking_frequency):
+    _seed(conn, "tw.spot.test", frequency=frequency,
+          values=[("2026-09-10", "", "100"), ("2026-09-11", "", "110")])
+    today = date(2026, 9, 12)
+    quote = market.MarketData(conn, today=today, metadata=False).quote("tw.spot.test")
+    rates = [replace(quote, series=replace(quote.series, key=key))
+             for key in ("tw.fx.usdtwd", "intl.fx.usdtwd", "intl.fx.usdcny")]
+    assert market.filter_quotes([*rates, quote]) == [quote]
+    assert market.ranking_frequencies(rates, "petrochem") == set()
+    ranked = market.rankings([*rates, quote], ranking_frequency, today=today)
+    assert ranked["petrochem"] == ([quote], [])
+    assert all(not gains and not losses for industry, (gains, losses) in ranked.items() if industry != "petrochem")
+
+
 def test_native_quote_fx_and_weekend_do_not_create_a_daily_price(conn):
     _seed(conn, "cn.spot.methanol", values=[("2026-09-10", "", "700"), ("2026-09-11", "", "770")])
     _seed(conn, "intl.fx.usdcny", values=[("2026-09-10", "", "7"), ("2026-09-12", "", "8")])
