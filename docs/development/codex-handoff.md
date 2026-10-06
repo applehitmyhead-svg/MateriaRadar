@@ -329,3 +329,11 @@ GUI 建置 commit `44c88c820a47f4b54e8e063ea1397fb1312b4559`。665 tests（40.28
 匯率來源、更新設定與歷史資料保留；美元換算仍依報價日期使用歷史匯率。新增回歸測試涵蓋已存／未抓取匯率、收藏篩選、既有比較組合、日／週／月排行榜與台幣／人民幣換算。683 tests、Ruff、doctor 均通過。正式 DB 唯讀及繁中／英文 Tk 實際資料介面核對均確認 702 項商品、0 項匯率商品，七產業三頻率榜與比較選單無匯率；正式 DB 六條匯率仍有原始紀錄，台幣商品換算正常。
 
 本輪只更新本機程式與交接紀錄，未推送 GitHub 或重建安裝檔；已發布的 0.3.13 安裝檔尚未包含此修正。正式資料庫、排程與七本 Excel 沒有寫入；既有七本 M、八項搬移 D 與 output／tmp 保留。
+
+## 0.3.13 匯率排除修正安裝檔，本機交付（2026-10-06）
+
+依使用者「先修正安裝檔案，還不要推 GitHub」要求，以 `271e1820e0ee46f700687a831774fa2973d7a6a4` 重建 Windows 完整資料版，版號維持 0.3.13。修正版在 `dist/release-0.3.13/`，桌面單檔 `C:\Users\user\Desktop\MateriaRadar-0.3.13-Windows-x64-Full-Data-Setup.exe` 已替換並核對相同，86,391,519 bytes（82.39 MiB），SHA `2b7a7fed7595af0a494c913d606079289bc005bf31935ecac50d2e87e4ac03c5`。舊交付檔及桌面單檔已備份於 `dist/release-0.3.13-backup-20261006-fx/`。
+
+沿用完整正式快照 seed `56e37a900f6e4ffab146c246ed2d7931`，2026-09-15 建立、490,378 筆 observation；種子匯入、六表筆數、八份 Excel、三輪 frozen GUI（en／zh-TW／en）、TkAgg、排程 preview 全部通過。GUI／CLI 的 market、market_views、dashboard 內嵌程式碼均與來源相同，兩個內嵌查價模組的隔離資料實測均為 702 項商品、0 項匯率商品、六條匯率保留；搜尋、收藏、比較、日／週／月榜與台幣／人民幣歷史換算通過。ZIP 2,166 項 CRC、私密檔案排除、安裝檔版本及交付校驗清單通過。
+
+詳見 [0.3.13 交付紀錄](release-0.3.13.md) 與 `build/rebuild-0.3.13-20261006-fx-verification.json`。**沒有推送 GitHub 或更新線上 Release。**沒有執行使用者正式安裝、改動正式資料庫／排程／Excel；既有七本 M、八項搬移 D 與 output／tmp 保留。新版 Mac 未建置。
