@@ -20,6 +20,7 @@ from __future__ import annotations
 import bisect
 import contextlib
 import json
+import math
 import re
 import sqlite3
 import zipfile
@@ -28,6 +29,7 @@ from copy import copy
 from datetime import date, datetime, timedelta
 from io import BytesIO
 from pathlib import Path
+from unicodedata import east_asian_width
 from urllib.parse import urlsplit
 
 from openpyxl import Workbook
@@ -37,6 +39,7 @@ from openpyxl.workbook.defined_name import DefinedName
 from openpyxl.worksheet.hyperlink import Hyperlink
 
 from . import books, catalogs
+from .commodity_names import display_names
 
 
 def _make_t():
@@ -931,7 +934,8 @@ def _grade(key: str, display: str, short: dict[str, str] = SHORT) -> str:
     A few labels bundle the grade with the origin (新加坡180·FOB) and are split by hand."""
     if key in _GRADE_OVERRIDE:
         return _t(_GRADE_OVERRIDE[key])
-    return _t(_short(key, display, short)).split("·", 1)[0]
+    caption = _t(_short(key, display, short)).split("·", 1)[0]
+    return display_names(key, caption, "").chinese
 
 
 def _basis(key: str, display: str, short: dict[str, str] = SHORT) -> str:
@@ -2146,6 +2150,8 @@ def _category_sheet(ws, cat, keys, names, series, grid,
         cell.font = Font(name="Arial", bold=True, color=(_NAVY if starred else "FFFFFF"))
         cell.fill = PatternFill("solid", fgColor=(_STAR if starred else _NAVY))
         cell.alignment = Alignment(horizontal="center", wrap_text=True)
+        length = sum(2 if east_asian_width(ch) in {"W", "F"} else 1 for ch in cell.value)
+        ws.row_dimensions[3].height = max(ws.row_dimensions[3].height or 30, 8 + math.ceil(length / 10) * 15)
         basis = ws.cell(4, col, _basis(k, names.get(k, k), short))
         basis.font, basis.fill = basis_font, basis_fill
         basis.alignment = Alignment(horizontal="center", wrap_text=True)

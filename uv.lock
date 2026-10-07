@@ -106,7 +106,7 @@ wheels = [
 
 [[package]]
 name = "feedstock"
-version = "0.3.15"
+version = "0.3.16"
 source = { editable = "." }
 dependencies = [
     { name = "tzdata" },

@@ -805,8 +805,8 @@ def test_export_grade_basis_two_row_header():
     assert export._grade("fuel_oil_sg380", "fuel_oil_sg380") == "380CST"
     assert export._basis("fuel_oil_sg380", "fuel_oil_sg380") == "新加坡FOB"
     # a ·origin label: grade is the head, basis is the tail (normalised where needed)
-    assert (export._grade("jet_kerosene_sg", "x"), export._basis("jet_kerosene_sg", "x")) == ("航煤", "新加坡FOB")
-    assert (export._grade("jet_kerosene_kr", "x"), export._basis("jet_kerosene_kr", "x")) == ("航煤", "韓國FOB")
+    assert (export._grade("jet_kerosene_sg", "x"), export._basis("jet_kerosene_sg", "x")) == ("航空煤油", "新加坡FOB")
+    assert (export._grade("jet_kerosene_kr", "x"), export._basis("jet_kerosene_kr", "x")) == ("航空煤油", "韓國FOB")
     # Exchange-direct multi-contract columns render the 近月 contract (65fec7a) and say so in
     # the basis band; the 新浪 主力連續 columns keep the plain 期貨 wording.
     assert export._basis("crude_ine", "x") == "上海INE近月"

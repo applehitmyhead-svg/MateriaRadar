@@ -17,6 +17,7 @@ from decimal import Decimal
 from functools import cached_property
 
 from . import catalogs
+from .commodity_names import CommodityName, display_names
 from .product_names import EN_NAMES, SHORT_NAMES, english_display_name, source_free_name
 
 INDUSTRY_ORDER = ("petrochem", "grease", "coalchem", "fertilizer", "chloralkali", "battery", "inorganic")
@@ -126,9 +127,14 @@ class Series:
     fills: tuple[str, ...] = ()
 
     @cached_property
+    def names(self) -> CommodityName:
+        return display_names(self.key, self.name, self.english, self.grade)
+
+    @cached_property
     def search_text(self) -> str:
         # Aliases are search aids only; never identity or merge keys.
         return " ".join((self.key, self.name, self.english, self.grade, self.basis,
+                         self.names.chinese, self.names.english, self.names.abbreviation,
                          self.source_label, str(self.config.get("aliases", "")),
                          *SOURCE_NAMES.get(self.source, (self.source,)),
                          *REGIONS.get(self.region, (self.region,)))).casefold().replace("硅", "矽")

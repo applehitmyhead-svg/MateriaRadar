@@ -220,12 +220,13 @@ class Dashboard(ttk.Frame):
         detail.pack_propagate(False)
         split.add(table_frame, weight=4)
         split.add(detail, weight=2)
-        cols = (("name", "商品／品項", "Commodity / item", 225),
+        cols = (("name", "商品\n品項", "Commodity\nItem", 365),
                 ("price", "價格", "Price", 110), ("unit", "單位", "Unit", 100),
                 ("date", "報價日期", "Quote date", 105), ("change", "漲跌", "Change", 90),
                 ("type", "價格類型", "Quote type", 125), ("state", "更新狀態", "Status", 170),
                 ("source", "來源", "Source", 125))
-        self.table = ttk.Treeview(table_frame, columns=[c[0] for c in cols], show="tree headings", selectmode="browse")
+        self.table = ttk.Treeview(table_frame, columns=[c[0] for c in cols], show="tree headings",
+                                  selectmode="browse", style="Commodity.Treeview")
         self.stars = star_images(self.table)
         self.table.heading("#0", text=self.tx("收藏", "Save"), command=lambda: self._sort("star"))
         self.table.column("#0", width=60, minwidth=60, stretch=False, anchor="center")
@@ -483,7 +484,13 @@ class Dashboard(ttk.Frame):
     def _fill_filters(self):
         values = {"industry": {q.series.industry for q in self.quotes}, "region": {q.series.region for q in self.quotes},
                   "source": {q.source for q in self.quotes}, "kind": {q.series.quote_type for q in self.quotes},
-                  "grade": {q.series.grade for q in self.quotes if q.series.grade}}
+                  "grade": {q.series.names.abbreviation for q in self.quotes if q.series.names.abbreviation}}
+        # Treeview does not wrap cell text. Size the commodity column to the full
+        # localized name and keep the short item label on its own second line.
+        style = ttk.Style(self)
+        row_font = tkfont.Font(self, font=style.lookup("Commodity.Treeview", "font"))
+        name_width = max((row_font.measure(self._quote_name(q)) + 22 for q in self.quotes), default=365)
+        self.table.column("name", width=max(365, name_width), minwidth=max(365, name_width))
         for key, identifiers in values.items():
             mapping = {self.tx("全部", "All"): ""}
             if key in {"source", "grade"}:
@@ -520,7 +527,7 @@ class Dashboard(ttk.Frame):
         if source_values:
             rows = [q for q in rows if q.source in source_values]
         if grade_values:
-            rows = [q for q in rows if q.series.grade in grade_values]
+            rows = [q for q in rows if q.series.names.abbreviation in grade_values]
         def sort_value(q):
             p = q.latest
             fields = {"star": q.series.key in self.prefs.favorites, "name": self._quote_name(q),
@@ -537,7 +544,7 @@ class Dashboard(ttk.Frame):
             p = q.latest
             pct = q.change_pct
             self.table.insert("", "end", iid=q.series.key, image=self.stars[q.series.key in self.prefs.favorites], values=(
-                self._quote_name(q),
+                self._quote_name(q) + "\n" + q.series.names.abbreviation,
                 number(p.value if p else None), display_unit(p.unit) if p else "—", p.display_day if p else "—",
                 f"{pct:+.2f}%" if pct is not None else "—",
                 market.label(market.QUOTE_TYPES, q.series.quote_type, self.language),
@@ -554,7 +561,7 @@ class Dashboard(ttk.Frame):
         self._filter()
 
     def _quote_name(self, q):
-        return q.series.english if self.language == "en" else q.series.name
+        return q.series.names.english if self.language == "en" else q.series.names.chinese
 
     def _detail_tab(self, key):
         for name, button in self.detail_tab_buttons.items():
@@ -1178,8 +1185,33 @@ class Dashboard(ttk.Frame):
         if (any("(" in value or "baiinfo_lead" in value for value in source_options)
                 or self.filter_values["source"].get(mysteel) != ("mysteel_hot", "mysteel_tip")
                 or any(value.startswith("★") for value in grade_options)
-                or self.filter_values["grade"].get("Shared item") != ("Shared item", "★Shared item")):
+                or self.filter_values["grade"].get("Shared item") != ("Shared item",)):
             raise ValueError("Source and item filters must hide internal codes and family stars")
+        probe_series = replace(quotes[0].series, key="cn.spot.hdpe_cngold",
+                               name="HDPE 5000S", english="HDPE 5000S", grade="★聚乙烯")
+        probe = replace(quotes[0], series=probe_series)
+        self.quotes = [probe]
+        self.by_key[probe_series.key] = probe
+        self._fill_filters()
+        self._filter()
+        first_cell = self.table.item(probe_series.key, "values")[0]
+        expected = self.tx("高密度聚乙烯 5000S", "High-Density Polyethylene 5000S")
+        style = ttk.Style(self)
+        row_font = tkfont.Font(self, font=style.lookup("Commodity.Treeview", "font"))
+        if (first_cell.splitlines() != [expected, "HDPE"]
+                or self.table.heading("name", "text") != self.tx("商品\n品項", "Commodity\nItem")
+                or int(style.lookup("Commodity.Treeview", "rowheight")) < row_font.metrics("linespace") * 2 + 8
+                or self.table.column("name", "width") < row_font.measure(expected) + 22
+                or self.filter_values["grade"].get("HDPE") != ("HDPE",)):
+            raise ValueError("Commodity table must show a complete localized name above its English abbreviation")
+        self.filters["grade"][0].set("HDPE")
+        self._filter()
+        if self.table.get_children() != (probe_series.key,):
+            raise ValueError("Abbreviation filter did not select its commodity")
+        self.filters["grade"][0].set(self.tx("全部", "All"))
+        self.quotes, self.by_key = quotes, {q.series.key: q for q in quotes}
+        self._fill_filters()
+        self._filter()
         self.rankings.update_quotes(quotes)
         if tuple(self.rankings.buttons) != market.INDUSTRY_ORDER or len(self.rankings.tables[0].get_children()) != 4:
             raise ValueError("Industry rankings failed")
@@ -1484,4 +1516,5 @@ class Dashboard(ttk.Frame):
                 "large-remove-button", "large-tick-checkboxes", "sidebar-settings", "clean-page-headings",
                 "stable-chart-hover", "concise-price-copy", "chart-corner-expand", "high-contrast-buttons",
                 "unlimited-industry-rankings", "unchanged-quotes", "stable-detail-tabs", "bounded-calendars",
-                "compact-single-calendar", "same-row-detail-dates", "source-management"]
+                "compact-single-calendar", "same-row-detail-dates", "source-management",
+                "full-commodity-names", "two-line-commodity-items", "abbreviation-filter"]

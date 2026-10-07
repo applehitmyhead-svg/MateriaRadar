@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 from datetime import date, timedelta
+from math import ceil
+from unicodedata import east_asian_width
 
 from openpyxl import Workbook
 from openpyxl.chart import Reference, ScatterChart, Series
@@ -10,6 +12,7 @@ from openpyxl.styles import Alignment, Font, PatternFill
 from openpyxl.utils import get_column_letter
 
 from . import catalogs, market, market_settings
+from .commodity_names import NAME_REFERENCE_URLS, display_names
 
 SUMMARY_NAME = "原物料價格總表.xlsx"
 NAVY, TEAL = "142B3B", "087F75"
@@ -62,6 +65,10 @@ def _style(ws, *, freeze="C4", percent_columns=()):
             cell.fill = PatternFill("solid", fgColor="FFFFFF" if r % 2 == 0 else "F1F6F7")
             cell.font = Font(name="Arial", size=10, color=TEAL if cell.hyperlink else "223B49")
             cell.alignment = Alignment(vertical="center", wrap_text=True)
+            heading = ws.cell(3, c).value
+            if heading in {"產品", "英文名稱", "商品", "產品／視角"} and isinstance(cell.value, str):
+                length = sum(2 if east_asian_width(ch) in {"W", "F"} else 1 for ch in cell.value)
+                ws.row_dimensions[r].height = max(ws.row_dimensions[r].height, 8 + ceil(length / 36) * 14)
             if c in percent_columns:
                 cell.number_format = PERCENT
             elif isinstance(cell.value, (float, int)) and cell.number_format == "General":
@@ -110,8 +117,9 @@ def enrich_book(wb, data: market.MarketData, catalog: str, *, origins, key_of):
             continue
         p = q.latest
         usd, _ = data.fx(p) if p else (None, "")
-        values = {"分類": "國際市場參考", "產品": q.series.name, "產品／視角": q.series.name,
-                  "英文名稱": q.series.english, "產地／條件": f"{market.label(market.REGIONS, q.series.region)} {q.series.basis}",
+        values = {"分類": "國際市場參考", "產品": q.series.names.chinese, "產品／視角": q.series.names.chinese,
+                  "英文名稱": q.series.names.english, "品項": q.series.names.abbreviation,
+                  "產地／條件": f"{market.label(market.REGIONS, q.series.region)} {q.series.basis}",
                   "序列代碼": q.series.key, "人民幣計價": _number(p.value) if p and p.currency == "CNY" else None,
                   "美金計價": _number(usd), "資料日期": p.display_day if p else None,
                   "最新日期": p.display_day if p else None, "來源": q.series.source}
@@ -154,6 +162,16 @@ def enrich_book(wb, data: market.MarketData, catalog: str, *, origins, key_of):
             if actual == "tw.event.lpg_industrial_cpc":
                 actual = code
             q = data.quote(code)
+            # Use the row's editable captions first, including EN_OVERRIDE, then
+            # expand only incomplete names. FAMILY remains an editable metadata
+            # mapping; its legacy group label is not a product abbreviation.
+            product_column = headers.get("產品", headers.get("產品／視角"))
+            names = display_names(code, str(ws.cell(row, product_column).value or q.series.name),
+                                  str(ws.cell(row, headers["英文名稱"]).value or q.series.english),
+                                  q.series.grade)
+            _put(ws, row, product_column, names.chinese)
+            _put(ws, row, headers["英文名稱"], names.english)
+            _put(ws, row, headers["品項"], names.abbreviation)
             pp = data.history(actual, str(day), str(day), merged=False) if day and actual in data.series else []
             p = pp[-1] if pp else q.latest
             # Previous is taken from the same approved merged history as the chart.
@@ -176,6 +194,16 @@ def enrich_book(wb, data: market.MarketData, catalog: str, *, origins, key_of):
     book_quotes = [data.quote(k) for k in sorted(included)]
     source_sheet(wb.create_sheet("來源與更新"), data, book_quotes)
     comparison_sheet(wb.create_sheet("走勢比較"), data, allowed=included)
+    if "說明" in wb:
+        notes = wb["說明"]
+        row = notes.max_row + 2
+        lines = ["商品欄使用完整中文／英文名稱；品項欄使用英文縮寫、化學式或常用短名，保留牌號與報價條件。"]
+        lines.extend("名稱參考：" + url for url in NAME_REFERENCE_URLS.get(catalog, ()))
+        for i, line in enumerate(lines, row):
+            cell = _put(notes, i, 1, line)
+            cell.font = Font(name="Arial", size=10, color=NAVY)
+            cell.alignment = Alignment(wrap_text=True, vertical="center")
+            notes.row_dimensions[i].height = 32
 
 
 def source_sheet(ws, data, quotes):
@@ -184,7 +212,7 @@ def source_sheet(ws, data, quotes):
     _header(ws, "來源與更新", headings, note=f"資料快照 {data.snapshot_id} · 成功抓取不代表來源今天發布新價。")
     for q in quotes:
         s, p = q.series, q.latest
-        values = (s.english, s.key, market.label(market.SOURCE_NAMES, q.source), market.label(market.QUOTE_TYPES, s.quote_type),
+        values = (s.names.english, s.key, market.label(market.SOURCE_NAMES, q.source), market.label(market.QUOTE_TYPES, s.quote_type),
                   p.display_day if p else None, _number(p.value) if p else None, p.unit if p else None,
                   s.frequency, p.valid_through if p else None, market.label(market.STATES, q.state),
                   s.last_success, s.last_attempt, (p.confirmation_url or p.source_url) if p else s.config.get("source_homepage", ""), s.error)
@@ -243,7 +271,7 @@ def comparison_sheet(ws, data, *, allowed=None):
                 xcol = j * 2 + 1
                 _put(data_sheet, 1, xcol, "Date")
                 s = data.series[key]
-                _put(data_sheet, 1, xcol + 1, f"{j + 1}. {s.english} · {market.label(market.REGIONS, s.region, 'en')} · {market.label(market.SOURCE_NAMES, s.source, 'en')}")
+                _put(data_sheet, 1, xcol + 1, f"{j + 1}. {s.names.english} · {market.label(market.REGIONS, s.region, 'en')} · {market.label(market.SOURCE_NAMES, s.source, 'en')}")
                 for n, (p, value) in enumerate(points, 2):
                     data_sheet.cell(n, xcol, date.fromisoformat(p.day)).number_format = "yyyy-mm-dd"
                     data_sheet.cell(n, xcol + 1, float(value))
@@ -276,10 +304,10 @@ def build_summary(data: market.MarketData, path, *, window_days=400):
     _header(ws, "原物料價格總表 · 跨產業總覽", columns,
             note=f"資料快照 {data.snapshot_id} · {data.today} · 七大產業 · 原幣與原始單位 · 完整歷史保存在本機資料庫")
     quotes = data.quotes()
-    for q in sorted(quotes, key=lambda q: (market.INDUSTRY_ORDER.index(q.series.industry), q.series.english, q.series.key)):
+    for q in sorted(quotes, key=lambda q: (market.INDUSTRY_ORDER.index(q.series.industry), q.series.names.english, q.series.key)):
         s, p = q.series, q.latest
         usd, fx = data.fx(p) if p else (None, "")
-        vals = (catalogs.book(s.industry).label, s.english, s.grade,
+        vals = (catalogs.book(s.industry).label, s.names.english, s.names.abbreviation,
                 f"{market.label(market.REGIONS, s.region)} {s.basis}", market.label(market.QUOTE_TYPES, s.quote_type),
                 _number(p.value) if p else None, p.unit if p else None, _number(usd),
                 "USD/" + p.unit.split("/", 1)[-1] if p and usd is not None else None,
@@ -304,7 +332,7 @@ def build_summary(data: market.MarketData, path, *, window_days=400):
         p = q.latest
         if q.change_pct is None and q.series.key not in favorite_keys:
             continue
-        vals = ("★" if q.series.key in favorite_keys else "", q.series.frequency, q.series.english,
+        vals = ("★" if q.series.key in favorite_keys else "", q.series.frequency, q.series.names.english,
                 _number(p.value) if p else None, p.unit if p else None, p.display_day if p else None,
                 _number(q.change_pct / 100) if q.change_pct is not None else None,
                 q.previous.display_day if q.previous else None, market.label(market.SOURCE_NAMES, q.source), q.series.key)
@@ -321,7 +349,7 @@ def build_summary(data: market.MarketData, path, *, window_days=400):
     for q in quotes:
         for p in data.history(q.series.key, start, data.today.isoformat()):
             _, fx = data.fx(p)
-            vals = (catalogs.book(q.series.industry).label, q.series.english, q.series.key, p.day,
+            vals = (catalogs.book(q.series.industry).label, q.series.names.english, q.series.key, p.day,
                     float(p.value), p.unit, p.frequency, market.label(market.QUOTE_TYPES, q.series.quote_type),
                     p.key, p.point_key, p.revision, p.known_from, p.source_url, p.locator, p.blob_sha256, fx)
             for c, value in enumerate(vals, 1):

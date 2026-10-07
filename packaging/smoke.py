@@ -212,7 +212,8 @@ def smoke(bundle: Path, *, require_seed: bool, https: bool) -> dict:
                                "clean-page-headings", "stable-chart-hover", "concise-price-copy",
                                "unlimited-industry-rankings", "unchanged-quotes", "stable-detail-tabs", "bounded-calendars",
                                "compact-single-calendar", "same-row-detail-dates", "source-management",
-                               "report-actions", "settings-excel-rebuild", "pause-resume-control"}
+                               "report-actions", "settings-excel-rebuild", "pause-resume-control",
+                               "full-commodity-names", "two-line-commodity-items", "abbreviation-filter"}
         if not dashboard_required.issubset(gui_result.get("dashboard_checked", [])):
             raise ValueError("GUI smoke did not exercise the dashboard and TkAgg")
         reports.append({"gui": shareable(gui_result, work)})

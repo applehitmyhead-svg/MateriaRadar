@@ -304,6 +304,7 @@ class DesktopWindow:
                         foreground=INK, borderwidth=0)
         style.configure("Compact.Treeview", rowheight=30)
         style.configure("Picker.Treeview", rowheight=56)
+        style.configure("Commodity.Treeview", rowheight=58)
         style.configure("Ranking.Treeview", rowheight=26)
         style.configure("Treeview.Heading", background=SURFACE_TINT, foreground=NAVY, padding=8,
                         relief="flat", borderwidth=0)
