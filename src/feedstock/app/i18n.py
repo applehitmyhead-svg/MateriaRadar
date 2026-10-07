@@ -78,7 +78,7 @@ EN = {
     "背景排程": "Automatic updates", "背景排程採用日常更新（含定期參考價）": "Scheduled runs use daily + periodic updates",
     "處理中": "Working", "處理中…": "Working…", "表格最近重建": "Last Excel export",
     "要取消目前工作並在安全停止後關閉程式嗎？": "Cancel the current job and close after it stops safely?",
-    "設定已儲存。變更排程時間後，請到「排程設定」套用。": "Settings saved. Apply changed times in Schedule.",
+    "設定已儲存，排程時間與開關已套用。": "Settings saved. Schedule times and switches are now applied.",
     "設定需要修正": "Check your settings", "請查看日誌。": "Check the activity log.", "讀取中…": "Loading…",
     "資料庫最近抓價": "Last price fetch", "選擇 Excel 輸出資料夾": "Choose Excel output folder",
     "選擇全套或單本，更新價格後會一併重建 Excel。": "Choose all catalogs or one. Updating prices also rebuilds Excel.",
@@ -98,6 +98,14 @@ EN = {
     "Excel 資料夾必須是有效路徑。": "Enter a valid Excel folder path.", "Excel 資料夾必須使用完整路徑。": "Use an absolute Excel folder path.",
     "請設定至少一個每日排程時間。": "Enter at least one daily schedule time.", "每日排程最多 24 個時間。": "At most 24 daily times are allowed.",
     "排程時間請使用 24 小時制 HH:MM，例如 07:00。": "Use 24-hour HH:MM times, for example 07:00.", "排程時間不能重複。": "Schedule times must be unique.",
+    "每日排程時間（24 小時制）": "Daily schedule (24-hour times)",
+    "可輸入或下拉選擇時間；保留一至五行，時間間隔至少一小時。": "Type or select times. Keep 1–5 rows, at least one hour apart.",
+    "每日排程最多五個時間。": "At most five daily times are allowed.",
+    "每日排程時間間隔至少一小時（包含跨午夜）。": "Daily times must be at least one hour apart, including across midnight.",
+    "每個排程時間都必須有開啟或關閉設定。": "Each schedule time needs an on/off setting.",
+    "請先開啟至少一個排程時間。": "Turn on at least one schedule time first.",
+    "已有 uv 或另一安裝版本的排程。請確認切換後再啟用桌面版。": "Another installation has a schedule. Confirm replacement in Schedule before enabling this version.",
+    "新增時間": "Add time", "啟用": "On", "停用": "Off", "全部停用": "All off",
 }
 
 

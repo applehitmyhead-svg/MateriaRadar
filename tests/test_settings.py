@@ -53,3 +53,42 @@ def test_bad_json_is_preserved(tmp_path):
     with pytest.raises(settings.SettingsError, match="無法讀取設定"):
         settings.load(path)
     assert path.read_text(encoding="utf-8") == '{"daily":'
+
+
+def test_legacy_schedule_defaults_to_enabled_and_switches_round_trip(tmp_path):
+    path = tmp_path / "settings.json"
+    path.write_text('{"schedule_times":["07:00","11:00","15:00"]}', encoding="utf-8")
+    previous = settings.load(path)
+    assert previous.schedule_enabled == (True, True, True)
+    preferences = settings.Settings(schedule_enabled=(True, False, True))
+    settings.save(preferences, path)
+    assert settings.load(path) == preferences
+    assert settings.load(path).schedule_times == previous.schedule_times
+    assert settings.load(path).active_schedule_times == ("07:00", "15:00")
+    settings.save(settings.Settings(schedule_enabled=(False,) * 3), path)
+    assert settings.load(path).active_schedule_times == ()
+
+
+@pytest.mark.parametrize("times,enabled", [
+    (("07:00", "07:59"), None), (("23:30", "00:00"), None),
+    (("07:00", "07:30"), (True, False)), (("07:00", "07:00"), (True, False)),
+    (tuple(f"{hour:02d}:00" for hour in range(6)), None),
+    (("07:00",), ()), (("07:00",), (1,)), (("07:00",), [True]),
+])
+def test_all_time_rows_are_validated_even_when_disabled(times, enabled):
+    with pytest.raises(settings.SettingsError):
+        settings.Settings(schedule_times=times, schedule_enabled=enabled)
+
+
+@pytest.mark.parametrize("times", [("07:00", "08:00"), ("23:30", "00:30"),
+                                    ("07:13",), ("00:00", "23:00")])
+def test_one_hour_is_accepted_including_across_midnight(times):
+    assert settings.Settings(schedule_times=times).active_schedule_times == times
+
+
+def test_added_time_avoids_disabled_slots_and_midnight_neighbours():
+    assert settings.next_schedule_time(("07:00", "11:00", "15:00")) == "16:00"
+    assert settings.next_schedule_time(("00:00", "23:00")) == "01:00"
+    assert settings.next_schedule_time(("bad input",)) == "07:00"
+    times = ("00:00", "23:00", "01:00", "07:00")
+    settings.Settings(schedule_times=(*times, settings.next_schedule_time(times)))

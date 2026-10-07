@@ -818,7 +818,7 @@ def test_export_grade_basis_two_row_header():
     assert export._basis("px_fut", "x") == "鄭商所期貨"
     assert export._basis("br_fut", "x") == "上期所期貨"
     # The 生意社 52# quote-median column names its source in the band, like every other vantage.
-    assert (export._grade("chlorinated_paraffin", "x"), export._basis("chlorinated_paraffin", "x")) == ("氯化石蠟52#", "中國EXW")
+    assert (export._grade("chlorinated_paraffin", "x"), export._basis("chlorinated_paraffin", "x")) == ("氯化石蠟（52#）", "中國EXW")
     assert export._basis("chlorinated_paraffin_cngold", "x") == "中國EXW"
     assert export._basis("jet_kerosene_official", "x") == "中國掛牌"   # 官方連續 → 中國掛牌
     assert export._basis("mtbe_kr", "x") == "韓國CIF／FOB"                 # 韓關 → 韓國海關

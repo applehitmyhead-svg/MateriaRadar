@@ -15,7 +15,9 @@ adapter 定時抓取免費公開資料，全部落地到一個雙時態（bitemp
 
 0.3.15 本機更新自動計算上一個完整週／月的平均價，顯示日期區間並比較前期。日曆縮小、同時只開一個，可再次點擊或點空白處收回；商品起訖欄位並排。新增更新任務暫停／繼續，「重建 Excel」移至設定的輸出資料夾下方，來源頁改名「來源管理」。操作見[儀表板指南](docs/development/market-dashboard-guide.md)及[0.3.15 完整資料安裝檔紀錄](docs/development/release-0.3.15.md)；前版[0.3.14 本機交付紀錄](docs/development/release-0.3.14.md)與[來源審核](docs/development/source-audit-2026-10-07.md)保留。
 
-先前發布的私人 [v0.3.13 下載頁](https://github.com/applehitmyhead-svg/MateriaRadar/releases/tag/v0.3.13)供授權 GitHub 協作者使用；0.3.14／0.3.15 僅本機交付。核心套件、CLI、資料庫與排程識別沿用 feedstock，以保留升級相容性。
+先前發布的私人 [v0.3.13 下載頁](https://github.com/applehitmyhead-svg/MateriaRadar/releases/tag/v0.3.13)供授權 GitHub 協作者使用；0.3.14 至 0.3.17 僅本機交付。核心套件、CLI、資料庫與排程識別沿用 feedstock，以保留升級相容性。
+
+0.3.17 將商品查詢表格縮至報價日期，預設產品欄寬減半，保留手動拖曳調整。中英文名稱的牌號、產地與貿易條件用括號分隔。每日排程改成一至五行時間，提供手動輸入、下拉選擇及各行開關；儲存即套用。時間不得重複，包含跨午夜的間隔均至少一小時。
 
 市場總覽只留日／週／月三個按鈕。日報價限定近三個日曆日；週均價使用上週一至週五，月均價使用上一個曆月，漲跌比較再前一期，不補缺價日或混合單位。
 

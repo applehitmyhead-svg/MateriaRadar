@@ -213,14 +213,16 @@ class Dashboard(ttk.Frame):
         )
         self.favorites_check.pack(side="right", anchor="s", pady=4)
         split = ttk.Panedwindow(page, orient="horizontal")
+        self.search_split = split
+        self._search_width_set = False
         split.pack(fill="both", expand=True)
-        table_frame = ttk.Frame(split, width=680)
+        table_frame = ttk.Frame(split, width=574)
         table_frame.pack_propagate(False)
-        detail = ttk.Frame(split, style="Card.TFrame", padding=14, width=365)
+        detail = ttk.Frame(split, style="Card.TFrame", padding=14, width=574)
         detail.pack_propagate(False)
-        split.add(table_frame, weight=4)
-        split.add(detail, weight=2)
-        cols = (("name", "商品\n品項", "Commodity\nItem", 365),
+        split.add(table_frame, weight=0)
+        split.add(detail, weight=1)
+        cols = (("name", "商品\n品項", "Commodity\nItem", 180),
                 ("price", "價格", "Price", 110), ("unit", "單位", "Unit", 100),
                 ("date", "報價日期", "Quote date", 105), ("change", "漲跌", "Change", 90),
                 ("type", "價格類型", "Quote type", 125), ("state", "更新狀態", "Status", 170),
@@ -232,7 +234,7 @@ class Dashboard(ttk.Frame):
         self.table.column("#0", width=60, minwidth=60, stretch=False, anchor="center")
         for key, zh, en, width in cols:
             self.table.heading(key, text=self.tx(zh, en), command=lambda k=key: self._sort(k))
-            self.table.column(key, width=width, minwidth=width, stretch=key == "name",
+            self.table.column(key, width=width, minwidth=90 if key == "name" else min(width, 60), stretch=False,
                               anchor="e" if key == "price" else "center" if key == "change" else "w")
         ybar = ttk.Scrollbar(table_frame, command=self.table.yview)
         xbar = ttk.Scrollbar(table_frame, orient="horizontal", command=self.table.xview)
@@ -240,6 +242,8 @@ class Dashboard(ttk.Frame):
         ybar.pack(side="right", fill="y")
         xbar.pack(side="bottom", fill="x")
         self.table.pack(fill="both", expand=True)
+        self.search_ybar = ybar
+        split.bind("<Configure>", self._initial_search_width)
         self.table.tag_configure("even", background=WHITE)
         self.table.tag_configure("odd", background="#F3F7F8")
         self.table.tag_configure("up", foreground=DANGER)
@@ -481,16 +485,21 @@ class Dashboard(ttk.Frame):
         if self.winfo_exists():
             self.after(90, self._poll)
 
+    def _initial_search_width(self, _event=None):
+        # Set the default once, through Quote date. Subsequent refreshes leave the
+        # user's column widths and movable divider alone.
+        if self._search_width_set or not self.search_split.winfo_ismapped():
+            return
+        if self.search_split.winfo_width() < 400:
+            return
+        width = sum(self.table.column(key, "width") for key in ("#0", "name", "price", "unit", "date"))
+        self.search_split.sashpos(0, width + self.search_ybar.winfo_reqwidth() + 4)
+        self._search_width_set = True
+
     def _fill_filters(self):
         values = {"industry": {q.series.industry for q in self.quotes}, "region": {q.series.region for q in self.quotes},
                   "source": {q.source for q in self.quotes}, "kind": {q.series.quote_type for q in self.quotes},
                   "grade": {q.series.names.abbreviation for q in self.quotes if q.series.names.abbreviation}}
-        # Treeview does not wrap cell text. Size the commodity column to the full
-        # localized name and keep the short item label on its own second line.
-        style = ttk.Style(self)
-        row_font = tkfont.Font(self, font=style.lookup("Commodity.Treeview", "font"))
-        name_width = max((row_font.measure(self._quote_name(q)) + 22 for q in self.quotes), default=365)
-        self.table.column("name", width=max(365, name_width), minwidth=max(365, name_width))
         for key, identifiers in values.items():
             mapping = {self.tx("全部", "All"): ""}
             if key in {"source", "grade"}:
@@ -1195,15 +1204,20 @@ class Dashboard(ttk.Frame):
         self._fill_filters()
         self._filter()
         first_cell = self.table.item(probe_series.key, "values")[0]
-        expected = self.tx("高密度聚乙烯 5000S", "High-Density Polyethylene 5000S")
+        expected = self.tx("高密度聚乙烯（5000S）", "High-Density Polyethylene (5000S)")
         style = ttk.Style(self)
         row_font = tkfont.Font(self, font=style.lookup("Commodity.Treeview", "font"))
         if (first_cell.splitlines() != [expected, "HDPE"]
                 or self.table.heading("name", "text") != self.tx("商品\n品項", "Commodity\nItem")
                 or int(style.lookup("Commodity.Treeview", "rowheight")) < row_font.metrics("linespace") * 2 + 8
-                or self.table.column("name", "width") < row_font.measure(expected) + 22
+                or self.table.column("name", "width") != 180
                 or self.filter_values["grade"].get("HDPE") != ("HDPE",)):
             raise ValueError("Commodity table must show a complete localized name above its English abbreviation")
+        self.table.column("name", width=260)
+        self._fill_filters()
+        if self.table.column("name", "width") != 260:
+            raise ValueError("Refreshing commodities must preserve the user's column widths")
+        self.table.column("name", width=180)
         self.filters["grade"][0].set("HDPE")
         self._filter()
         if self.table.get_children() != (probe_series.key,):
@@ -1342,6 +1356,15 @@ class Dashboard(ttk.Frame):
                 or any(word in self.detail_info.get() for word in ("修訂", "revision", "資料取得", "Retrieved"))):
             raise ValueError("Quote details must use the concise date, validity and source order")
         self.show("search")
+        self.update_idletasks()
+        self._initial_search_width()
+        date_edge = sum(self.table.column(key, "width") for key in ("#0", "name", "price", "unit", "date"))
+        if abs(self.search_split.sashpos(0) - date_edge - self.search_ybar.winfo_reqwidth() - 4) > 2:
+            raise ValueError("The initial commodity table must end at Quote date")
+        self.search_split.sashpos(0, date_edge + 50)
+        self._fill_filters()
+        if self.search_split.sashpos(0) != date_edge + 50:
+            raise ValueError("Refreshing filters must preserve the user's table divider")
         self.update_idletasks()
         tab_sizes = [(b.winfo_width(), b.winfo_height()) for b in self.detail_tab_buttons.values()]
         for key in ("source", "trend", "source", "trend"):
@@ -1517,4 +1540,5 @@ class Dashboard(ttk.Frame):
                 "stable-chart-hover", "concise-price-copy", "chart-corner-expand", "high-contrast-buttons",
                 "unlimited-industry-rankings", "unchanged-quotes", "stable-detail-tabs", "bounded-calendars",
                 "compact-single-calendar", "same-row-detail-dates", "source-management",
-                "full-commodity-names", "two-line-commodity-items", "abbreviation-filter"]
+                "full-commodity-names", "two-line-commodity-items", "abbreviation-filter",
+                "compact-commodity-table", "resizable-commodity-columns", "bracketed-name-qualifiers"]

@@ -11,7 +11,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from feedstock import paths
+from feedstock import paths, settings
 from feedstock.errors import ConfigError
 from feedstock.scheduler import desktop
 
@@ -249,4 +249,104 @@ def test_development_windows_scheduler_requires_windowless_interpreter(tmp_path,
 def test_invalid_schedule_input_does_not_contact_operating_system(windows):
     with pytest.raises(ConfigError):
         desktop.install(["99:00"])
+    assert windows.calls == []
+
+
+def _registered_times(state, platform):
+    if platform == "windows":
+        if state.xml is None:
+            return ()
+        root = ET.fromstring(state.xml)
+        return tuple(node.text[-8:-3] for node in root.findall("t:Triggers/t:CalendarTrigger/t:StartBoundary", NS))
+    if state.loaded is None:
+        return ()
+    return tuple(f"{slot['Hour']:02d}:{slot['Minute']:02d}" for slot in state.loaded["StartCalendarInterval"])
+
+
+@pytest.mark.parametrize("platform", ["windows", "mac"])
+def test_saving_preferences_immediately_replaces_triggers_and_preserves_off_rows(platform, request):
+    state = request.getfixturevalue(platform)
+    preferences = settings.Settings(schedule_enabled=(True, False, True))
+    desktop.save_preferences(preferences)
+    assert _registered_times(state, platform) == ("07:00", "15:00")
+    assert settings.load() == preferences
+    changed = settings.Settings(schedule_times=("08:13", "12:20"), schedule_enabled=(False, True))
+    desktop.save_preferences(changed)
+    assert _registered_times(state, platform) == ("12:20",)
+    assert settings.load() == changed
+    desktop.save_preferences(settings.Settings(schedule_times=changed.schedule_times,
+                                               schedule_enabled=(False, False)))
+    assert _registered_times(state, platform) == ()
+    assert not desktop.status().exists
+    assert settings.load().schedule_times == changed.schedule_times
+    assert settings.load().active_schedule_times == ()
+    assert desktop._times() == (), "all-off settings must never fall back to the three default times"
+
+
+@pytest.mark.parametrize("platform", ["windows", "mac"])
+@pytest.mark.parametrize("previous", [False, True])
+@pytest.mark.parametrize("turn_off", [False, True])
+def test_preference_write_failure_restores_the_exact_previous_schedule(platform, previous, turn_off,
+                                                                     request, monkeypatch):
+    state = request.getfixturevalue(platform)
+    original = settings.Settings(schedule_times=("06:13", "18:40"))
+    settings.save(original)
+    if previous:
+        desktop.install(original.active_schedule_times)
+    before = state.xml if platform == "windows" else state.target.read_bytes() if previous else None
+    before_preferences = settings.settings_path().read_bytes()
+
+    def denied(*_args):
+        raise settings.SettingsError("locked settings")
+
+    monkeypatch.setattr(settings, "save", denied)
+    preferences = settings.Settings(schedule_enabled=(not turn_off,) * 3)
+    with pytest.raises(settings.SettingsError, match="locked settings"):
+        desktop.save_preferences(preferences)
+    after = state.xml if platform == "windows" else state.target.read_bytes() if state.target.exists() else None
+    assert after == before
+    assert _registered_times(state, platform) == (original.active_schedule_times if previous else ())
+    assert settings.settings_path().read_bytes() == before_preferences
+
+
+@pytest.mark.parametrize("platform", ["windows", "mac"])
+def test_os_failure_does_not_save_new_times(platform, request, monkeypatch):
+    state = request.getfixturevalue(platform)
+    original = settings.Settings()
+    settings.save(original)
+    desktop.install(original.active_schedule_times)
+    before = state.xml if platform == "windows" else state.target.read_bytes()
+    if platform == "windows":
+        native = desktop._run
+
+        def fail_create(args):
+            return _result(1, stderr=b"create denied") if args[1] == "/Create" else native(args)
+
+        monkeypatch.setattr(desktop, "_run", fail_create)
+    else:
+        state.fail_enable = True
+    with pytest.raises(ConfigError):
+        desktop.save_preferences(settings.Settings(schedule_times=("08:00",)))
+    assert settings.load() == original
+    assert (state.xml if platform == "windows" else state.target.read_bytes()) == before
+    assert _registered_times(state, platform) == original.active_schedule_times
+
+
+@pytest.mark.parametrize("enabled", [True, False])
+def test_settings_save_preserves_foreign_tasks_and_preferences(windows, enabled):
+    settings.save(settings.Settings())
+    windows.xml = _foreign_xml(desktop.preview(["07:00"]))
+    before = windows.xml
+    with pytest.raises(ConfigError, match="切換"):
+        desktop.save_preferences(settings.Settings(schedule_enabled=(enabled,) * 3))
+    assert windows.xml == before
+    assert settings.load() == settings.Settings()
+    assert all(args[1] == "/Query" for args in windows.calls)
+
+
+@pytest.mark.parametrize("times", [[], ["07:00", "07:30"], ["23:30", "00:00"],
+                                  ["07:00", "07:00"], [f"{hour:02d}:00" for hour in range(6)]])
+def test_invalid_or_all_off_install_cannot_register_a_task(windows, times):
+    with pytest.raises(ConfigError):
+        desktop.install(times)
     assert windows.calls == []

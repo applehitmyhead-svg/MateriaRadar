@@ -578,7 +578,7 @@ class DesktopWindow:
                 }
                 self.stage_text.set(messages.get(job.status, _t('請查看日誌。')))
             if event.name == "settings-save":
-                self.stage_text.set(_t('設定已儲存。變更排程時間後，請到「排程設定」套用。'))
+                self.stage_text.set(_t('設定已儲存，排程時間與開關已套用。'))
             if event.name == "schedule-preview" and not self.closing:
                 self._confirm_schedule(result)
             if event.name == "settings-save" and not self.ready:
@@ -665,6 +665,8 @@ class DesktopWindow:
         self.controller.submit("open", operation, cancellable=False)
 
     def _settings(self) -> None:
+        from .schedule_editor import ScheduleEditor
+
         if self.controller.busy:
             return
         dialog = tk.Toplevel(self.root)
@@ -674,7 +676,6 @@ class DesktopWindow:
         frame = ttk.Frame(dialog, padding=24)
         frame.pack(fill="both", expand=True)
         folder = tk.StringVar(value=str(self.output_dir or self.preferences.output_dir))
-        times = tk.StringVar(value="、".join(self.preferences.schedule_times))
         daily = tk.BooleanVar(value=self.preferences.daily)
         language = tk.StringVar(value="English" if self.language == "en" else "繁體中文")
         ttk.Label(frame, text=_t('Excel 輸出資料夾')).grid(row=0, column=0, columnspan=2, sticky="w")
@@ -707,10 +708,13 @@ class DesktopWindow:
         self.settings_rebuild_button.pack(side="left")
         ttk.Label(rebuild_row, text=_t('使用既有價格重建選定範圍；不抓取新價格。'),
                   style="Muted.TLabel", wraplength=355).pack(side="left", padx=(10, 0))
-        ttk.Label(frame, text=_t('每日排程時間（24 小時制；以逗號或頓號分隔）')).grid(
+        ttk.Label(frame, text=_t('每日排程時間（24 小時制）')).grid(
             row=3, column=0, columnspan=2, sticky="w")
-        ttk.Entry(frame, textvariable=times, width=57).grid(row=4, column=0, columnspan=2,
-                                                          sticky="ew", pady=(6, 10))
+        self.settings_schedule_editor = ScheduleEditor(frame, self.preferences)
+        self.settings_schedule_editor.grid(row=4, column=0, columnspan=2, sticky="ew", pady=(6, 10))
+        ttk.Label(frame, text=_t('可輸入或下拉選擇時間；保留一至五行，時間間隔至少一小時。'),
+                  style="Muted.TLabel", wraplength=520).grid(row=5, column=0, columnspan=2,
+                                                             sticky="w", pady=(0, 8))
         self.settings_daily_check = ttk.Checkbutton(
             frame,
             text=_t('背景排程略過剛已成功檢查的來源'),
@@ -718,32 +722,35 @@ class DesktopWindow:
             style=CHECKBOX_STYLE,
             cursor="hand2",
         )
-        self.settings_daily_check.grid(row=5, column=0, columnspan=2, sticky="w")
+        self.settings_daily_check.grid(row=6, column=0, columnspan=2, sticky="w")
         ttk.Label(frame, text=_t('排程會抓價並重建八份報表；電腦需開機且使用者已登入。'),
-                  style="Muted.TLabel").grid(row=6, column=0, columnspan=2, sticky="w", pady=(10, 18))
+                  style="Muted.TLabel", wraplength=520).grid(row=7, column=0, columnspan=2, sticky="w", pady=(10, 18))
 
         def commit() -> None:
             try:
-                values = tuple(value.strip() for value in re.split(r"[,，、\s]+", times.get().strip()) if value)
+                values, enabled = self.settings_schedule_editor.values()
                 preferences = settings.Settings(output_dir=folder.get().strip(), daily=daily.get(),
                                                 schedule_times=values,
+                                                schedule_enabled=enabled,
                                                 language="en" if language.get() == "English" else "zh-TW")
             except settings.SettingsError as exc:
                 messagebox.showerror(_t('設定需要修正'), message(str(exc)), parent=dialog)
                 return
 
             def operation(_cancel: threading.Event, _emit: Callable[[str], None]) -> dict[str, Any]:
-                settings.save(preferences)
+                from ..scheduler import desktop
+
+                desktop.save_preferences(preferences)
                 return _details(preferences)
 
             if self.controller.submit("settings-save", operation, cancellable=False):
                 dialog.destroy()
 
-        ttk.Label(frame, text=_t("介面語言（重新開啟後套用）")).grid(row=7, column=0, sticky="w")
+        ttk.Label(frame, text=_t("介面語言（重新開啟後套用）")).grid(row=8, column=0, sticky="w")
         ttk.Combobox(frame, textvariable=language, values=["繁體中文", "English"], state="readonly",
-                     width=18).grid(row=7, column=1, sticky="e", pady=(0, 16))
-        ttk.Button(frame, text=_t('儲存設定'), command=commit, style="Primary.TButton").grid(
-            row=8, column=0, columnspan=2, sticky="e")
+                     width=18).grid(row=8, column=1, sticky="e", pady=(0, 16))
+        self.settings_save_button = ttk.Button(frame, text=_t('儲存設定'), command=commit, style="Primary.TButton")
+        self.settings_save_button.grid(row=9, column=0, columnspan=2, sticky="e")
         dialog.grab_set()
         entry.focus_set()
 
@@ -753,8 +760,8 @@ class DesktopWindow:
         def operation(_cancel: threading.Event, _emit: Callable[[str], None]) -> dict[str, Any]:
             from ..scheduler import desktop
 
-            return {"status": desktop.status(), "preview": desktop.preview(preferences.schedule_times),
-                    "times": preferences.schedule_times}
+            return {"status": desktop.status(), "preview": desktop.preview(preferences.active_schedule_times),
+                    "times": preferences.active_schedule_times}
 
         self.controller.submit("schedule-preview", operation, cancellable=False)
 
@@ -766,7 +773,7 @@ class DesktopWindow:
         frame = ttk.Frame(dialog, padding=24)
         frame.pack(fill="both", expand=True)
         ttk.Label(frame, text=message(status.description), wraplength=610).pack(anchor="w")
-        ttk.Label(frame, text=_t('套用時間：{v0}（此電腦當地時間）').format(v0='、'.join(result['times'])),
+        ttk.Label(frame, text=_t('套用時間：{v0}（此電腦當地時間）').format(v0='、'.join(result['times']) or _t('全部停用')),
                   style="Muted.TLabel").pack(anchor="w", pady=(12, 5))
         ttk.Label(frame, text=_t('每次排程會更新價格與八份報表。既有版本的排程需確認後才會切換。'),
                   wraplength=610, style="Muted.TLabel").pack(anchor="w")
@@ -788,7 +795,7 @@ class DesktopWindow:
             def operation(_cancel: threading.Event, emit: Callable[[str], None]) -> dict[str, Any]:
                 from ..scheduler import desktop
 
-                result = (desktop.install(times=list(preferences.schedule_times), replace_existing=replace)
+                result = (desktop.install(times=list(preferences.active_schedule_times), replace_existing=replace)
                           if enable else desktop.remove())
                 if result is not None:
                     emit(str(result))
@@ -797,7 +804,8 @@ class DesktopWindow:
             if self.controller.submit("schedule-change", operation, cancellable=False):
                 dialog.destroy()
 
-        ttk.Button(buttons, text=_t('啟用／套用排程'), style="Primary.TButton", command=lambda: change(True)).pack(side="left")
+        ttk.Button(buttons, text=_t('啟用／套用排程'), style="Primary.TButton", command=lambda: change(True),
+                   state="normal" if self.preferences.active_schedule_times else "disabled").pack(side="left")
         if status.enabled and status.owned:
             ttk.Button(buttons, text=_t('停用排程'), command=lambda: change(False)).pack(side="left", padx=8)
         ttk.Button(buttons, text=_t('關閉'), command=dialog.destroy).pack(side="right")
@@ -826,6 +834,29 @@ def run(*, smoke: bool = False, smoke_output: Path | None = None) -> int:
 
             dashboard_checks = app.dashboard.verify_widgets()
             app._settings()
+            editor = app.settings_schedule_editor
+            if (len(editor.rows) != 3 or editor.values() != (("07:00", "11:00", "15:00"), (True,) * 3)
+                    or any(str(row.combo.cget("state")) != "normal" or int(row.combo.cget("height")) > 8
+                           for row in editor.rows)):
+                raise ValueError("Schedule settings must start with three editable dropdown rows")
+            editor.rows[1].toggle.invoke()
+            if editor.values()[1] != (True, False, True):
+                raise ValueError("Each schedule row needs an independent switch")
+            editor.rows[1].toggle.invoke()
+            editor.add_button.invoke()
+            editor.add_button.invoke()
+            editor.add_button.invoke()
+            if len(editor.rows) != 5 or not editor.add_button.instate(("disabled",)):
+                raise ValueError("Schedule rows must be capped at five")
+            while len(editor.rows) > 1:
+                editor.rows[-1].remove_button.invoke()
+            editor.rows[0].remove_button.invoke()
+            if len(editor.rows) != 1 or not editor.rows[0].remove_button.instate(("disabled",)):
+                raise ValueError("Schedule settings must retain at least one time row")
+            editor.rows[0].time.set("08:13")
+            if editor.values()[0] != ("08:13",):
+                raise ValueError("Custom minute input must be retained")
+            dashboard_checks.extend(("schedule-time-rows", "schedule-row-switches", "schedule-row-limits"))
             if ([str(b.cget("text")) for b in app.job_buttons] != [_t('立即更新'), _t('完整更新')]
                     or app.settings_rebuild_button.cget("text") != _t('重建 Excel')
                     or int(app.settings_rebuild_button.master.grid_info()["row"]) != 2):

@@ -360,6 +360,7 @@ _NAMES = {
 NAMES = {key: CommodityName(*values) for key, values in _NAMES.items()}
 
 _KEY_ALIASES = {
+    "intl.spot.kerosene": "jet_kerosene",
     "cn.spot.pure_mdi_sci": "mdi", "cn.fut.ine.crude": "crude",
     "tw.crude.cif_usd": "crude", "intl.fut.gasoil": "ulsd",
     "cn.fut.ine.lsfo": "lsfo", "cn.spot.octanol": "octanol",
@@ -369,6 +370,8 @@ NAMES["soft_foam_polyether"] = CommodityName("軟泡聚醚多元醇", "Polyether
 NAMES["hard_foam_polyether"] = CommodityName("硬泡聚醚多元醇", "Polyether Polyol (Rigid Foam)", "Polyol")
 
 _EN_ALIASES = {
+    "Caustic Soda": "caustic_soda",
+    "Compound Fertilizer": "compound_fertilizer",
     "FU": "fuel_oil", "40D": "spandex", "GBL": "gbl", "ULSD": "ulsd",
     "NP-10": "np10", "Nylon-6": "pa6", "Nylon-66": "pa66",
     "RBD Palm Oil": "rbd_palm", "RBD Palm Olein": "rbd_olein", "RBD Palm Stearin": "rbd_stearin",
@@ -394,6 +397,8 @@ _EN_ALIASES = {
     "Fishing Boat Fuel Oil": "fuel_oil", "Marine Fuel Oil": "fuel_oil", "Low-Sulfur Marine Fuel Oil": "lsfo",
 }
 _ZH_ALIASES = {
+    "丁酮": "mek", "船用油": "bunker", "複合肥": "compound_fertilizer",
+    "製冷劑R134a": "r134a", "製冷劑R32": "r32",
     "ABS樹脂": "abs", "ABS": "abs", "EVA": "eva", "PMMA": "pmma", "PP": "pp",
     "PETG": "petg", "PBT": "pbt", "PBAT": "pbat", "PET": "pet", "PX": "px", "PC": "pc",
     "PS": "ps", "HDPE": "hdpe", "LDPE": "ldpe", "LLDPE": "lldpe", "TPU": "tpu",
@@ -423,7 +428,8 @@ _ZH_ALIASES = {
 _KEY_ORDER = sorted(NAMES, key=len, reverse=True)
 _EN_ORDER = sorted({**{name.english: key for key, name in NAMES.items()}, **_EN_ALIASES}.items(),
                    key=lambda item: len(item[0]), reverse=True)
-_ZH_ORDER = sorted(_ZH_ALIASES.items(), key=lambda item: len(item[0]), reverse=True)
+_ZH_ORDER = sorted({**{name.chinese: key for key, name in NAMES.items()}, **_ZH_ALIASES}.items(),
+                   key=lambda item: len(item[0]), reverse=True)
 _COMPLETE_EN_PREFIXES = (
     "Unleaded Gasoline", "Marine Heavy Diesel", "Marine Light Diesel", "Fishing Boat Fuel Oil",
     "Marine Fuel Oil", "Low-Sulfur Marine Fuel Oil", "RSS3 Natural Rubber", "TSR20 Natural Rubber",
@@ -489,6 +495,74 @@ def _full_name(text: str, product: str, *, english: bool) -> str:
     return text
 
 
+_DELIVERY_TERMS = re.compile(r"((?<![A-Za-z])(?:EXW|FOB|CFR|CIF|FCA|CPT|CIP|DAP|DPU|DDP)(?![A-Za-z]))", re.I)
+
+
+def _qualifiers(text: str, *, english: bool) -> str:
+    """Keep existing qualifiers, with each delivery term in its own brackets."""
+    opening, closing = (" (", ")") if english else ("（", "）")
+    parts, buffer, depth = [], [], 0
+    for char in text:
+        if char in "(（":
+            if depth == 0:
+                parts.append("".join(buffer))
+                buffer = []
+            else:
+                buffer.append(char)
+            depth += 1
+        elif char in ")）" and depth:
+            depth -= 1
+            if depth == 0:
+                parts.append("".join(buffer))
+                buffer = []
+            else:
+                buffer.append(char)
+        else:
+            buffer.append(char)
+    parts.append("".join(buffer))
+    pieces = []
+    for part in parts:
+        for piece in _DELIVERY_TERMS.split(part):
+            piece = piece.strip(" \t-—–·,，;；/／")
+            if piece:
+                pieces.append(opening + piece + closing)
+    return "".join(pieces)
+
+
+def bracket_name(text: str, product: str | None, *, english: bool) -> str:
+    """Separate the commodity from grades, origins and quotation conditions.
+
+    Match a known chemical name as a whole, so chemical locants and formula
+    parentheses are never mistaken for a grade. Unrecognized user names stay.
+    """
+    if product is not None:
+        definition = NAMES[product]
+        main = definition.english if english else definition.chinese
+        if english and product == "glycerol":
+            text = re.sub(r"\s*[（(]\s*refined\s*[）)]", "", text, flags=re.I)
+        if english and main.endswith(" Refrigerant") and text.startswith(main + " Refrigerant"):
+            text = main + text[len(main + " Refrigerant"):]
+        # Pure and polymeric MDI are distinct products, not delivery conditions.
+        mains = [main]
+        if product == "mdi":
+            prefixes = ("Pure ", "Polymeric ", "Monomeric ") if english else ("純", "聚合", "單體")
+            mains = [prefix + main for prefix in prefixes] + mains
+        if english and product == "thermal_coal" and text.startswith("Coal "):
+            return main + _qualifiers(text[5:], english=True)
+        for candidate in mains:
+            pattern = (r"(?<![A-Za-z])" + re.escape(candidate) + r"(?![A-Za-z])"
+                       if english else re.escape(candidate))
+            match = re.search(pattern, text, re.I if english else 0)
+            if match:
+                prefix, suffix = text[:match.start()], text[match.end():]
+                return candidate + _qualifiers(prefix, english=english) + _qualifiers(suffix, english=english)
+    # Normalize an already separated custom caption without guessing its name.
+    match = re.search(r"[（(]", text)
+    if match:
+        return text[:match.start()].strip() + _qualifiers(text[match.start():], english=english)
+    return text
+
+
 @lru_cache(maxsize=4096)
 def display_names(key: str, chinese: str, english: str, family: str = "") -> CommodityName:
     """Return complete names plus one short label, retaining quotation qualifiers."""
@@ -498,14 +572,15 @@ def display_names(key: str, chinese: str, english: str, family: str = "") -> Com
         short = family.removeprefix("★").strip()
         if not short or re.search(r"[\u3400-\u9fff]", short):
             short = english.split(" (", 1)[0].strip()
-        return CommodityName(chinese, english, short)
+        return CommodityName(bracket_name(chinese, None, english=False),
+                             bracket_name(english, None, english=True), short)
     definition = NAMES[product]
     zh = _full_name(chinese, product, english=False)
     en = _full_name(english, product, english=True)
     # These captions were reduced to a ticker, grade, or delivery term by the
     # legacy extractor; repair the caption, leaving economic metadata intact.
     if key == "tw.crude.cif_usd":
-        zh, en = "台灣進口原油（CIF）", "Imported Crude Oil (Taiwan CIF)"
+        zh, en = "原油（台灣進口）（CIF）", "Crude Oil (Taiwan Import) (CIF)"
     elif key == "cn.fut.ine.crude" and chinese == "INE原油":
         zh = "原油期貨"
     elif product == "spandex" and english == "40D":
@@ -533,4 +608,5 @@ def display_names(key: str, chinese: str, english: str, family: str = "") -> Com
         en = "Natural " + english
     elif product == "nr" and english == "TSR20 Futures":
         en = "Natural Rubber TSR20 Futures"
-    return CommodityName(zh, en, definition.abbreviation)
+    return CommodityName(bracket_name(zh, product, english=False),
+                         bracket_name(en, product, english=True), definition.abbreviation)

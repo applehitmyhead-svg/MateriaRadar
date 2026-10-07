@@ -42,7 +42,14 @@ def command() -> list[str]:
 
 
 def _times(times=None):
-    return schedule_win.parse_times(list(times or settings.load().schedule_times))
+    selected = settings.load().active_schedule_times if times is None else tuple(times)
+    if not selected:
+        return ()
+    try:
+        settings.Settings(schedule_times=selected)
+    except settings.SettingsError as exc:
+        raise ConfigError(str(exc)) from exc
+    return schedule_win.parse_times(list(selected))
 
 
 def _windows_xml(times=None) -> str:
@@ -147,7 +154,10 @@ def _checked(argv):
 
 
 def install(times=None, *, replace_existing: bool = False) -> None:
-    rendered = preview(times)  # Validate all inputs before changing the OS.
+    slots = _times(times)
+    if not slots:
+        raise ConfigError("請先開啟至少一個排程時間。")
+    rendered = preview([slot.strftime("%H:%M") for slot in slots])
     existing = status()
     saved_xml = _windows_query() if sys.platform == "win32" else None
     has_existing = saved_xml is not None if sys.platform == "win32" else _plist_path().exists()
@@ -208,3 +218,46 @@ def remove(*, owned_only: bool = False) -> None:
         if existing.enabled:
             _checked(["launchctl", "bootout", f"{_domain()}/{LABEL}"])
         _plist_path().unlink(missing_ok=True)
+
+
+def _restore_schedule(previous: str | bytes | None, enabled: bool) -> None:
+    """Restore the exact OS schedule if the atomic preferences write fails."""
+    if sys.platform == "win32":
+        if previous is None:
+            remove(owned_only=True)
+        else:
+            target = paths.data_dir() / "scheduler" / "desktop-task.xml"
+            target.write_text(previous, encoding="utf-16")
+            _checked(["schtasks", "/Create", "/TN", TASK_NAME, "/XML", str(target), "/F"])
+    elif sys.platform == "darwin":
+        remove(owned_only=True)
+        if previous is not None:
+            target = _plist_path()
+            target.write_bytes(previous)
+            if enabled:
+                _checked(["launchctl", "bootstrap", _domain(), str(target)])
+
+
+def save_preferences(preferences: settings.Settings, path: Path | None = None) -> None:
+    """Apply enabled times on Save, keeping the old settings and task on failure."""
+    # Settings construction validates every row, including disabled times.
+    if not isinstance(preferences, settings.Settings):
+        raise settings.SettingsError("只能儲存有效的 Settings 設定。")
+    existing = status()
+    if existing.exists and not existing.owned:
+        raise ConfigError("已有 uv 或另一安裝版本的排程。請確認切換後再啟用桌面版。")
+    previous = (_windows_query() if sys.platform == "win32" else
+                _plist_path().read_bytes() if sys.platform == "darwin" and _plist_path().exists() else None)
+    times = preferences.active_schedule_times
+    if times:
+        install(times)
+    else:
+        remove(owned_only=True)
+    try:
+        settings.save(preferences, path)
+    except settings.SettingsError as exc:
+        try:
+            _restore_schedule(previous, existing.enabled)
+        except Exception as restore_error:
+            raise ConfigError(f"設定儲存失敗，排程還原也失敗：{exc}；{restore_error}") from exc
+        raise

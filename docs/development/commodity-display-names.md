@@ -1,21 +1,25 @@
 # 商品完整名稱與品項縮寫
 
-2026-10-07，本地版本 0.3.16。
+2026-10-07，本地版本 0.3.17。
 
 商品查詢的同一列顯示兩行：第一行是依介面語言切換的完整中文／英文商品名稱，第二行是英文縮寫。沒有通用縮寫的產品採化學式或常用英文短名。品項篩選使用相同縮寫；搜尋保留原名稱、別名及牌號，並加入完整名稱和縮寫。
 
 | 品項 | 中文商品 | 英文商品 |
 |---|---|---|
-| HDPE | 高密度聚乙烯 5000S | High-Density Polyethylene 5000S |
+| HDPE | 高密度聚乙烯（5000S） | High-Density Polyethylene (5000S) |
 | MEG | 乙二醇 | Monoethylene Glycol |
 | LAB | 直鏈烷基苯 | Linear Alkylbenzene |
-| MDI | 聚合二苯基甲烷二異氰酸酯 PM200 | Polymeric Diphenylmethane Diisocyanate PM200 |
+| MDI | 聚合二苯基甲烷二異氰酸酯（PM200） | Polymeric Diphenylmethane Diisocyanate (PM200) |
 | MDI | 純二苯基甲烷二異氰酸酯 | Pure Diphenylmethane Diisocyanate |
 | PETG | 乙二醇改質聚對苯二甲酸乙二醇酯 | Polyethylene Terephthalate, Glycol-Modified |
 
 `src/feedstock/commodity_names.py` 是顯示用對照，不是價格合併或修訂依據。Series key、資料庫名稱、原有 FAMILY／EN_OVERRIDE、規格、原始單位、報價條件及修訂鏈保留。相同縮寫的兩條序列仍各自顯示價格，例如聚合 MDI 與純 MDI。
 
 Excel 匯出使用同一對照；總覽保留中文產品、英文名稱、品項的既有欄位，品項改為英文縮寫。分類頁標題補完整名稱，長標題與名稱增加列高。原有來源備註清理沿用 `product_names.py`。
+
+0.3.17 將中英文名稱內的牌號、濃度、產地與報價條件放進括號；EXW／FOB／CFR／CIF 等貿易條件使用獨立括號。例：`High-Density Polyethylene (5000S) (Tianjin) (FOB)`。化學名稱的定位數字、分子式內部括號保留，純 MDI／聚合 MDI 仍各自獨立。商品查詢預設產品欄寬 180 像素，表格只顯示至報價日期，允許手動拖曳欄寬與分隔線；更新不重設使用者調整。
+
+七本正式模板同步本輪括號格式，518 個文字儲存格更新，246,653 個其他儲存格的值、公式與樣式相同；巨集及其他非工作表 ZIP 部件逐位元相同。修改前副本、逐格比對與前後渲染在 `build/ui-schedule-20261007/names/`。695 項實際商品的繁中／英文介面、欄寬保留及名稱反覆重建一致性通過，記錄在 `build/ui-schedule-20261007/real-data-ui.json`。
 
 七本正式 `docs/*-price.xlsm` 已同步名稱。修改前副本在 `build/names-20261007/templates-before/`；透過試算表技能的 Artifact Tool 寫出指定文字，再移入原 XLSM 的對應儲存格，避免一般 XLSX 匯出遺失巨集。驗證記錄在 `build/names-20261007/template-apply-verification.json`：930 個文字儲存格及必要列高更新，246,234 個其他儲存格逐格一致；VBA、樣式、定義名稱及其他非工作表 ZIP 部件逐位元一致。既有本機價格修改沒有另外提交。
 

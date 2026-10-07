@@ -25,11 +25,13 @@ def test_old_preferences_and_language_round_trip(tmp_path):
 
 
 def test_every_desktop_translation_has_english_and_preserves_placeholders():
-    source = Path(__file__).parents[1] / "src/feedstock/app/window.py"
-    tree = ast.parse(source.read_text(encoding="utf-8"))
-    texts = [n.args[0].value for n in ast.walk(tree)
-             if isinstance(n, ast.Call) and isinstance(n.func, ast.Name) and n.func.id == "_t"
-             and n.args and isinstance(n.args[0], ast.Constant)]
+    folder = Path(__file__).parents[1] / "src/feedstock/app"
+    texts = []
+    for name in ("window.py", "schedule_editor.py"):
+        tree = ast.parse((folder / name).read_text(encoding="utf-8"))
+        texts.extend(n.args[0].value for n in ast.walk(tree)
+                     if isinstance(n, ast.Call) and isinstance(n.func, ast.Name) and n.func.id in {"_t", "tr"}
+                     and n.args and isinstance(n.args[0], ast.Constant))
     for text in texts:
         assert text in i18n.EN, text
         assert not re.search(r"[\u4e00-\u9fff]", i18n.EN[text]), text

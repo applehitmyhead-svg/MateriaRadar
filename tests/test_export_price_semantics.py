@@ -119,7 +119,7 @@ def test_industrial_lithium_keeps_its_own_column_and_never_fills_battery_grade(t
     export.build_book_catalog(conn, books.battery, path)
     with closing(load_workbook(path)) as wb:
         ws = wb["鋰鈷鎳"]
-        assert [ws.cell(3, c).value for c in (2, 3)] == ["碳酸鋰電池級", "碳酸鋰工業級"]
+        assert [ws.cell(3, c).value for c in (2, 3)] == ["碳酸鋰（電池級）", "碳酸鋰（工業級）"]
         assert ws["A5"].value == "2026-08-04"
         assert ws["B5"].value is None and ws["C5"].value == 147000
         assert ws["B6"].value == 150000 and ws["C6"].value == 148000
