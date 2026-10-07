@@ -15,7 +15,7 @@ free government and exchange channels instead.
 
 ## Desktop edition
 
-The local 0.3.15 update computes previous complete week/month averages from actual comparable quotes and shows each date range. Both chart pages use one compact calendar that toggles and dismisses on outside clicks. Updates can pause and resume the remaining requests; Excel rebuilding is now below the output-folder setting. The source page is renamed Source management. See the [dashboard guide](docs/development/market-dashboard-guide.md). The previous [0.3.14 local delivery](docs/development/release-0.3.14.md) and [source audit](docs/development/source-audit-2026-10-07.md) remain available.
+The local 0.3.15 update computes previous complete week/month averages from actual comparable quotes and shows each date range. Both chart pages use one compact calendar that toggles and dismisses on outside clicks. Updates can pause and resume the remaining requests; Excel rebuilding is now below the output-folder setting. The source page is renamed Source management. See the [dashboard guide](docs/development/market-dashboard-guide.md) and [0.3.15 full-data Windows delivery](docs/development/release-0.3.15.md). The previous [0.3.14 local delivery](docs/development/release-0.3.14.md) and [source audit](docs/development/source-audit-2026-10-07.md) remain available.
 
 The previously published private [v0.3.13 release](https://github.com/applehitmyhead-svg/MateriaRadar/releases/tag/v0.3.13) is available to authorized GitHub collaborators. Versions 0.3.14 and 0.3.15 are local deliveries only. The Python package, CLI, data directory and scheduler identifiers remain feedstock for upgrade compatibility.
 

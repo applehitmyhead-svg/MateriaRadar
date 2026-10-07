@@ -13,7 +13,7 @@ adapter 定時抓取免費公開資料，全部落地到一個雙時態（bitemp
 
 ## 桌面版
 
-0.3.15 本機更新自動計算上一個完整週／月的平均價，顯示日期區間並比較前期。日曆縮小、同時只開一個，可再次點擊或點空白處收回；商品起訖欄位並排。新增更新任務暫停／繼續，「重建 Excel」移至設定的輸出資料夾下方，來源頁改名「來源管理」。操作見[儀表板指南](docs/development/market-dashboard-guide.md)；前版[0.3.14 本機交付紀錄](docs/development/release-0.3.14.md)與[來源審核](docs/development/source-audit-2026-10-07.md)保留。
+0.3.15 本機更新自動計算上一個完整週／月的平均價，顯示日期區間並比較前期。日曆縮小、同時只開一個，可再次點擊或點空白處收回；商品起訖欄位並排。新增更新任務暫停／繼續，「重建 Excel」移至設定的輸出資料夾下方，來源頁改名「來源管理」。操作見[儀表板指南](docs/development/market-dashboard-guide.md)及[0.3.15 完整資料安裝檔紀錄](docs/development/release-0.3.15.md)；前版[0.3.14 本機交付紀錄](docs/development/release-0.3.14.md)與[來源審核](docs/development/source-audit-2026-10-07.md)保留。
 
 先前發布的私人 [v0.3.13 下載頁](https://github.com/applehitmyhead-svg/MateriaRadar/releases/tag/v0.3.13)供授權 GitHub 協作者使用；0.3.14／0.3.15 僅本機交付。核心套件、CLI、資料庫與排程識別沿用 feedstock，以保留升級相容性。
 
