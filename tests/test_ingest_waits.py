@@ -150,6 +150,61 @@ def test_cancel_between_month_requests_leaves_no_partial_folds_or_validators(con
     assert conn.execute("SELECT last_success_utc FROM series WHERE series_id=?", (sid,)).fetchone()[0] is None
 
 
+def test_pause_between_requests_extends_timeout_without_replaying_or_holding_write_lock(conn, monkeypatch):
+    spec, _sid = old_spain(conn, monkeypatch)
+    transport = FakeTransport(b'{"data": []}')
+    elapsed = [10.0]
+    monkeypatch.setattr(time, "monotonic", lambda: elapsed[0])
+    paused = []
+
+    def checkpoint():
+        assert not conn.in_transaction
+        if len(transport.calls) == 1 and not paused:
+            paused.append(transport.calls[0])
+            # A long pause must consume none of the one-second work budget.
+            elapsed[0] += 100
+            return 100.0
+        return 0.0
+
+    engine = Engine(conn, Config([spec], {"incremental_source_timeout_seconds": 1}),
+                    transport=transport, request_delay_ms=0)
+    result = engine.ingest([spec], checkpoint=checkpoint)
+    assert result.status == "ok" and not result.cancelled and not result.failed
+    assert paused and len(transport.calls) == len(set(transport.calls)) == 112
+    assert conn.execute("SELECT count(*) FROM fetch").fetchone()[0] == 112
+    assert conn.execute("SELECT count(*) FROM observation").fetchone()[0] == 0
+
+
+def test_pause_during_http_retry_wait_preserves_attempt_and_source_budgets(monkeypatch):
+    from conftest import make_response
+
+    elapsed, calls, pauses = [10.0], [], []
+    monkeypatch.setattr(time, "monotonic", lambda: elapsed[0])
+    monkeypatch.setattr(time, "sleep", lambda seconds: elapsed.__setitem__(0, elapsed[0] + seconds))
+    transport = Transport(timeout=1, max_attempts=2)
+
+    def attempt(request, **_kwargs):
+        calls.append(request.request_key)
+        if len(calls) == 1:
+            raise TimeoutError("first attempt timed out")
+        return make_response(b'{}')
+
+    def checkpoint():
+        if len(calls) == 1 and not pauses:
+            pauses.append(elapsed[0])
+            elapsed[0] += 100
+            return 100.0
+        return 0.0
+
+    monkeypatch.setattr(transport, "_bounded_once", attempt)
+    response, attempts = transport.fetch(Request("retry-test", "https://example.test"),
+                                         deadline=15.0, checkpoint=checkpoint)
+    assert response.body == b'{}' and len(attempts) == 2
+    assert [a.attempt for a in attempts] == [1, 2]
+    assert len(pauses) == 1 and elapsed[0] == 110.0
+    assert calls == ["retry-test", "retry-test"]
+
+
 def test_source_budget_retains_empty_month_checkpoint_and_other_series_continue(conn, monkeypatch):
     from test_engine import YAHOO_BODY, _spec
 

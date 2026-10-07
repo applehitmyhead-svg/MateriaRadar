@@ -256,7 +256,8 @@ class Engine:
                trigger: str = "cli",
                progress: Callable[[int, int, SeriesOutcome], None] | None = None,
                activity: Callable[[SeriesActivity], None] | None = None,
-               retry_slow: bool = False) -> RunOutcome:
+               retry_slow: bool = False,
+               checkpoint: Callable[[], float] | None = None) -> RunOutcome:
         """Fetch, parse and store every spec in one run.
 
         `progress(done, total, outcome)` reports completed series. `activity(state)`
@@ -274,6 +275,8 @@ class Engine:
         conditional_cache = mode != "backfill" and since is None and until is None
         fast_pass = retry_slow and conditional_cache and not dry_run
         for index, spec in enumerate(specs, 1):
+            if checkpoint is not None:
+                checkpoint()
             if cancel is not None and cancel():
                 outcome.cancelled = True
                 break
@@ -284,7 +287,7 @@ class Engine:
             result = self._one_series(run_id, spec, since=since, until=until, dry_run=dry_run,
                                       conditional_cache=conditional_cache, cancel=cancel,
                                       activity=activity, done=index - 1, total=len(specs),
-                                      fast_pass=fast_pass)
+                                      fast_pass=fast_pass, checkpoint=checkpoint)
             outcome.series.append(result)
             if result.status == "deferred":
                 deferred.append((index - 1, spec))
@@ -299,6 +302,8 @@ class Engine:
             # retries. A terminal second-pass failure is then shared as well.
             self._failures.clear()
             for retry_index, (position, spec) in enumerate(deferred, 1):
+                if checkpoint is not None:
+                    checkpoint()
                 if cancel is not None and cancel():
                     outcome.cancelled = True
                     break
@@ -310,7 +315,7 @@ class Engine:
                     run_id, spec, since=since, until=until, dry_run=False,
                     conditional_cache=conditional_cache, cancel=cancel, activity=activity,
                     done=len(specs), total=len(specs), retry_index=retry_index,
-                    retry_total=len(deferred))
+                    retry_total=len(deferred), checkpoint=checkpoint)
                 outcome.series[position] = result
                 if progress is not None:
                     progress(len(specs), len(specs), result)
@@ -428,11 +433,23 @@ class Engine:
                     until: date | None, dry_run: bool,
                     conditional_cache: bool = True, cancel=None, activity=None,
                     done: int = 0, total: int = 0, fast_pass: bool = False,
-                    retry_index: int = 0, retry_total: int = 0) -> SeriesOutcome:
+                    retry_index: int = 0, retry_total: int = 0,
+                    checkpoint: Callable[[], float] | None = None) -> SeriesOutcome:
         started = clock.now()
         start_tick = time.monotonic()
         budget = self.first_source_timeout if fast_pass else self.source_timeout
         deadline = start_tick + budget if conditional_cache else None
+
+        def pause_between_requests():
+            nonlocal deadline, start_tick
+            if checkpoint is not None:
+                elapsed = checkpoint()
+                start_tick += elapsed
+                if deadline is not None:
+                    deadline += elapsed
+                return elapsed
+            return 0.0
+
         try:
             # Registration is idempotent config bookkeeping and stays OUTSIDE the
             # transaction: a series that fails its very first run must still exist
@@ -469,6 +486,7 @@ class Engine:
             request_index = 0
 
             while queue:
+                pause_between_requests()
                 Transport._check_work(cancel, deadline)
                 request, depth = queue.popleft()
                 request_index += 1
@@ -506,6 +524,8 @@ class Engine:
                             Transport._pause(self.request_delay_ms / 1000, cancel, deadline)
                         work = {"deadline": deadline, "cancel": cancel, "activity": report} \
                             if isinstance(self.transport, Transport) else {}
+                        if work and checkpoint is not None:
+                            work["checkpoint"] = pause_between_requests
                         if fast_pass and work:
                             work.update(attempt_timeout=self.first_timeout, max_attempts=1)
                         response, attempts = self.transport.fetch(
@@ -562,6 +582,7 @@ class Engine:
             # fold commit or roll back as one unit; failure records are written after
             # ROLLBACK, so they persist while the half-done work does not.
             if not dry_run:
+                pause_between_requests()
                 Transport._check_work(cancel, deadline)
                 self.conn.execute("BEGIN IMMEDIATE")
                 for request, response, attempts in to_fold:

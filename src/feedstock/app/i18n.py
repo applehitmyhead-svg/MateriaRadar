@@ -10,7 +10,7 @@ from pathlib import Path
 LANGUAGE = "zh-TW"
 EN = {
     "立即更新": "Update prices", "日常更新": "Routine update",
-    "完整檢查所有來源": "Check every source",
+    "完整更新": "Full update",
     "背景排程略過剛已成功檢查的來源": "Scheduled runs skip recently checked sources",
     "更新範圍：可用 {v0} 項，檢查 {v1} 項，略過剛已成功檢查的 {v2} 項。": "Update scope: {v0} available, {v1} to check, {v2} recently checked and skipped.",
     "來源尚未到檢查時間；沿用既有價格重建報表。": "Sources are not due yet. Rebuilding reports from stored prices.",
@@ -22,7 +22,12 @@ EN = {
     "[{v0}/{v1}] {v2}：請求 {v3}/{v4}（{v5}）；{v6} {v7}/{v8}；來源已用 {v9} 秒。": "[{v0}/{v1}] {v2}: request {v3}/{v4} ({v5}); {v6} {v7}/{v8}; source elapsed {v9}s.",
     "準備請求": "Preparing request", "連線中": "Connecting",
     "等待回應": "Waiting for response", "重試等待": "Waiting before retry",
-    "開啟跨產業總表": "Open cross-industry summary",
+    "開啟價格總表": "Open price summary",
+    "暫停": "Pause", "繼續": "Resume", "暫停中": "Pausing", "已暫停": "Paused",
+    "目前請求完成後暫停；按繼續可接著剩餘工作執行。": "Pausing after the current request. Resume continues the remaining work.",
+    "工作已暫停。按繼續接著執行，或取消停止工作。": "Paused. Resume to continue, or cancel to stop.",
+    "接續剩餘來源與報表；已完成的來源不重跑。": "Continuing remaining sources and reports. Completed sources are not repeated.",
+    "使用既有價格重建選定範圍；不抓取新價格。": "Rebuild the selected reports from stored prices, without fetching new quotes.",
     "自動更新已停用。": "Automatic updates are disabled.",
     "已產出 {v0}：{v1}": "Exported {v0}: {v1}",
     "{v0} 待重建：請關閉該 Excel 檔後重試。原檔已保留。({v1})": "{v0} needs rebuilding. Close the workbook and try again. The original is retained. ({v1})",

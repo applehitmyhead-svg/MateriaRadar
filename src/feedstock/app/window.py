@@ -385,14 +385,16 @@ class DesktopWindow:
         actions.pack(fill="x", pady=(12, 0))
         self.job_buttons = []
         for label, kind, daily, primary in ((_t('立即更新'), "refresh", True, True),
-                                            (_t('完整檢查所有來源'), "refresh", False, False),
-                                            (_t('重建 Excel'), "export", False, False)):
+                                            (_t('完整更新'), "refresh", False, False)):
             button = ttk.Button(actions, text=label, style="Primary.TButton" if primary else "TButton",
                                 command=lambda k=kind, d=daily: self._start_job(k, d))
             button.pack(side="left", padx=(0, 8))
             self.job_buttons.append(button)
         self.cancel_button = ttk.Button(actions, text=_t('取消'), command=self._cancel, state="disabled")
         self.cancel_button.pack(side="right")
+        self.pause_button = ttk.Button(actions, text="⏸ " + _t('暫停'), command=self._pause_resume,
+                                       state="disabled", width=10)
+        self.pause_button.pack(side="right", padx=(0, 8))
 
         folder_row = ttk.Frame(body)
         folder_row.pack(fill="x", pady=(9, 12))
@@ -400,6 +402,7 @@ class DesktopWindow:
         ttk.Label(folder_row, textvariable=self.folder_text, style="Muted.TLabel", wraplength=650).pack(side="left")
         self.open_button = ttk.Button(folder_row, text=_t('開啟資料夾'), command=self._open_folder)
         self.open_button.pack(side="right")
+        ttk.Button(folder_row, text=_t('開啟價格總表'), command=self.dashboard.open_summary).pack(side="right", padx=8)
 
         progress_row = ttk.Frame(body)
         progress_row.pack(fill="x")
@@ -426,7 +429,6 @@ class DesktopWindow:
                   style="Muted.TLabel").pack(side="left")
         self.schedule_button = ttk.Button(footer, text=_t('排程設定'), command=self._schedule_dialog)
         self.schedule_button.pack(side="right")
-        ttk.Button(folder_row, text=_t('開啟跨產業總表'), command=self.dashboard.open_summary).pack(side="right", padx=8)
         statusbar = ttk.Frame(self.root, padding=(18, 8))
         statusbar.pack(side="bottom", fill="x", before=self.dashboard)
         ttk.Label(statusbar, textvariable=self.status_text, style="Muted.TLabel").pack(side="left")
@@ -434,13 +436,15 @@ class DesktopWindow:
         ttk.Label(statusbar, textvariable=self.fetch_text, style="Muted.TLabel").pack(side="right")
         self._set_busy(True)
 
-    def _set_busy(self, busy: bool, cancellable: bool = False) -> None:
+    def _set_busy(self, busy: bool, cancellable: bool = False, *, pausable: bool = False) -> None:
         for button in self.job_buttons:
             button.configure(state="disabled" if busy or not self.ready else "normal")
         for button in (self.settings_button, self.schedule_button, self.open_button):
             button.configure(state="disabled" if busy else "normal")
         self.scope_combo.configure(state="disabled" if busy else "readonly")
         self.cancel_button.configure(state="normal" if busy and cancellable else "disabled")
+        self.pause_button.configure(state="normal" if busy and cancellable and pausable else "disabled",
+                                    text="⏸ " + _t('暫停'))
         if busy:
             self.progress.configure(mode="indeterminate")
             self.progress.start(15)
@@ -479,22 +483,24 @@ class DesktopWindow:
     def _catalog(self) -> str | None:
         return next((book.name for book in catalogs.BOOKS if _t(book.label) == self.scope.get()), None)
 
-    def _start_job(self, kind: str, daily: bool) -> None:
+    def _start_job(self, kind: str, daily: bool, *, preferences=None, save_preferences=False) -> bool:
         if not self.ready or self.controller.busy:
-            return
-        preferences = self.preferences
+            return False
+        preferences = preferences or self.preferences
         catalog = self._catalog()
 
         def operation(cancel: threading.Event, emit: Callable[[str], None]) -> dict[str, Any]:
             from ..service import run_job
 
+            if save_preferences:
+                settings.save(preferences)
             result = run_job(kind, catalog=catalog, out_dir=preferences.resolved_output_dir(),
                              daily=daily, cancel=cancel, emit=emit)
             details = _details(preferences, include_schedule=False)
             details["job"] = result
             return details
 
-        self.controller.submit(kind, operation)
+        return self.controller.submit(kind, operation, pausable=kind == "refresh")
 
     def _append_log(self, text: str) -> None:
         self.log.configure(state="normal")
@@ -514,11 +520,27 @@ class DesktopWindow:
 
     def _handle(self, event: AppEvent) -> None:
         if event.kind == "started":
-            self._set_busy(True, bool(event.value))
+            self._set_busy(True, bool(event.value), pausable=event.name == "refresh")
             self.status_text.set(_t('處理中'))
             labels = {"startup": _t('正在準備歷史資料與活頁簿…'), "refresh": _t('正在更新價格與 Excel…'),
                       "export": _t('正在用既有價格重建 Excel…'), "schedule-preview": _t('正在讀取排程設定…')}
             self.stage_text.set(labels.get(event.name, _t('正在處理設定…')))
+        elif event.kind in {"pausing", "paused", "resumed"}:
+            waiting = event.kind != "resumed"
+            self.pause_button.configure(text=("▶ " + _t('繼續')) if waiting else ("⏸ " + _t('暫停')))
+            labels = {"pausing": _t('暫停中'), "paused": _t('已暫停'), "resumed": _t('處理中')}
+            self.status_text.set(labels[event.kind])
+            descriptions = {
+                "pausing": _t('目前請求完成後暫停；按繼續可接著剩餘工作執行。'),
+                "paused": _t('工作已暫停。按繼續接著執行，或取消停止工作。'),
+                "resumed": _t('接續剩餘來源與報表；已完成的來源不重跑。'),
+            }
+            self.stage_text.set(descriptions[event.kind])
+            self._append_log(descriptions[event.kind])
+            if event.kind == "paused":
+                self.progress.stop()
+            elif event.kind == "resumed" and str(self.progress.cget("mode")) == "indeterminate":
+                self.progress.start(15)
         elif event.kind == "log":
             self._append_log(event.value)
             detail = message(event.value.splitlines()[-1]) if event.value else _t('處理中…')
@@ -596,6 +618,13 @@ class DesktopWindow:
             self.status_text.set(_t('取消中'))
             self.stage_text.set(_t('等待目前來源請求結束後停止；已完成的資料會保留。'))
             self.cancel_button.configure(state="disabled")
+            self.pause_button.configure(state="disabled")
+
+    def _pause_resume(self) -> None:
+        if self.controller.pause_requested:
+            self.controller.resume()
+        else:
+            self.controller.pause()
 
     def _close(self) -> None:
         if self.controller.busy:
@@ -649,17 +678,37 @@ class DesktopWindow:
         language = tk.StringVar(value="English" if self.language == "en" else "繁體中文")
         ttk.Label(frame, text=_t('Excel 輸出資料夾')).grid(row=0, column=0, columnspan=2, sticky="w")
         entry = ttk.Entry(frame, textvariable=folder, width=57)
-        entry.grid(row=1, column=0, sticky="ew", pady=(6, 18))
+        entry.grid(row=1, column=0, sticky="ew", pady=(6, 8))
 
         def choose() -> None:
             chosen = filedialog.askdirectory(parent=dialog, title=_t('選擇 Excel 輸出資料夾'))
             if chosen:
                 folder.set(chosen)
 
-        ttk.Button(frame, text=_t('瀏覽…'), command=choose).grid(row=1, column=1, padx=(8, 0), pady=(6, 18))
+        ttk.Button(frame, text=_t('瀏覽…'), command=choose).grid(row=1, column=1, padx=(8, 0), pady=(6, 8))
+
+        def rebuild() -> None:
+            from dataclasses import replace
+
+            try:
+                preferences = replace(self.preferences, output_dir=folder.get().strip())
+            except settings.SettingsError as exc:
+                messagebox.showerror(_t('設定需要修正'), message(str(exc)), parent=dialog)
+                return
+            if self._start_job("export", False, preferences=preferences, save_preferences=True):
+                dialog.destroy()
+                self.dashboard.show("reports")
+
+        rebuild_row = ttk.Frame(frame)
+        rebuild_row.grid(row=2, column=0, columnspan=2, sticky="ew", pady=(0, 18))
+        self.settings_rebuild_button = ttk.Button(rebuild_row, text=_t('重建 Excel'), command=rebuild,
+                                                  state="normal" if self.ready else "disabled")
+        self.settings_rebuild_button.pack(side="left")
+        ttk.Label(rebuild_row, text=_t('使用既有價格重建選定範圍；不抓取新價格。'),
+                  style="Muted.TLabel", wraplength=355).pack(side="left", padx=(10, 0))
         ttk.Label(frame, text=_t('每日排程時間（24 小時制；以逗號或頓號分隔）')).grid(
-            row=2, column=0, columnspan=2, sticky="w")
-        ttk.Entry(frame, textvariable=times, width=57).grid(row=3, column=0, columnspan=2,
+            row=3, column=0, columnspan=2, sticky="w")
+        ttk.Entry(frame, textvariable=times, width=57).grid(row=4, column=0, columnspan=2,
                                                           sticky="ew", pady=(6, 10))
         self.settings_daily_check = ttk.Checkbutton(
             frame,
@@ -668,9 +717,9 @@ class DesktopWindow:
             style=CHECKBOX_STYLE,
             cursor="hand2",
         )
-        self.settings_daily_check.grid(row=4, column=0, columnspan=2, sticky="w")
+        self.settings_daily_check.grid(row=5, column=0, columnspan=2, sticky="w")
         ttk.Label(frame, text=_t('排程會抓價並重建八份報表；電腦需開機且使用者已登入。'),
-                  style="Muted.TLabel").grid(row=5, column=0, columnspan=2, sticky="w", pady=(10, 18))
+                  style="Muted.TLabel").grid(row=6, column=0, columnspan=2, sticky="w", pady=(10, 18))
 
         def commit() -> None:
             try:
@@ -689,11 +738,11 @@ class DesktopWindow:
             if self.controller.submit("settings-save", operation, cancellable=False):
                 dialog.destroy()
 
-        ttk.Label(frame, text=_t("介面語言（重新開啟後套用）")).grid(row=6, column=0, sticky="w")
+        ttk.Label(frame, text=_t("介面語言（重新開啟後套用）")).grid(row=7, column=0, sticky="w")
         ttk.Combobox(frame, textvariable=language, values=["繁體中文", "English"], state="readonly",
-                     width=18).grid(row=6, column=1, sticky="e", pady=(0, 16))
+                     width=18).grid(row=7, column=1, sticky="e", pady=(0, 16))
         ttk.Button(frame, text=_t('儲存設定'), command=commit, style="Primary.TButton").grid(
-            row=7, column=0, columnspan=2, sticky="e")
+            row=8, column=0, columnspan=2, sticky="e")
         dialog.grab_set()
         entry.focus_set()
 
@@ -720,7 +769,7 @@ class DesktopWindow:
                   style="Muted.TLabel").pack(anchor="w", pady=(12, 5))
         ttk.Label(frame, text=_t('每次排程會更新價格與八份報表。既有版本的排程需確認後才會切換。'),
                   wraplength=610, style="Muted.TLabel").pack(anchor="w")
-        scope = _t('日常更新') if self.preferences.daily else _t('完整檢查所有來源')
+        scope = _t('日常更新') if self.preferences.daily else _t('完整更新')
         review = (_t('更新範圍：{v0}\nExcel 資料夾：{v1}\n活頁簿：七本明細與跨產業總表；遇到 Excel 佔用的表格會保留原檔並記錄待重建。\n執行條件：電腦開機且使用者已登入；關機期間無法抓價。').format(v0=scope, v1=self.output_dir or _t('使用預設資料夾')))
         ttk.Label(frame, text=review, wraplength=610, justify="left").pack(fill="x", pady=14)
         buttons = ttk.Frame(frame)
@@ -776,6 +825,24 @@ def run(*, smoke: bool = False, smoke_output: Path | None = None) -> int:
 
             dashboard_checks = app.dashboard.verify_widgets()
             app._settings()
+            if ([str(b.cget("text")) for b in app.job_buttons] != [_t('立即更新'), _t('完整更新')]
+                    or app.settings_rebuild_button.cget("text") != _t('重建 Excel')
+                    or int(app.settings_rebuild_button.master.grid_info()["row"]) != 2):
+                raise ValueError("Update actions and settings-only Excel rebuild are misplaced")
+            app._handle(AppEvent("started", "refresh", True))
+            root.update_idletasks()
+            if (app.pause_button.instate(("disabled",))
+                    or app.pause_button.winfo_rootx() >= app.cancel_button.winfo_rootx()):
+                raise ValueError("Pause must be available to the left of Cancel during refresh")
+            for state, symbol, label in (("paused", "▶", _t('繼續')), ("resumed", "⏸", _t('暫停'))):
+                app._handle(AppEvent(state, "refresh"))
+                if app.pause_button.cget("text") != symbol + " " + label:
+                    raise ValueError("Pause / resume control has the wrong symbol or language")
+            app._handle(AppEvent("started", "export", True))
+            if not app.pause_button.instate(("disabled",)):
+                raise ValueError("Standalone exports must not expose a crawler pause control")
+            app._set_busy(False)
+            dashboard_checks.extend(("report-actions", "settings-excel-rebuild", "pause-resume-control"))
             settings_checkbox = app.settings_daily_check
             checked_image = app.checkbox_images["on"]
             style_layout = ttk.Style(root).layout(CHECKBOX_STYLE)

@@ -70,6 +70,116 @@ def test_non_cancellable_settings_task_is_not_interrupted():
         assert controller.wait(2)
 
 
+def test_pause_resume_keeps_one_worker_and_continues_at_the_next_source():
+    first = threading.Event()
+    reach_checkpoint = threading.Event()
+    calls = []
+
+    def runner(kind, *, cancel, **_kwargs):
+        calls.append("first-source")
+        first.set()
+        assert reach_checkpoint.wait(2)
+        cancel.checkpoint()
+        if not cancel.is_set():
+            calls.append("second-source")
+        return kind
+
+    controller = AppController(runner)
+    assert controller.start("refresh")
+    try:
+        assert first.wait(2)
+        assert controller.pause() and controller.pause_requested
+        events = controller.poll()
+        reach_checkpoint.set()
+        # Blocking event wait instead of sleeping/polling; the controller emits
+        # the acknowledged pause only from the worker's safe checkpoint.
+        events.append(controller._events.get(timeout=2))
+        assert events[-1].kind == "paused"
+        assert calls == ["first-source"] and controller.busy
+        assert not controller.start("refresh") and not controller.start("export")
+        assert controller.resume() and not controller.pause_requested
+        assert controller.wait(2)
+        assert calls == ["first-source", "second-source"]
+        events.extend(controller.poll())
+        assert [e.kind for e in events] == ["started", "pausing", "paused", "resumed", "finished"]
+        assert events[-1].value == "refresh"
+    finally:
+        reach_checkpoint.set()
+        controller.cancel()
+        assert controller.wait(2)
+
+
+def test_cancel_wakes_paused_job_and_pause_is_unavailable_for_export():
+    from feedstock.job_control import JobControl
+
+    paused = threading.Event()
+    control = JobControl(pausable=True, notify=lambda state: paused.set() if state == "paused" else None)
+    assert control.pause()
+    thread = threading.Thread(target=control.checkpoint)
+    thread.start()
+    try:
+        assert paused.wait(2)
+        control.set()
+        thread.join(2)
+        assert not thread.is_alive() and control.is_set() and not control.pause_requested
+        assert not control.resume()
+    finally:
+        control.set()
+        thread.join(2)
+    release = threading.Event()
+    controller = AppController(lambda _kind, **_kwargs: release.wait(2))
+    assert controller.start("export")
+    try:
+        assert not controller.pause()
+    finally:
+        release.set()
+        assert controller.wait(2)
+
+
+def test_rebuild_uses_settings_folder_and_retains_other_preferences(data_dir, monkeypatch):
+    from feedstock import service, settings
+    from feedstock.app import window
+
+    calls = []
+    app = window.DesktopWindow.__new__(window.DesktopWindow)
+    app.ready = True
+    app.preferences = settings.Settings(language="en", schedule_times=("07:00", "15:00"))
+    app.controller = AppController()
+    app.scope = SimpleNamespace(get=lambda: window._t("全套報表"))
+    new_preferences = settings.Settings(output_dir=str(data_dir / "new reports"), language="en",
+                                        schedule_times=("07:00", "15:00"))
+    monkeypatch.setattr(service, "run_job", lambda kind, **kwargs: calls.append((kind, kwargs)) or service.JobResult("success"))
+    monkeypatch.setattr(window, "_details", lambda prefs, **_kwargs: {"preferences": prefs})
+    assert app._start_job("export", False, preferences=new_preferences, save_preferences=True)
+    assert app.controller.wait(2)
+    assert settings.load() == new_preferences
+    assert calls[0][0] == "export" and calls[0][1]["out_dir"] == data_dir / "new reports"
+    assert not calls[0][1]["cancel"].pausable
+
+
+def test_immediate_resume_and_repause_acknowledges_the_second_pause():
+    import queue
+
+    from feedstock.job_control import JobControl
+
+    events = queue.Queue()
+    control = JobControl(pausable=True, notify=events.put)
+    assert control.pause()
+    thread = threading.Thread(target=control.checkpoint)
+    thread.start()
+    try:
+        assert [events.get(timeout=2), events.get(timeout=2)] == ["pausing", "paused"]
+        # Two fast UI clicks can precede the worker regaining its condition lock.
+        with control._pause_condition:
+            assert control.resume() and control.pause()
+        assert [events.get(timeout=2) for _ in range(3)] == ["resumed", "pausing", "paused"]
+        assert control.paused and control.pause_requested
+    finally:
+        control.set()
+        thread.join(2)
+        assert not thread.is_alive()
+
+
 def test_headless_redirects_missing_console_streams(tmp_path, monkeypatch):
     import sys
 

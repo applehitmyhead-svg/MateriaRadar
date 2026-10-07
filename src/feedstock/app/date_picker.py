@@ -7,6 +7,8 @@ from dataclasses import dataclass
 from datetime import date, timedelta
 from tkinter import ttk
 
+from .theme import BUTTON_HOVER, PRIMARY, PRIMARY_HOVER, WHITE
+
 
 @dataclass(frozen=True)
 class DateBounds:
@@ -48,23 +50,33 @@ class CalendarPopup(tk.Toplevel):
         self.title(tx("選擇日期", "Choose a date"))
         self.resizable(False, False)
         self.transient(parent.winfo_toplevel())
-        body = ttk.Frame(self, padding=14, style="Card.TFrame")
+        self.overrideredirect(True)
+        style = ttk.Style(self)
+        style.configure("Calendar.TButton", padding=(2, 2), font=("Arial", 9))
+        style.configure("Selected.Calendar.TButton", background=PRIMARY, foreground=WHITE)
+        style.map("Selected.Calendar.TButton", background=[("active", PRIMARY_HOVER)],
+                  foreground=[("active", WHITE)])
+        style.map("Calendar.TButton", background=[("active", BUTTON_HOVER)])
+        style.configure("Calendar.TCombobox", padding=1, font=("Arial", 9))
+        body = ttk.Frame(self, padding=8, style="Card.TFrame", relief="solid", borderwidth=1)
         body.pack(fill="both", expand=True)
         head = ttk.Frame(body, style="Card.TFrame")
-        head.pack(fill="x", pady=(0, 10))
-        self.previous = ttk.Button(head, text="‹", width=3, command=lambda: self.shift(-1))
+        head.pack(fill="x", pady=(0, 5))
+        self.previous = ttk.Button(head, text="‹", width=2, style="Calendar.TButton", command=lambda: self.shift(-1))
         self.previous.pack(side="left")
         self.year = tk.StringVar(value=str(self.selected.year))
         self.month = tk.StringVar(value=f"{self.selected.month:02d}")
-        ttk.Label(head, text=tx("年", "Year"), style="Card.TLabel").pack(side="left", padx=(8, 4))
+        ttk.Label(head, text=tx("年", "Year"), style="Card.TLabel", font=("Arial", 8)).pack(side="left", padx=(4, 2))
         self.years = ttk.Combobox(head, textvariable=self.year, width=5, state="readonly",
+                                  style="Calendar.TCombobox", font=("Arial", 9),
                                   values=tuple(str(y) for y in range(bounds.first.year, bounds.last.year + 1)))
         self.years.pack(side="left")
-        ttk.Label(head, text=tx("月", "Month"), style="Card.TLabel").pack(side="left", padx=(8, 4))
-        self.months = ttk.Combobox(head, textvariable=self.month, width=3, state="readonly")
+        ttk.Label(head, text=tx("月", "Month"), style="Card.TLabel", font=("Arial", 8)).pack(side="left", padx=(4, 2))
+        self.months = ttk.Combobox(head, textvariable=self.month, width=3, state="readonly",
+                                   style="Calendar.TCombobox", font=("Arial", 9))
         self.months.pack(side="left")
-        self.next = ttk.Button(head, text="›", width=3, command=lambda: self.shift(1))
-        self.next.pack(side="right", padx=(8, 0))
+        self.next = ttk.Button(head, text="›", width=2, style="Calendar.TButton", command=lambda: self.shift(1))
+        self.next.pack(side="right", padx=(4, 0))
         self.years.bind("<<ComboboxSelected>>", lambda _: self.render())
         self.months.bind("<<ComboboxSelected>>", lambda _: self.render())
         grid = ttk.Frame(body, style="Card.TFrame")
@@ -72,21 +84,30 @@ class CalendarPopup(tk.Toplevel):
         weekdays = tx("一 二 三 四 五 六 日", "Mon Tue Wed Thu Fri Sat Sun").split()
         for col, text in enumerate(weekdays):
             grid.columnconfigure(col, weight=1, uniform="day")
-            ttk.Label(grid, text=text, anchor="center", style="Card.TLabel").grid(row=0, column=col, pady=(0, 5))
+            ttk.Label(grid, text=text, anchor="center", style="Card.TLabel", font=("Arial", 8)).grid(row=0, column=col, pady=(0, 3))
         self.days = []
         for cell in range(42):
-            button = ttk.Button(grid, width=4)
-            button.grid(row=cell // 7 + 1, column=cell % 7, padx=2, pady=2, sticky="ew")
+            button = ttk.Button(grid, width=3, style="Calendar.TButton")
+            button.grid(row=cell // 7 + 1, column=cell % 7, padx=1, pady=1, sticky="ew")
             self.days.append(button)
         ttk.Label(body, text=tx(f"可用資料：{bounds.first} – {bounds.last}",
                                 f"Available: {bounds.first} – {bounds.last}"),
-                  style="Card.TLabel").pack(anchor="w", pady=(10, 0))
+                  style="Card.TLabel", font=("Arial", 8)).pack(anchor="w", pady=(5, 0))
         self.bind("<Escape>", lambda _: self.destroy())
         self.render()
         self.update_idletasks()
-        x, y = parent.winfo_rootx(), parent.winfo_rooty() + parent.winfo_height()
-        x = max(0, min(x, self.winfo_screenwidth() - self.winfo_reqwidth()))
-        y = max(0, min(y, self.winfo_screenheight() - self.winfo_reqheight()))
+        root = parent.winfo_toplevel()
+        left, top, right, bottom = 0, 0, self.winfo_screenwidth(), self.winfo_screenheight()
+        if root.winfo_viewable():
+            left, top = max(left, root.winfo_rootx()), max(top, root.winfo_rooty())
+            right = min(right, root.winfo_rootx() + root.winfo_width())
+            bottom = min(bottom, root.winfo_rooty() + root.winfo_height())
+        width, height = self.winfo_reqwidth(), self.winfo_reqheight()
+        x, y = parent.winfo_rootx(), parent.winfo_rooty() + parent.winfo_height() + 2
+        if y + height > bottom:
+            y = parent.winfo_rooty() - height - 2
+        x = max(left, min(x, right - width))
+        y = max(top, min(y, bottom - height))
         self.geometry(f"+{x}+{y}")
         self.deiconify()
         self.focus_set()
@@ -114,7 +135,7 @@ class CalendarPopup(tk.Toplevel):
             value = date(year, month, day) if day else None
             enabled = value is not None and self.bounds.first <= value <= self.bounds.last
             button.configure(text=str(day) if day else "", state="normal" if enabled else "disabled",
-                             style="Primary.TButton" if value == self.selected else "TButton",
+                             style="Selected.Calendar.TButton" if value == self.selected else "Calendar.TButton",
                              command=lambda d=value: self.pick(d))
 
     def pick(self, day):
@@ -124,16 +145,70 @@ class CalendarPopup(tk.Toplevel):
                 self.destroy()
 
 
+class CalendarSession:
+    """One popup for all fields in an application window, dismissed by outside clicks."""
+
+    def __init__(self, root):
+        self.owner = None
+        self.root = root
+        self.tag = f"FeedstockCalendar{id(root)}"
+        root.bind_class(self.tag, "<ButtonPress-1>", self._outside)
+        root.bind("<Escape>", lambda _: self.close(), add=True)
+
+    def _install(self, widget):
+        # Dismiss BEFORE widget handlers, including tables that return 'break'.
+        # Register again on opening to cover widgets created since the last popup.
+        tags = widget.bindtags()
+        if self.tag not in tags:
+            widget.bindtags((self.tag, *tags))
+        for child in widget.winfo_children():
+            self._install(child)
+
+    def close(self):
+        if self.owner is not None:
+            popup = self.owner.popup
+            self.owner = None
+            if popup is not None and popup.winfo_exists():
+                popup.destroy()
+
+    def _outside(self, event):
+        if self.owner is not None:
+            popup = self.owner.popup
+            if (event.widget is self.owner.button or event.widget is popup
+                    or (popup is not None and str(event.widget).startswith(str(popup) + "."))):
+                return
+            self.close()
+
+    def toggle(self, owner):
+        if self.owner is owner and owner.popup is not None and owner.popup.winfo_exists():
+            self.close()
+            return None
+        self.close()
+        self.owner = owner
+        try:
+            selected = date.fromisoformat(owner.variable.get())
+        except ValueError:
+            selected = owner.bounds.last
+        owner.popup = CalendarPopup(owner, owner.bounds, selected, owner._choose, owner.tx)
+        self._install(self.root)
+        return owner.popup
+
+
 class DateEntry(ttk.Frame):
     def __init__(self, parent, variable, tx, command, *, style="TFrame"):
         super().__init__(parent, style=style)
         self.variable, self.tx, self.command = variable, tx, command
         self.bounds = None
         self.popup = None
-        self.entry = ttk.Entry(self, textvariable=variable, width=11)
+        root = self.winfo_toplevel()
+        if not hasattr(root, "feedstock_calendars"):
+            root.feedstock_calendars = CalendarSession(root)
+        self.calendars = root.feedstock_calendars
+        ttk.Style(self).configure("Date.TButton", padding=(3, 4), font=("Arial", 10))
+        self.entry = ttk.Entry(self, textvariable=variable, width=10, font=("Arial", 9))
         self.entry.pack(side="left", fill="x", expand=True)
         self.entry.bind("<Return>", lambda _: command())
-        self.button = ttk.Button(self, text="▦", width=3, command=self.open, cursor="hand2")
+        self.button = ttk.Button(self, text="▦", width=2, command=self.open, cursor="hand2", style="Date.TButton")
         self.button.pack(side="left", padx=(2, 0))
         self.set_bounds(None)
         self.bind("<Destroy>", self._destroy, add=True)
@@ -149,15 +224,7 @@ class DateEntry(ttk.Frame):
     def open(self):
         if not self.bounds:
             return None
-        if self.popup and self.popup.winfo_exists():
-            self.popup.lift()
-            return self.popup
-        try:
-            selected = date.fromisoformat(self.variable.get())
-        except ValueError:
-            selected = self.bounds.last
-        self.popup = CalendarPopup(self, self.bounds, selected, self._choose, self.tx)
-        return self.popup
+        return self.calendars.toggle(self)
 
     def _choose(self, value):
         self.variable.set(value)
@@ -165,4 +232,4 @@ class DateEntry(ttk.Frame):
 
     def _destroy(self, event):
         if event.widget is self and self.popup and self.popup.winfo_exists():
-            self.popup.destroy()
+            self.calendars.close()

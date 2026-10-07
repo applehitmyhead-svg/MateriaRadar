@@ -2,7 +2,7 @@ English | [繁體中文](README.zh-TW.md)
 
 # MateriaRadar · 原料海巡雷達
 
-Current local version: **0.3.14**. This update has not been pushed to GitHub.
+Current local version: **0.3.15**. This update has not been pushed to GitHub.
 
 A local-first price pipeline for petrochemicals, oleochemicals, and the commodity and
 customs data around them. Adapters fetch free public sources on a schedule, everything
@@ -15,11 +15,11 @@ free government and exchange channels instead.
 
 ## Desktop edition
 
-The local 0.3.14 update lists all qualifying industry gainers, decliners and unchanged prices. Commodity details use fixed-size tab buttons; both chart pages offer calendars bounded by actual available history. The source audit removes seven obsolete or unreliable entries from everyday lookup while preserving their history. See the [0.3.14 local delivery record](docs/development/release-0.3.14.md) and [source audit](docs/development/source-audit-2026-10-07.md).
+The local 0.3.15 update computes previous complete week/month averages from actual comparable quotes and shows each date range. Both chart pages use one compact calendar that toggles and dismisses on outside clicks. Updates can pause and resume the remaining requests; Excel rebuilding is now below the output-folder setting. The source page is renamed Source management. See the [dashboard guide](docs/development/market-dashboard-guide.md). The previous [0.3.14 local delivery](docs/development/release-0.3.14.md) and [source audit](docs/development/source-audit-2026-10-07.md) remain available.
 
-The previously published private [v0.3.13 release](https://github.com/applehitmyhead-svg/MateriaRadar/releases/tag/v0.3.13) is available to authorized GitHub collaborators. Version 0.3.14 is a local delivery only. The Python package, CLI, data directory and scheduler identifiers remain feedstock for upgrade compatibility.
+The previously published private [v0.3.13 release](https://github.com/applehitmyhead-svg/MateriaRadar/releases/tag/v0.3.13) is available to authorized GitHub collaborators. Versions 0.3.14 and 0.3.15 are local deliveries only. The Python package, CLI, data directory and scheduler identifiers remain feedstock for upgrade compatibility.
 
-The Windows installer rebuilt on 2026-09-30 includes daily, weekly and monthly overview buttons, daily movers limited to quotes no older than three calendar days, and monthly movers limited to the past calendar month. The delivery record links the exact rebuild source commit.
+The overview retains three daily/weekly/monthly buttons. Daily quotes must be no older than three calendar days. Weekly averages cover the previous Monday–Friday week; monthly averages cover the previous calendar month. Changes compare the matching preceding period, without filling missing dates or mixing units.
 
 Feedstock 0.3.0 for Windows and Mac includes an English / Traditional Chinese price dashboard, native-unit quotes, favorites, and comparisons of up to four series. It ships complete price history and creates seven industry workbooks plus a cross-industry summary. End users do not need Python or Excel macros.
 

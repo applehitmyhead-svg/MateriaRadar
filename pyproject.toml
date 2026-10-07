@@ -1,6 +1,6 @@
 [project]
 name = "feedstock"
-version = "0.3.14"
+version = "0.3.15"
 description = "Local-first commodity and petrochemical price ingestion pipeline"
 readme = "README.md"
 authors = [

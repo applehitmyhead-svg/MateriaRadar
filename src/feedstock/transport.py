@@ -151,7 +151,8 @@ class Transport:
               last_modified: str | None = None, deadline: float | None = None,
               cancel: Callable[[], bool] | None = None,
               activity: Callable[[FetchActivity], None] | None = None,
-              attempt_timeout: float | None = None, max_attempts: int | None = None
+              attempt_timeout: float | None = None, max_attempts: int | None = None,
+              checkpoint: Callable[[], float] | None = None
               ) -> tuple[Response | None, list[Attempt]]:
         """Fetch with retries. Returns (response, attempts).
 
@@ -165,7 +166,16 @@ class Transport:
             raise ConfigError("HTTP attempt budget must be positive")
         host = urllib.request.urlparse(request.url).hostname or ""
         delay = 1.0
+
+        def pause_between_attempts():
+            nonlocal deadline
+            elapsed = checkpoint() if checkpoint is not None else 0.0
+            if deadline is not None:
+                deadline += elapsed
+            return elapsed
+
         for n in range(1, limit + 1):
+            pause_between_attempts()
             self._check_work(cancel, deadline)
             def report(stage, attempt=n):
                 if activity is not None:
@@ -178,7 +188,7 @@ class Transport:
                 if limit == 1:
                     raise FetchError("來源仍在限流等待，稍後重試。", kind="http_429", retryable=True)
                 report("重試等待")
-                self._pause(wait, cancel, deadline)
+                self._pause(wait, cancel, deadline, checkpoint=pause_between_attempts if checkpoint else None)
             report("連線中")
             started = clock.now()
             try:
@@ -207,7 +217,8 @@ class Transport:
                         retryable=retryable,
                     ) from None
                 report("重試等待")
-                self._pause(min(wait + random.uniform(0, 0.3), 30.0), cancel, deadline)
+                self._pause(min(wait + random.uniform(0, 0.3), 30.0), cancel, deadline,
+                            checkpoint=pause_between_attempts if checkpoint else None)
                 delay = min(delay * 2, 30.0)
             except (urllib.error.URLError, TimeoutError, OSError) as exc:
                 finished = clock.now()
@@ -220,7 +231,8 @@ class Transport:
                 if n == limit:
                     raise FetchError(f"{request.url}: {exc}", kind=kind, retryable=True) from None
                 report("重試等待")
-                self._pause(min(delay + random.uniform(0, 0.3), 30.0), cancel, deadline)
+                self._pause(min(delay + random.uniform(0, 0.3), 30.0), cancel, deadline,
+                            checkpoint=pause_between_attempts if checkpoint else None)
                 delay = min(delay * 2, 30.0)
             else:
                 finished = clock.now()
@@ -244,11 +256,17 @@ class Transport:
                              kind="source_timeout", retryable=True)
 
     @classmethod
-    def _pause(cls, seconds, cancel, deadline) -> None:
+    def _pause(cls, seconds, cancel, deadline, *, checkpoint=None) -> None:
         stop = time.monotonic() + seconds
-        while (remaining := stop - time.monotonic()) > 0:
+        while stop > time.monotonic():
+            if checkpoint is not None:
+                elapsed = checkpoint()
+                if deadline is not None:
+                    deadline += elapsed
             cls._check_work(cancel, deadline)
-            time.sleep(min(0.25, remaining))
+            # Server cooldown is wall time: a long pause may already satisfy it.
+            if (remaining := stop - time.monotonic()) > 0:
+                time.sleep(min(0.25, remaining))
         cls._check_work(cancel, deadline)
 
     @staticmethod

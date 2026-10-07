@@ -103,6 +103,8 @@ def _export_targets(conn, targets, *, window_days, monthly, emit, cancel) -> Job
     result = JobResult("success")
     data = MarketData(conn)
     for scope, target in targets:
+        if checkpoint := getattr(cancel, "checkpoint", None):
+            checkpoint()
         if cancel and cancel.is_set():
             result.status = "cancelled"
             break
@@ -165,6 +167,8 @@ def run_job(kind: str, *, catalog: str | None = None, out_dir: Path | None = Non
         # Initialisation and migration are also writers. A read-only export can release
         # this lock once initialisation finishes; its SQLite transaction is a snapshot.
         with IngestLock():
+            if checkpoint := getattr(cancel, "checkpoint", None):
+                checkpoint()
             seed.ensure_database(cancel=cancel, emit=emit)
             if cancel and cancel.is_set():
                 return JobResult("cancelled")
@@ -176,7 +180,7 @@ def run_job(kind: str, *, catalog: str | None = None, out_dir: Path | None = Non
                     selection = refresh_policy.plan(cfg, catalog, full=not daily)
                     specs = selection.specs
                     emit(f"更新範圍：可用 {selection.total} 項，檢查 {len(specs)} 項，略過剛已成功檢查的 {selection.fresh} 項。")
-                    emit(f"開始更新 {len(specs)} 個序列（{'日常更新' if daily else '完整檢查所有來源'}）")
+                    emit(f"開始更新 {len(specs)} 個序列（{'日常更新' if daily else '完整更新'}）")
 
                     def progress(done, total, outcome):
                         if outcome.status == "deferred":
@@ -187,11 +191,12 @@ def run_job(kind: str, *, catalog: str | None = None, out_dir: Path | None = Non
 
                     if specs:
                         emit("先完成第一輪，等待較久的來源會排到最後重試。")
+                        control = {"checkpoint": checkpoint} if checkpoint else {}
                         outcome = make_engine(conn, cfg).ingest(
                             specs, progress=progress, cancel=cancel.is_set if cancel else None,
                             activity=lambda state: emit(state.message()),
                             retry_slow=True,
-                            trigger="scheduler" if scheduled else "cli")
+                            trigger="scheduler" if scheduled else "cli", **control)
                     else:
                         emit("來源尚未到檢查時間；沿用既有價格重建報表。")
                         outcome = RunOutcome(0, "ok")

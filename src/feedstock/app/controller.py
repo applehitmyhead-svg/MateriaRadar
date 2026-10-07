@@ -12,6 +12,8 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
+from ..job_control import JobControl
+
 Operation = Callable[[threading.Event, Callable[[str], None]], Any]
 
 
@@ -36,7 +38,7 @@ class AppController:
         self._events: queue.Queue[AppEvent] = queue.Queue()
         self._guard = threading.Lock()
         self._thread: threading.Thread | None = None
-        self._cancel: threading.Event | None = None
+        self._cancel: JobControl | None = None
         self._busy = False
         self._cancellable = False
 
@@ -45,13 +47,15 @@ class AppController:
         with self._guard:
             return self._busy
 
-    def submit(self, name: str, operation: Operation, *, cancellable: bool = True) -> bool:
+    def submit(self, name: str, operation: Operation, *, cancellable: bool = True,
+               pausable: bool = False) -> bool:
         with self._guard:
             if self._busy:
                 return False
             self._busy = True
             self._cancellable = cancellable
-            cancel = threading.Event()
+            cancel = JobControl(pausable=pausable and cancellable,
+                                notify=lambda state: self._events.put(AppEvent(state, name)))
             self._cancel = cancel
             thread = threading.Thread(target=self._work, args=(name, operation, cancel),
                                       name=f"feedstock-{name}", daemon=False)
@@ -79,7 +83,7 @@ class AppController:
                 runner = run_job
             return runner(kind, cancel=cancel, emit=emit, **kwargs)
 
-        return self.submit(kind, operation)
+        return self.submit(kind, operation, pausable=kind == "refresh")
 
     def _work(self, name: str, operation: Operation, cancel: threading.Event) -> None:
         handle = None
@@ -124,6 +128,19 @@ class AppController:
                 return False
             self._cancel.set()
             return True
+
+    @property
+    def pause_requested(self) -> bool:
+        with self._guard:
+            return bool(self._cancel and self._cancel.pause_requested)
+
+    def pause(self) -> bool:
+        with self._guard:
+            return bool(self._busy and self._cancel and self._cancel.pause())
+
+    def resume(self) -> bool:
+        with self._guard:
+            return bool(self._busy and self._cancel and self._cancel.resume())
 
     def poll(self, limit: int = 250) -> list[AppEvent]:
         events: list[AppEvent] = []

@@ -12,7 +12,7 @@ from decimal import Decimal
 from tkinter import font as tkfont
 from tkinter import messagebox, simpledialog, ttk
 
-from .. import catalogs, db, market, market_settings, paths
+from .. import catalogs, db, market, market_periods, market_settings, paths
 from .date_picker import DateBounds, DateEntry
 from .i18n import tr
 from .market_views import ComparisonPicker, Rankings, display_unit, series_label, star_images
@@ -108,7 +108,7 @@ class Dashboard(ttk.Frame):
                             ("search", "商品查詢", "Find commodities"),
                             ("compare", "走勢比較", "Compare trends"),
                             ("reports", "Excel 報表", "Excel reports"),
-                            ("sources", "來源與排程", "Sources & schedule")):
+                            ("sources", "來源管理", "Source management")):
             b = tk.Button(self.nav, text=self.tx(zh, en), command=lambda k=key: self.show(k),
                           background=NAVY, foreground="#DDE7ED", activebackground=PRIMARY,
                           activeforeground=WHITE, anchor="w", padx=19, pady=15,
@@ -145,6 +145,8 @@ class Dashboard(ttk.Frame):
         return en if self.language == "en" else zh
 
     def show(self, page: str) -> None:
+        if hasattr(self.winfo_toplevel(), "feedstock_calendars"):
+            self.winfo_toplevel().feedstock_calendars.close()
         self.current_page = page
         for frame in self.pages.values():
             frame.pack_forget()
@@ -284,14 +286,16 @@ class Dashboard(ttk.Frame):
         custom = ttk.Frame(trend, style="Card.TFrame")
         custom.pack(fill="x", pady=(4, 2))
         self.detail_dates = []
-        custom.columnconfigure(1, weight=1)
-        for row, (var, zh, en) in enumerate(((self.detail_start, "開始", "From"),
+        for col, (var, zh, en) in enumerate(((self.detail_start, "開始", "From"),
                                             (self.detail_end, "結束", "To"))):
-            ttk.Label(custom, text=self.tx(zh, en), style="Card.TLabel").grid(row=row, column=0, padx=(0, 6))
-            picker = DateEntry(custom, var, self.tx, self._select, style="Card.TFrame")
-            picker.grid(row=row, column=1, sticky="ew", pady=2)
+            custom.columnconfigure(col, weight=1, uniform="detail-dates")
+            group = ttk.Frame(custom, style="Card.TFrame")
+            group.grid(row=0, column=col, sticky="ew", padx=(0, 6 if col == 0 else 0))
+            ttk.Label(group, text=self.tx(zh, en), style="Card.TLabel").pack(anchor="w")
+            picker = DateEntry(group, var, self.tx, self._select, style="Card.TFrame")
+            picker.pack(fill="x", pady=2)
             self.detail_dates.append(picker)
-        ttk.Button(custom, text=self.tx("套用", "Apply"), command=self._select).grid(row=2, column=1, sticky="e", pady=(4, 0))
+        ttk.Button(custom, text=self.tx("套用", "Apply"), command=self._select).grid(row=1, column=1, sticky="e", pady=(4, 0))
         self.detail_plot = ttk.Frame(trend, style="Card.TFrame", height=210)
         self.detail_plot.pack(fill="both", expand=True, pady=5)
         self.detail_plot.pack_propagate(False)
@@ -389,11 +393,9 @@ class Dashboard(ttk.Frame):
         page = self.pages["sources"]
         row = ttk.Frame(page)
         row.pack(fill="x")
-        ttk.Label(row, text=self.tx("來源與排程", "Sources & schedule"), style="PageTitle.TLabel").pack(side="left")
-        ttk.Button(row, text=self.tx("排程設定", "Schedule settings"), command=self.owner._schedule_dialog).pack(side="right")
-        ttk.Button(row, text=self.tx("完整檢查所有來源", "Check every source"), command=self.check_all).pack(side="right", padx=8)
-        ttk.Label(page, text=self.tx("日價成功檢查後一小時內略過；旬、週、月、季價為 24 小時。失敗來源可再次重試，完整檢查可略過時間限制。",
-                  "Successful daily checks are reused for one hour; other frequencies for 24 hours. Failed sources can retry. Check every source bypasses these intervals."),
+        ttk.Label(row, text=self.tx("來源管理", "Source management"), style="PageTitle.TLabel").pack(side="left")
+        ttk.Label(page, text=self.tx("管理資料來源、查看抓取狀態及設定金鑰；更新價格請到「Excel 報表」，排程請到設定。",
+                  "Manage sources, fetch status and API keys. Update prices in Excel reports; configure automatic updates in Settings."),
                   style="Muted.TLabel", wraplength=980).pack(anchor="w", pady=14)
         source_table = ttk.Frame(page)
         source_table.pack(fill="both", expand=True)
@@ -434,7 +436,8 @@ class Dashboard(ttk.Frame):
             with closing(db.connect(readonly=True)) as conn:
                 conn.execute("BEGIN")
                 data = market.MarketData(conn)
-                return data.quotes(), data.snapshot_id, data.source_health, data.history_bounds()
+                quotes = data.quotes()
+                return quotes, data.snapshot_id, data.source_health, data.history_bounds(), data.period_averages(quotes)
         self._work("quotes", generation, work)
 
     def _work(self, kind, generation, operation):
@@ -463,11 +466,11 @@ class Dashboard(ttk.Frame):
                     self._empty_plot(container, message)
                 continue
             if kind == "quotes":
-                self.quotes, self.snapshot_id, self.source_health, self.history_limits = value
+                self.quotes, self.snapshot_id, self.source_health, self.history_limits, averages = value
                 self.by_key = {q.series.key: q for q in self.quotes}
                 self._fill_filters()
                 self._filter()
-                self.rankings.update_quotes(self.quotes)
+                self.rankings.update_quotes(self.quotes, averages)
                 self.compare_picker.update_quotes(self.quotes, self.selected, self.prefs.favorites)
                 if self.selected:
                     self._draw_comparison()
@@ -1194,26 +1197,32 @@ class Dashboard(ttk.Frame):
             )
         if tuple(self.rankings.primary_frequencies) != ("daily", "W", "M"):
             raise ValueError("Overview must expose only daily, weekly and monthly frequencies")
-        self.rankings.primary_frequencies["M"].invoke()
-        if self.rankings.tables[0].get_children():
-            raise ValueError("Monthly ranking included daily quotes")
-        monthly = []
-        for n, (day, value) in enumerate(((today_iso, "110"), (today_iso, "90"), ("2000-01-01", "200"), ("2000-01-01", "10"))):
-            key = f"smoke.monthly.{n}"
-            monthly.append(replace(quotes[0], series=replace(quotes[0].series, key=key, frequency="M"),
-                                   latest=replace(quotes[0].latest, key=key, day=day, value=Decimal(value),
-                                                  frequency="M", confirmed_on=today_iso),
-                                   previous=replace(quotes[0].previous, key=key, day="1999-12-01", frequency="M")))
-        self.rankings.update_quotes(quotes + monthly)
-        if (self.rankings.tables[0].get_children() != (monthly[0].series.key,)
-                or self.rankings.tables[1].get_children() != (monthly[1].series.key,)
-                or tuple(map(len, self.rankings.groups["petrochem"])) != (1, 1, 0)
-                or self.tx("近一個月", "Past month") not in self.rankings.heading.get()):
-            raise ValueError("Monthly rankings must exclude old quotes despite a recent confirmation")
-        self.rankings.choose("inorganic")
-        if self.rankings.empty_notes[0].get() != self.tx("本期間沒有上漲報價。", "No gainers in this period."):
-            raise ValueError("Empty monthly rankings must explain the one-month period")
-        self.rankings.choose("petrochem")
+        for frequency in ("W", "M"):
+            current, previous = market_periods.completed_periods(frequency, today)
+            period_quotes, histories = [], {}
+            for n, value in enumerate(("110", "90", "100")):
+                key = f"smoke.average.{frequency}.{n}"
+                period_quotes.append(replace(quotes[0], series=replace(quotes[0].series, key=key)))
+                histories[key] = [replace(quotes[0].latest, key=key, day=current.first.isoformat(),
+                                           value=Decimal(value), confirmed_on=None)]
+                if n < 2:
+                    histories[key].append(replace(quotes[0].previous, key=key, day=previous.first.isoformat(),
+                                                   value=Decimal(100), confirmed_on=None))
+            averages = market_periods.average_quotes(period_quotes, histories, frequency, today)
+            self.rankings.update_quotes(quotes, {frequency: averages})
+            self.rankings.primary_frequencies[frequency].invoke()
+            table = self.rankings.tables[0]
+            if (table.get_children() != (period_quotes[0].series.key,)
+                    or self.rankings.tables[1].get_children() != (period_quotes[1].series.key,)
+                    or tuple(map(len, self.rankings.groups["petrochem"])) != (1, 1, 1)
+                    or table.item(period_quotes[0].series.key, "values")[-1] != current.label
+                    or table.heading("price", "text") != self.tx("平均價", "Average price")
+                    or self.rankings.tables[2].item(period_quotes[2].series.key, "values")[2] != "—"):
+                raise ValueError("Previous-period averages must use daily history, show ranges and retain missing comparisons")
+            self.rankings.choose("inorganic")
+            if self.rankings.empty_notes[0].get() != self.tx("本期間沒有上漲報價。", "No gainers in this period."):
+                raise ValueError("Empty period rankings must explain the absence of quotes")
+            self.rankings.choose("petrochem")
         self.rankings.update_quotes(quotes)
         self.rankings.primary_frequencies["daily"].invoke()
         stale_day = (market.daily_ranking_cutoff(today) - timedelta(days=1)).isoformat()
@@ -1225,16 +1234,6 @@ class Dashboard(ttk.Frame):
         if ("smoke.stale.daily" in self.rankings.tables[0].get_children()
                 or self.tx("近三天", "Past three days") not in self.rankings.heading.get()):
             raise ValueError("Daily rankings must exclude quotes older than three days")
-        periodic = [replace(quotes[0], series=replace(quotes[0].series, key=f"smoke.{f}", frequency=f),
-                            latest=replace(quotes[0].latest, key=f"smoke.{f}", frequency=f),
-                            previous=replace(quotes[0].previous, key=f"smoke.{f}", frequency=f))
-                    for f in ("I", "W", "Q")]
-        self.rankings.update_quotes(quotes + periodic)
-        self.rankings.primary_frequencies["W"].invoke()
-        if (self.rankings.frequency.get() != "W"
-                or self.rankings.tables[0].get_children() != ("smoke.W",)):
-            raise ValueError("Weekly rankings must be directly available without ten-day or quarterly options")
-        self.rankings.primary_frequencies["daily"].invoke()
         self.rankings.update_quotes(quotes)
         all_industries = []
         for industry in market.INDUSTRY_ORDER:
@@ -1318,6 +1317,9 @@ class Dashboard(ttk.Frame):
             self.update_idletasks()
             if tab_sizes != [(b.winfo_width(), b.winfo_height()) for b in self.detail_tab_buttons.values()]:
                 raise ValueError("Detail tab buttons changed dimensions when selected")
+        if (self.detail_dates[0].winfo_rooty() != self.detail_dates[1].winfo_rooty()
+                or any(field.winfo_width() < field.winfo_reqwidth() for field in self.detail_dates)):
+            raise ValueError("Detail date entries must be fully visible on one row")
         for field in self.detail_dates:
             popup = field.open()
             if popup is None or popup.bounds != DateBounds(date.fromisoformat(previous_iso), today):
@@ -1325,7 +1327,20 @@ class Dashboard(ttk.Frame):
             allowed = [b for b in popup.days if not b.instate(("disabled",))]
             if not allowed:
                 raise ValueError("A calendar with history must offer selectable dates")
+            self.update_idletasks()
+            if popup.winfo_width() >= 310 or popup.winfo_height() >= 275:
+                raise ValueError("Calendars must use compact controls")
             popup.destroy()
+        first = self.detail_dates[0].open()
+        if self.detail_dates[0].open() is not None or first.winfo_exists():
+            raise ValueError("Second calendar click must dismiss the popup")
+        first = self.detail_dates[0].open()
+        second = self.detail_dates[1].open()
+        if first.winfo_exists() or not second.winfo_exists():
+            raise ValueError("Only one calendar may be open")
+        self.winfo_toplevel().event_generate("<ButtonPress-1>", x=10, y=10)
+        if second.winfo_exists():
+            raise ValueError("Outside clicks must dismiss calendars")
         from types import SimpleNamespace
         bounds = self.table.bbox(quotes[0].series.key, "#0")
         if not bounds:
@@ -1464,8 +1479,9 @@ class Dashboard(ttk.Frame):
                              f"axes={axes_bounds}/{axes.get_position().bounds}, "
                              f"tooltip={tuple(first_size)}/{tuple(other_size)}")
         return ["search", "sorting", "quote-details", "four-series-chart", "TkAgg",
-                "industry-rankings", "recent-monthly-rankings", "simplified-quote-frequencies", "due-update-action", "full-update-action",
+                "industry-rankings", "completed-period-averages", "simplified-quote-frequencies", "due-update-action", "full-update-action",
                 "single-click-favorite", "comparison-picker", "individual-removal", "expanded-chart", "independent-chart-queries",
                 "large-remove-button", "large-tick-checkboxes", "sidebar-settings", "clean-page-headings",
                 "stable-chart-hover", "concise-price-copy", "chart-corner-expand", "high-contrast-buttons",
-                "unlimited-industry-rankings", "unchanged-quotes", "stable-detail-tabs", "bounded-calendars"]
+                "unlimited-industry-rankings", "unchanged-quotes", "stable-detail-tabs", "bounded-calendars",
+                "compact-single-calendar", "same-row-detail-dates", "source-management"]

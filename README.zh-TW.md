@@ -2,7 +2,7 @@
 
 # 原料海巡雷達（MateriaRadar）
 
-目前本機版本：**0.3.14**。本次尚未推送 GitHub。
+目前本機版本：**0.3.15**。本次尚未推送 GitHub。
 
 一套 local-first 的價格抓取管線，涵蓋石化、油脂化工，以及周邊的大宗商品與海關統計數字。各來源
 adapter 定時抓取免費公開資料，全部落地到一個雙時態（bitemporal）的 SQLite 資料庫；`feedstock why`
@@ -13,11 +13,11 @@ adapter 定時抓取免費公開資料，全部落地到一個雙時態（bitemp
 
 ## 桌面版
 
-0.3.14 本機更新取消七產業榜單十筆上限，並列上漲、下跌及持平；商品詳情切換按鈕固定大小，查詢與比較均有依實際資料上下限限制的年月日日曆。來源審核將七個過時或不可靠項目退出日常清單，歷史資料保留。詳見 [0.3.14 本機交付紀錄](docs/development/release-0.3.14.md)及[來源審核](docs/development/source-audit-2026-10-07.md)。
+0.3.15 本機更新自動計算上一個完整週／月的平均價，顯示日期區間並比較前期。日曆縮小、同時只開一個，可再次點擊或點空白處收回；商品起訖欄位並排。新增更新任務暫停／繼續，「重建 Excel」移至設定的輸出資料夾下方，來源頁改名「來源管理」。操作見[儀表板指南](docs/development/market-dashboard-guide.md)；前版[0.3.14 本機交付紀錄](docs/development/release-0.3.14.md)與[來源審核](docs/development/source-audit-2026-10-07.md)保留。
 
-先前發布的私人 [v0.3.13 下載頁](https://github.com/applehitmyhead-svg/MateriaRadar/releases/tag/v0.3.13)供授權 GitHub 協作者使用，尚未發布 0.3.14。核心套件、CLI、資料庫與排程識別沿用 feedstock，以保留升級相容性。
+先前發布的私人 [v0.3.13 下載頁](https://github.com/applehitmyhead-svg/MateriaRadar/releases/tag/v0.3.13)供授權 GitHub 協作者使用；0.3.14／0.3.15 僅本機交付。核心套件、CLI、資料庫與排程識別沿用 feedstock，以保留升級相容性。
 
-Windows 安裝檔已於 2026-09-30 重建，包含市場總覽日／週／月三個按鈕、日報價漲跌榜三個日曆日限制及月報價漲跌榜一個日曆月限制；實際重建來源提交見交付紀錄。
+市場總覽只留日／週／月三個按鈕。日報價限定近三個日曆日；週均價使用上週一至週五，月均價使用上一個曆月，漲跌比較再前一期，不補缺價日或混合單位。
 
 Windows／Mac 桌面版 0.3.0 提供繁中／英文查價儀表板、原始單位報價、收藏及最多四項商品比較，內附完整價格歷史。每次全套重建產生七本產業明細與一份跨產業總表，一般使用者不需安裝 Python 或啟用 Excel 巨集。
 

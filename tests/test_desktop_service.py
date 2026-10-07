@@ -275,6 +275,52 @@ def test_cancelled_ingest_keeps_committed_work_without_export(data_dir, monkeypa
         assert conn.execute("SELECT value FROM schema_meta WHERE key='finished_work'").fetchone()[0] == "retained"
 
 
+def test_desktop_pause_reaches_same_ingest_and_cancellation_preserves_completed_data(data_dir, monkeypatch):
+    from feedstock.app.controller import AppController
+
+    first = threading.Event()
+    reach_checkpoint = threading.Event()
+    spec = SimpleNamespace(key="cn.test", active=True, frequency="B", source="test", adapter_config={})
+    monkeypatch.setattr(config, "load", lambda: SimpleNamespace(series=[spec]))
+
+    class FakeEngine:
+        def __init__(self, conn):
+            self.conn = conn
+
+        def ingest(self, specs, *, checkpoint, cancel, **_kwargs):
+            self.conn.execute("INSERT INTO schema_meta VALUES('completed_source','retained')")
+            first.set()
+            assert reach_checkpoint.wait(2)
+            assert checkpoint.__self__ is cancel.__self__
+            assert not self.conn.in_transaction
+            checkpoint()
+            assert cancel()
+            return RunOutcome(1, "partial", cancelled=True)
+
+    monkeypatch.setattr(service, "make_engine", lambda conn, cfg: FakeEngine(conn))
+    monkeypatch.setattr(service, "export_books", lambda *args, **kwargs: pytest.fail("cancel must skip export"))
+    controller = AppController(service.run_job)
+    assert controller.start("refresh", out_dir=data_dir / "reports")
+    try:
+        assert first.wait(2)
+        assert controller.pause()
+        reach_checkpoint.set()
+        for _ in range(20):
+            event = controller._events.get(timeout=2)
+            if event.kind == "paused":
+                break
+        assert event.kind == "paused" and controller.busy
+        assert controller.cancel() and controller.wait(2)
+        final = controller.poll()[-1]
+        assert final.kind == "finished" and final.value.status == "cancelled"
+        with closing(db.connect(readonly=True)) as conn:
+            assert conn.execute("SELECT value FROM schema_meta WHERE key='completed_source'").fetchone()[0] == "retained"
+    finally:
+        reach_checkpoint.set()
+        controller.cancel()
+        assert controller.wait(2)
+
+
 def test_busy_job_does_not_initialize_or_export(data_dir, monkeypatch):
     monkeypatch.setattr(seed, "ensure_database", lambda **kwargs: pytest.fail("busy job must not write"))
     with IngestLock():

@@ -480,6 +480,18 @@ class MarketData:
         return [self.quote(k) for k in self.series
                 if self.series[k].active and k in self.configured_keys]
 
+    def period_averages(self, quotes: list[Quote] | None = None) -> dict:
+        """Both completed-period views from one real-history window and snapshot."""
+        from .market_periods import average_quotes, completed_periods
+
+        quotes = self.quotes() if quotes is None else quotes
+        periods = [p for frequency in ("W", "M") for p in completed_periods(frequency, self.today)]
+        first, last = min(p.first for p in periods).isoformat(), max(p.last for p in periods).isoformat()
+        histories = {q.series.key: self.history(q.series.key, first, last) for q in quotes
+                     if q.series.active and q.state not in {"disabled", "key_required"}
+                     and not _is_exchange_rate(q.series.key)}
+        return {frequency: average_quotes(quotes, histories, frequency, self.today) for frequency in ("W", "M")}
+
     def at(self, key: str, day: str) -> Point | None:
         """Exact catalog date, with approved source precedence and its original unit."""
         start = day[:7] + "-01"
