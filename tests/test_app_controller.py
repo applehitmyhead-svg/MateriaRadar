@@ -58,6 +58,19 @@ def test_worker_exception_reports_error_and_allows_next_job():
     assert events[-1].value == 42
 
 
+def test_worker_progress_is_queued_between_start_and_completion():
+    controller = AppController()
+
+    def worker(_cancel, _emit):
+        controller.report_progress("refresh", 4, 20)
+        return "done"
+
+    assert controller.submit("refresh", worker) and controller.wait(2)
+    events = controller.poll()
+    assert [event.kind for event in events] == ["started", "progress", "finished"]
+    assert (events[1].name, events[1].value) == ("refresh", (4, 20))
+
+
 def test_non_cancellable_settings_task_is_not_interrupted():
     release = threading.Event()
     controller = AppController()

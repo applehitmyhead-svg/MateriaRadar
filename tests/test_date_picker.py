@@ -45,14 +45,14 @@ def test_popup_disables_outside_days_and_months_and_allows_leap_day(root):
     bounds = DateBounds(date(2024, 2, 29), date(2026, 9, 10))
     popup = CalendarPopup(root, bounds, bounds.first, selected.append, lambda zh, en: en)
     assert tuple(popup.years["values"]) == ("2024", "2025", "2026")
-    assert popup.previous.instate(("disabled",))
+    assert str(popup.previous.cget("state")) == "disabled"
     assert [b.cget("text") for b in popup.days if not b.instate(("disabled",))] == ["29"]
     popup.shift(-1)
     assert popup.month.get() == "02"
     popup.year.set("2026")
     popup.month.set("12")
     popup.render()
-    assert popup.month.get() == "09" and popup.next.instate(("disabled",))
+    assert popup.month.get() == "09" and str(popup.next.cget("state")) == "disabled"
     assert [b.cget("text") for b in popup.days if not b.instate(("disabled",))] == [str(d) for d in range(1, 11)]
     popup.pick(bounds.last + timedelta(days=1))
     assert selected == [] and popup.winfo_exists()
@@ -66,7 +66,7 @@ def test_popup_disables_outside_days_and_months_and_allows_leap_day(root):
 def test_date_entry_is_disabled_without_history_and_respects_changed_selection(root):
     value, changes = tk.StringVar(root, "2027-01-01"), []
     field = DateEntry(root, value, lambda zh, en: en, lambda: changes.append(value.get()))
-    assert field.button.instate(("disabled",)) and field.entry.instate(("disabled",))
+    assert str(field.button.cget("state")) == "disabled" and field.entry.instate(("disabled",))
     assert field.open() is None
     bounds = DateBounds(date(2026, 9, 3), date(2026, 9, 7))
     field.set_bounds(bounds)
@@ -76,7 +76,7 @@ def test_date_entry_is_disabled_without_history_and_respects_changed_selection(r
     assert value.get() == "2026-09-03" and changes == ["2026-09-03"]
     field.open()
     field.set_bounds(None)
-    assert not field.popup.winfo_exists() and field.button.instate(("disabled",))
+    assert not field.popup.winfo_exists() and str(field.button.cget("state")) == "disabled"
     field.destroy()
 
 
@@ -123,4 +123,41 @@ def test_one_compact_calendar_toggles_and_dismisses_on_outside_click(root):
         outside.destroy()
         for field in fields:
             field.destroy()
+        root.withdraw()
+
+
+def test_automatic_date_input_debounces_and_calendar_applies_without_a_button(root):
+    root.deiconify()
+    value, changes = tk.StringVar(root, "2026-09-03"), []
+    field = DateEntry(root, value, lambda zh, en: en, lambda: changes.append(value.get()), auto_apply=True)
+    field.pack()
+    field.set_bounds(DateBounds(date(2026, 9, 1), date(2026, 9, 30)))
+    root.update()
+    field.entry.focus_force()
+    root.update()
+    try:
+        field.entry.event_generate("<FocusOut>")
+        assert changes == []  # Just moving focus cannot turn a preset into custom dates.
+        for text in ("2026-09-0", "2026-09-07", "2026-09-08"):
+            value.set(text)
+            field.entry.event_generate("<KeyRelease>", keysym="8")
+        assert changes == []
+        done = tk.BooleanVar(root)
+        root.after(550, lambda: done.set(True))
+        root.wait_variable(done)
+        assert changes == ["2026-09-08"]
+        # Invalid/future dates cannot refresh the chart.
+        for text in ("2026-09-", "2026-02-30", "2026-10-01", "20260908"):
+            value.set(text)
+            field.entry.event_generate("<KeyRelease>", keysym="8")
+            field.entry.event_generate("<FocusOut>")
+        assert changes == ["2026-09-08"] and field.entry.instate(("invalid",))
+        value.set("2026-09-08")
+        popup = field.open()
+        popup.pick(date(2026, 9, 12))
+        assert changes[-1] == "2026-09-12" and not field.entry.instate(("invalid",))
+        field.entry.event_generate("<FocusOut>")
+        assert changes.count("2026-09-12") == 1
+    finally:
+        field.destroy()
         root.withdraw()

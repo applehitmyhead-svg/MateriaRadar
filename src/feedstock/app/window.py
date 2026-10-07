@@ -20,6 +20,9 @@ from .branding import asset, window_images
 from .controller import AppController, AppEvent
 from .i18n import message, resolve_language, set_language
 from .i18n import tr as _t
+from .icons import photo, pixels
+from .job_progress import JobProgress
+from .progress_view import ProgressView
 from .theme import (
     BORDER,
     BUTTON,
@@ -46,44 +49,12 @@ CHECKBOX_STYLE = "Large.TCheckbutton"
 
 
 def _checkbox_images(master: tk.Misc) -> dict[str, tk.PhotoImage]:
-    """Draw large checkboxes with a real tick, independent of OS theme glyphs."""
-    width, height = 30, 24  # Six transparent pixels separate the box from its label.
-
-    def inside_rounded(x: float, y: float, bounds: tuple[float, float, float, float], radius: float) -> bool:
-        left, top, right, bottom = bounds
-        nearest_x = min(max(x, left + radius), right - radius)
-        nearest_y = min(max(y, top + radius), bottom - radius)
-        return (x - nearest_x) ** 2 + (y - nearest_y) ** 2 <= radius ** 2
-
-    def segment_distance_squared(x: float, y: float, start: tuple[float, float], end: tuple[float, float]) -> float:
-        dx, dy = end[0] - start[0], end[1] - start[1]
-        position = max(0.0, min(1.0, ((x - start[0]) * dx + (y - start[1]) * dy) / (dx * dx + dy * dy)))
-        return (x - start[0] - position * dx) ** 2 + (y - start[1] - position * dy) ** 2
-
-    def draw(fill: str, border: str, mark: str | None = None) -> tk.PhotoImage:
-        image = tk.PhotoImage(master=master, width=width, height=height)
-        for y in range(height):
-            for x in range(24):
-                px, py = x + 0.5, y + 0.5
-                if not inside_rounded(px, py, (1, 1, 23, 23), 4):
-                    continue
-                color = fill if inside_rounded(px, py, (3, 3, 21, 21), 2.5) else border
-                image.put(color, (x, y))
-                if mark and min(
-                    segment_distance_squared(px, py, (6, 12), (10.5, 16.5)),
-                    segment_distance_squared(px, py, (10.5, 16.5), (18.5, 7)),
-                ) <= 2.9:
-                    image.put(mark, (x, y))
-        return image
-
-    return {
-        "off": draw(BUTTON, BORDER),
-        "on": draw(TEAL, TEAL, WHITE),
-        "active_off": draw(BUTTON_HOVER, TEAL),
-        "active_on": draw(TEAL_HOVER, TEAL_HOVER, WHITE),
-        "disabled_off": draw(DISABLED, "#B8C6CC"),
-        "disabled_on": draw("#B8C6CC", "#B8C6CC", WHITE),
-    }
+    """Keep native checkbox behavior with crisp, display-scaled ticks."""
+    return {name: photo(master, "checkbox", size=22, selected=selected, state=state)
+            for name, selected, state in (
+                ("off", False, "normal"), ("on", True, "normal"),
+                ("active_off", False, "active"), ("active_on", True, "active"),
+                ("disabled_off", False, "disabled"), ("disabled_on", True, "disabled"))}
 
 
 def _application_log() -> Path:
@@ -143,6 +114,12 @@ class DesktopWindow:
         self.schedule: Any = None
         self.output_dir: Path | None = None
         self.smoke = smoke
+        self.job_progress = JobProgress()
+        self.progress_value = tk.DoubleVar(master=root, value=0)
+        self.elapsed_text = tk.StringVar(master=root, value=_t('已運行 {v0}').format(v0="00:00:00"))
+        self.status_text = tk.StringVar(master=root, value=_t('準備中'))
+        self.stage_text = tk.StringVar(master=root, value=_t('正在準備使用者資料與八份報表…'))
+        self.pause_buttons, self.cancel_buttons = [], []
         self._build()
         self.root.protocol("WM_DELETE_WINDOW", self._close)
         self.root.after(80, self._poll)
@@ -174,6 +151,7 @@ class DesktopWindow:
         style = ttk.Style(self.root)
         style.theme_use("clam")
         self.checkbox_images = _checkbox_images(self.root)
+        self.pause_images = {kind: photo(self.root, kind, size=16) for kind in ("pause", "play")}
         style.element_create(
             "LargeCheck.indicator",
             "image",
@@ -192,6 +170,17 @@ class DesktopWindow:
                 ]}),
             ]}),
         ])
+        self.radio_images = {name: photo(self.root, "radio", size=18, selected=selected, state=state)
+                             for name, selected, state in (
+                                 ("off", False, "normal"), ("on", True, "normal"),
+                                 ("disabled_off", False, "disabled"), ("disabled_on", True, "disabled"))}
+        style.element_create("MateriaRadio.indicator", "image", self.radio_images["off"],
+                             ("disabled", "selected", self.radio_images["disabled_on"]),
+                             ("disabled", self.radio_images["disabled_off"]),
+                             ("selected", self.radio_images["on"]))
+        style.layout("TRadiobutton", [("Radiobutton.padding", {"sticky": "nswe", "children": [
+            ("MateriaRadio.indicator", {"side": "left", "sticky": ""}),
+            ("Radiobutton.label", {"side": "left", "sticky": "w"})]})])
         style.configure(CHECKBOX_STYLE, padding=(2, 5), background=PAPER, foreground=INK)
         style.map(CHECKBOX_STYLE, background=[("active", PAPER)], foreground=[("disabled", DISABLED_TEXT)])
         style.configure("TFrame", background=PAPER)
@@ -342,7 +331,8 @@ class DesktopWindow:
         body.bind("<Configure>", lambda _event: canvas.configure(scrollregion=canvas.bbox("all")))
         canvas.bind("<Configure>", lambda event: canvas.itemconfigure(body_id, width=event.width))
         self.root.bind("<MouseWheel>", lambda event: canvas.yview_scroll(
-            -1 if event.delta > 0 else 1, "units") if not isinstance(event.widget, tk.Text) else None)
+            -1 if event.delta > 0 else 1, "units")
+            if self.dashboard.current_page == "reports" and not isinstance(event.widget, tk.Text) else None)
         cards = ttk.Frame(body)
         cards.pack(fill="x")
         self.fetch_text = tk.StringVar(value=_t('讀取中…'))
@@ -385,17 +375,12 @@ class DesktopWindow:
         actions = ttk.Frame(body)
         actions.pack(fill="x", pady=(12, 0))
         self.job_buttons = []
-        for label, kind, daily, primary in ((_t('立即更新'), "refresh", True, True),
-                                            (_t('完整更新'), "refresh", False, False)):
+        for label, kind, daily, primary in ((_t('立即更新'), "refresh", True, True),):
             button = ttk.Button(actions, text=label, style="Primary.TButton" if primary else "TButton",
                                 command=lambda k=kind, d=daily: self._start_job(k, d))
             button.pack(side="left", padx=(0, 8))
             self.job_buttons.append(button)
-        self.cancel_button = ttk.Button(actions, text=_t('取消'), command=self._cancel, state="disabled")
-        self.cancel_button.pack(side="right")
-        self.pause_button = ttk.Button(actions, text="⏸ " + _t('暫停'), command=self._pause_resume,
-                                       state="disabled", width=10)
-        self.pause_button.pack(side="right", padx=(0, 8))
+        self.pause_button, self.cancel_button = self.job_controls(actions)
 
         folder_row = ttk.Frame(body)
         folder_row.pack(fill="x", pady=(9, 12))
@@ -407,10 +392,8 @@ class DesktopWindow:
 
         progress_row = ttk.Frame(body)
         progress_row.pack(fill="x")
-        self.status_text = tk.StringVar(value=_t('準備中'))
-        self.stage_text = tk.StringVar(value=_t('正在準備使用者資料與八份報表…'))
         ttk.Label(progress_row, textvariable=self.status_text, font=(font, 11, "bold")).pack(side="left")
-        self.progress = ttk.Progressbar(progress_row, mode="indeterminate", length=240)
+        self.progress = ProgressView(progress_row, self.progress_value, self.elapsed_text)
         self.progress.pack(side="right", fill="x", padx=(20, 0))
         ttk.Label(body, textvariable=self.stage_text, style="Muted.TLabel", wraplength=900).pack(
             anchor="w", pady=(5, 9))
@@ -438,20 +421,27 @@ class DesktopWindow:
         self._set_busy(True)
 
     def _set_busy(self, busy: bool, cancellable: bool = False, *, pausable: bool = False) -> None:
-        for button in self.job_buttons:
+        for button in [*self.job_buttons, self.dashboard.check_sources_button]:
             button.configure(state="disabled" if busy or not self.ready else "normal")
         for button in (self.settings_button, self.schedule_button, self.open_button):
             button.configure(state="disabled" if busy else "normal")
         self.scope_combo.configure(state="disabled" if busy else "readonly")
-        self.cancel_button.configure(state="normal" if busy and cancellable else "disabled")
-        self.pause_button.configure(state="normal" if busy and cancellable and pausable else "disabled",
-                                    text="⏸ " + _t('暫停'))
-        if busy:
-            self.progress.configure(mode="indeterminate")
-            self.progress.start(15)
-        else:
-            self.progress.stop()
-            self.progress.configure(mode="determinate", value=0)
+        for button in self.cancel_buttons:
+            button.configure(state="normal" if busy and cancellable else "disabled")
+        for button in self.pause_buttons:
+            button.configure(state="normal" if busy and cancellable and pausable else "disabled",
+                             text=_t('暫停'), image=self.pause_images["pause"])
+        self.dashboard.set_sources_busy(busy or not self.ready)
+
+    def job_controls(self, parent):
+        cancel = ttk.Button(parent, text=_t('取消'), command=self._cancel, state="disabled")
+        cancel.pack(side="right")
+        pause = ttk.Button(parent, text=_t('暫停'), image=self.pause_images["pause"], compound="left",
+                           command=self._pause_resume, state="disabled", width=10)
+        pause.pack(side="right", padx=(0, 8))
+        self.pause_buttons.append(pause)
+        self.cancel_buttons.append(cancel)
+        return pause, cancel
 
     def _startup(self) -> None:
         def operation(cancel: threading.Event, emit: Callable[[str], None]) -> dict[str, Any]:
@@ -465,7 +455,8 @@ class DesktopWindow:
                 output = preferences.resolved_output_dir()
                 if not any((output / f"{book.label}.xlsx").exists() for book in catalogs.BOOKS):
                     emit(_t('首次使用此資料夾，正在產生七本明細與跨產業總表。'))
-                    result = run_job("export", out_dir=output, daily=False, cancel=cancel, emit=emit)
+                    result = run_job("export", out_dir=output, daily=False, cancel=cancel, emit=emit,
+                                     on_progress=lambda done, total: self.controller.report_progress("startup", done, total))
             details = _details(preferences)
             details["job"] = result or initialized
             return details
@@ -496,7 +487,8 @@ class DesktopWindow:
             if save_preferences:
                 settings.save(preferences)
             result = run_job(kind, catalog=catalog, out_dir=preferences.resolved_output_dir(),
-                             daily=daily, cancel=cancel, emit=emit)
+                             daily=daily, cancel=cancel, emit=emit,
+                             on_progress=lambda done, total: self.controller.report_progress(kind, done, total))
             details = _details(preferences, include_schedule=False)
             details["job"] = result
             return details
@@ -514,6 +506,9 @@ class DesktopWindow:
     def _poll(self) -> None:
         for event in self.controller.poll():
             self._handle(event)
+        elapsed = _t('已運行 {v0}').format(v0=self.job_progress.elapsed_text)
+        if self.elapsed_text.get() != elapsed:
+            self.elapsed_text.set(elapsed)
         if self.closing and not self.controller.busy:
             self.root.destroy()
             return
@@ -521,6 +516,10 @@ class DesktopWindow:
 
     def _handle(self, event: AppEvent) -> None:
         if event.kind == "started":
+            if event.name in {"startup", "refresh", "export"}:
+                self.job_progress.start()
+                self.progress_value.set(0)
+                self.elapsed_text.set(_t('已運行 {v0}').format(v0="00:00:00"))
             self._set_busy(True, bool(event.value), pausable=event.name == "refresh")
             self.status_text.set(_t('處理中'))
             labels = {"startup": _t('正在準備歷史資料與活頁簿…'), "refresh": _t('正在更新價格與 Excel…'),
@@ -528,7 +527,9 @@ class DesktopWindow:
             self.stage_text.set(labels.get(event.name, _t('正在處理設定…')))
         elif event.kind in {"pausing", "paused", "resumed"}:
             waiting = event.kind != "resumed"
-            self.pause_button.configure(text=("▶ " + _t('繼續')) if waiting else ("⏸ " + _t('暫停')))
+            for button in self.pause_buttons:
+                button.configure(text=_t('繼續') if waiting else _t('暫停'),
+                                 image=self.pause_images["play" if waiting else "pause"])
             labels = {"pausing": _t('暫停中'), "paused": _t('已暫停'), "resumed": _t('處理中')}
             self.status_text.set(labels[event.kind])
             descriptions = {
@@ -539,20 +540,21 @@ class DesktopWindow:
             self.stage_text.set(descriptions[event.kind])
             self._append_log(descriptions[event.kind])
             if event.kind == "paused":
-                self.progress.stop()
-            elif event.kind == "resumed" and str(self.progress.cget("mode")) == "indeterminate":
-                self.progress.start(15)
+                self.job_progress.pause()
+            elif event.kind == "resumed":
+                self.job_progress.resume()
+        elif event.kind == "progress":
+            self.job_progress.update(*event.value)
+            self.progress_value.set(self.job_progress.percent)
         elif event.kind == "log":
             self._append_log(event.value)
             detail = message(event.value.splitlines()[-1]) if event.value else _t('處理中…')
             if self.language == "en" and re.search(r"[\u4e00-\u9fff]", detail):
                 detail = "Processing source data. Details are available in the activity log."
             self.stage_text.set(detail[:160])
-            match = re.search(r"\[(\d+)/(\d+)\]", event.value)
-            if match and int(match[2]) > 0:
-                self.progress.stop()
-                self.progress.configure(mode="determinate", maximum=int(match[2]), value=int(match[1]))
         elif event.kind == "error":
+            if event.name in {"startup", "refresh", "export"}:
+                self.job_progress.finish(completed=False)
             self._set_busy(False)
             self.status_text.set(_t('需要處理'))
             self.stage_text.set(message(event.value["message"])[:200])
@@ -561,6 +563,10 @@ class DesktopWindow:
                 messagebox.showerror(self.app_name, message(event.value["message"]), parent=self.root)
         elif event.kind == "finished":
             result = event.value or {}
+            if event.name in {"startup", "refresh", "export"}:
+                job = result.get("job") if isinstance(result, dict) else result
+                self.job_progress.finish(completed=bool(job and job.status in {"success", "partial"}))
+                self.progress_value.set(self.job_progress.percent)
             if isinstance(result, dict) and "preferences" in result:
                 self._apply_details(result)
             self._set_busy(False)
@@ -618,8 +624,8 @@ class DesktopWindow:
         if self.controller.cancel():
             self.status_text.set(_t('取消中'))
             self.stage_text.set(_t('等待目前來源請求結束後停止；已完成的資料會保留。'))
-            self.cancel_button.configure(state="disabled")
-            self.pause_button.configure(state="disabled")
+            for button in [*self.cancel_buttons, *self.pause_buttons]:
+                button.configure(state="disabled")
 
     def _pause_resume(self) -> None:
         if self.controller.pause_requested:
@@ -855,24 +861,43 @@ def run(*, smoke: bool = False, smoke_output: Path | None = None) -> int:
             if editor.values()[0] != ("08:13",):
                 raise ValueError("Custom minute input must be retained")
             dashboard_checks.extend(("schedule-time-rows", "schedule-row-switches", "schedule-row-limits"))
-            if ([str(b.cget("text")) for b in app.job_buttons] != [_t('立即更新'), _t('完整更新')]
+            if ([str(b.cget("text")) for b in app.job_buttons] != [_t('立即更新')]
+                    or app.dashboard.check_sources_button.cget("text") != _t('檢查來源')
                     or app.settings_rebuild_button.cget("text") != _t('重建 Excel')
                     or int(app.settings_rebuild_button.master.grid_info()["row"]) != 2):
                 raise ValueError("Update actions and settings-only Excel rebuild are misplaced")
             app._handle(AppEvent("started", "refresh", True))
+            app._handle(AppEvent("log", "refresh", "[100/100] Waiting for deferred retry"))
+            if app.progress_value.get() != 0:
+                raise ValueError("Activity indices must not be used as completed percentages")
+            app._handle(AppEvent("progress", "refresh", (3, 8)))
+            if (app.progress.canvas.itemcget(app.progress.text_id, "text") != "37%"
+                    or app.dashboard.source_progress.canvas.itemcget(app.dashboard.source_progress.text_id, "text") != "37%"):
+                raise ValueError("Report and source bars must show the same percentage inside")
             root.update_idletasks()
             if (app.pause_button.instate(("disabled",))
                     or app.pause_button.winfo_rootx() >= app.cancel_button.winfo_rootx()):
                 raise ValueError("Pause must be available to the left of Cancel during refresh")
-            for state, symbol, label in (("paused", "▶", _t('繼續')), ("resumed", "⏸", _t('暫停'))):
+            for state, symbol, label in (("paused", "play", _t('繼續')), ("resumed", "pause", _t('暫停'))):
                 app._handle(AppEvent(state, "refresh"))
-                if app.pause_button.cget("text") != symbol + " " + label:
+                if (app.pause_button.cget("text") != label
+                        or str(app.pause_images[symbol]) not in str(app.pause_button.cget("image"))):
                     raise ValueError("Pause / resume control has the wrong symbol or language")
             app._handle(AppEvent("started", "export", True))
             if not app.pause_button.instate(("disabled",)):
                 raise ValueError("Standalone exports must not expose a crawler pause control")
             app._set_busy(False)
-            dashboard_checks.extend(("report-actions", "settings-excel-rebuild", "pause-resume-control"))
+            from ..service import JobResult
+            app._handle(AppEvent("progress", "export", (8, 8)))
+            app._handle(AppEvent("finished", "export", {"job": JobResult("partial", failed=1)}))
+            if app.progress_value.get() != 100 or app.job_progress.active:
+                raise ValueError("Completed checks must retain 100 percent and stop the timer")
+            app._handle(AppEvent("started", "settings-save", False))
+            app._handle(AppEvent("finished", "settings-save", {}))
+            if app.progress_value.get() != 100:
+                raise ValueError("Saving settings must not erase completed job progress")
+            dashboard_checks.extend(("report-actions", "settings-excel-rebuild", "pause-resume-control",
+                                     "structured-job-percentage", "shared-progress-bars", "retained-job-progress"))
             settings_checkbox = app.settings_daily_check
             checked_image = root.feedstock_switch_images[True, "normal"]
             style_layout = ttk.Style(root).layout("Switch.TCheckbutton")
@@ -880,9 +905,9 @@ def run(*, smoke: bool = False, smoke_output: Path | None = None) -> int:
             settings_checkbox.invoke()
             toggled = settings_checkbox.instate(("selected",)) != initially_selected
             settings_checkbox.invoke()
-            if (settings_checkbox.cget("style") != "Switch.TCheckbutton"
+            if (not settings_checkbox.cget("style").endswith(".Switch.TCheckbutton")
                     or "MateriaSwitch.indicator" not in str(style_layout)
-                    or checked_image.width() != 46 or checked_image.height() != 28
+                    or checked_image.width() != pixels(root, 38) or checked_image.height() != pixels(root, 22)
                     or settings_checkbox.cget("text")
                     or any(row.toggle.cget("text") or int(row.combo.cget("width")) != 5 for row in editor.rows)
                     or editor.rows[0].remove_button.cget("text") != "×"

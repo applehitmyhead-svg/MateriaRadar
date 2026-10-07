@@ -44,9 +44,12 @@ def test_snapshot_uses_latest_successful_series_check_when_refresh_is_partial(da
 
 def test_seven_desktop_workbooks_are_readable_without_macros(conn, tmp_path):
     folder = tmp_path / "七本 活頁簿"
-    result = service.export_books(conn, out_dir=folder, emit=lambda _: None)
+    counts = []
+    result = service.export_books(conn, out_dir=folder, emit=lambda _: None,
+                                  on_progress=lambda done, total: counts.append((done, total)))
     expected = {f"{book.label}.xlsx" for book in catalogs.BOOKS} | {"原物料價格總表.xlsx"}
     assert result.status == "success"
+    assert counts == [(done, 8) for done in range(9)]
     assert {path.name for path in result.outputs} == expected
     assert {path.name for path in folder.glob("*.xlsx")} == expected
     for path in result.outputs:
@@ -121,10 +124,13 @@ def test_cancel_after_generation_preserves_old_file(conn, tmp_path, monkeypatch)
         cancel.set()
 
     monkeypatch.setattr(export, "build_catalog", build_then_cancel)
+    counts = []
     result = service.export_books(conn, catalog="petrochem", out_path=target,
-                                  cancel=cancel, emit=lambda _: None)
+                                  cancel=cancel, emit=lambda _: None,
+                                  on_progress=lambda done, total: counts.append((done, total)))
     assert (result.status, result.exit_code, result.outputs) == ("cancelled", 130, [])
     assert target.read_bytes() == b"original"
+    assert counts == [(0, 1)]
     assert not list(tmp_path.glob(".*.xlsx"))
 
 
@@ -250,6 +256,42 @@ def test_refresh_runs_under_writer_lock_then_exports_readonly_snapshot(data_dir,
     assert result.failed == int(failed)
     assert captured == {"selected": specs, "trigger": "scheduler", "out_dir": folder}
     assert any("[1/1] cn.test:" in message for message in messages)
+
+
+def test_job_progress_waits_for_deferred_retries_and_counts_all_report_attempts(data_dir, monkeypatch):
+    specs = [SimpleNamespace(key=key, active=True, frequency="B", source="test", adapter_config={})
+             for key in ("cn.slow", "cn.fast", "cn.failed")]
+    monkeypatch.setattr(config, "load", lambda: SimpleNamespace(series=specs))
+    counts = []
+
+    class FakeEngine:
+        def ingest(self, selected, *, progress, **kwargs):
+            progress(1, 3, SeriesOutcome("cn.slow", "deferred"))
+            assert counts == [(0, 11)]
+            progress(2, 3, SeriesOutcome("cn.fast", "ok"))
+            progress(3, 3, SeriesOutcome("cn.failed", "deferred"))
+            # A log/activity index of 3/3 is not the completion count.
+            assert counts[-1] == (1, 11)
+            slow = SeriesOutcome("cn.slow", "ok")
+            failed = SeriesOutcome("cn.failed", "failed", error="source unavailable")
+            progress(3, 3, slow)
+            progress(3, 3, slow)  # Duplicate events cannot inflate progress.
+            progress(3, 3, failed)
+            assert counts[-1] == (3, 11)
+            return RunOutcome(1, "partial", [slow, SeriesOutcome("cn.fast", "ok"), failed])
+
+    def export_snapshot(conn, *, on_progress, **kwargs):
+        for done in range(9):
+            on_progress(done, 8)
+        return service.JobResult("partial", failed=1)
+
+    monkeypatch.setattr(service, "make_engine", lambda conn, cfg: FakeEngine())
+    monkeypatch.setattr(service, "export_books", export_snapshot)
+    result = service.run_job("refresh", daily=False, out_dir=data_dir / "reports", emit=lambda _: None,
+                             on_progress=lambda done, total: counts.append((done, total)))
+    assert (result.status, result.failed) == ("partial", 2)
+    assert counts == [(0, 11), (1, 11), (2, 11), (2, 11), (3, 11),
+                      *[(3+done, 11) for done in range(9)]]
 
 
 def test_cancelled_ingest_keeps_committed_work_without_export(data_dir, monkeypatch):

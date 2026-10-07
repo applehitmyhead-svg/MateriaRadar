@@ -7,8 +7,8 @@ from dataclasses import dataclass
 from datetime import date, timedelta
 from tkinter import ttk
 
-from .controls import icon
-from .theme import BUTTON_HOVER, PRIMARY, PRIMARY_HOVER, WHITE
+from .controls import IconButton
+from .theme import BUTTON_HOVER, DANGER, PRIMARY, PRIMARY_HOVER, WHITE
 
 
 @dataclass(frozen=True)
@@ -63,7 +63,7 @@ class CalendarPopup(tk.Toplevel):
         body.pack(fill="both", expand=True)
         head = ttk.Frame(body, style="Card.TFrame")
         head.pack(fill="x", pady=(0, 5))
-        self.previous = ttk.Button(head, text="‹", width=2, style="Calendar.TButton", command=lambda: self.shift(-1))
+        self.previous = IconButton(head, kind="previous", size=16, command=lambda: self.shift(-1))
         self.previous.pack(side="left")
         self.year = tk.StringVar(value=str(self.selected.year))
         self.month = tk.StringVar(value=f"{self.selected.month:02d}")
@@ -76,7 +76,7 @@ class CalendarPopup(tk.Toplevel):
         self.months = ttk.Combobox(head, textvariable=self.month, width=3, state="readonly",
                                    style="Calendar.TCombobox", font=("Arial", 9))
         self.months.pack(side="left")
-        self.next = ttk.Button(head, text="›", width=2, style="Calendar.TButton", command=lambda: self.shift(1))
+        self.next = IconButton(head, kind="next", size=16, command=lambda: self.shift(1))
         self.next.pack(side="right", padx=(4, 0))
         self.years.bind("<<ComboboxSelected>>", lambda _: self.render())
         self.months.bind("<<ComboboxSelected>>", lambda _: self.render())
@@ -196,9 +196,11 @@ class CalendarSession:
 
 
 class DateEntry(ttk.Frame):
-    def __init__(self, parent, variable, tx, command, *, style="TFrame"):
+    def __init__(self, parent, variable, tx, command, *, style="TFrame", auto_apply=False):
         super().__init__(parent, style=style)
         self.variable, self.tx, self.command = variable, tx, command
+        self.auto_apply, self._apply_timer = auto_apply, None
+        self._last_applied = None
         self.bounds = None
         self.popup = None
         root = self.winfo_toplevel()
@@ -206,22 +208,30 @@ class DateEntry(ttk.Frame):
             root.feedstock_calendars = CalendarSession(root)
         self.calendars = root.feedstock_calendars
         ttk.Style(self).configure("Date.TButton", padding=(3, 4), font=("Arial", 10))
-        self.entry = ttk.Entry(self, textvariable=variable, width=10, font=("Arial", 9))
+        ttk.Style(self).map("Date.TEntry", bordercolor=[("invalid", DANGER)])
+        self.entry = ttk.Entry(self, textvariable=variable, width=10, font=("Arial", 9), style="Date.TEntry")
         self.entry.pack(side="left", fill="x", expand=True)
-        self.entry.bind("<Return>", lambda _: command())
-        self.calendar_icon = icon(self, "calendar")
-        self.button = ttk.Button(self, image=self.calendar_icon, text="", width=2,
-                                 command=self.open, cursor="hand2", style="Date.TButton")
+        self.entry.bind("<Return>", self._apply)
+        if auto_apply:
+            self.entry.bind("<KeyRelease>", self._schedule_apply)
+            self.entry.bind("<<Paste>>", self._schedule_apply, add=True)
+            self.entry.bind("<FocusOut>", self._apply)
+        self.button = IconButton(self, kind="calendar", size=18, command=self.open)
+        self.calendar_icon = self.button.normal_image
         self.button.pack(side="left", padx=(2, 0))
         self.set_bounds(None)
         self.bind("<Destroy>", self._destroy, add=True)
 
     def set_bounds(self, bounds):
+        if bounds != self.bounds:
+            self._cancel_apply()
+            self._last_applied = None
         if self.popup and self.popup.winfo_exists() and bounds != self.bounds:
             self.popup.destroy()
         self.bounds = bounds
         state = "normal" if bounds else "disabled"
         self.entry.configure(state=state)
+        self.entry.state(["!invalid"])
         self.button.configure(state=state)
 
     def open(self):
@@ -231,8 +241,41 @@ class DateEntry(ttk.Frame):
 
     def _choose(self, value):
         self.variable.set(value)
+        self._apply()
+
+    def _schedule_apply(self, event=None):
+        if event and event.keysym in {"Return", "Tab"}:
+            return
+        self._cancel_apply()
+        self._apply_timer = self.after(400, self._apply)
+
+    def _cancel_apply(self):
+        if self._apply_timer:
+            self.after_cancel(self._apply_timer)
+            self._apply_timer = None
+
+    def _apply(self, _event=None):
+        if _event and _event.type == tk.EventType.FocusOut and not self._apply_timer:
+            return
+        self._cancel_apply()
+        if self.auto_apply:
+            try:
+                day = date.fromisoformat(self.variable.get())
+                valid = bool(self.bounds and self.bounds.first <= day <= self.bounds.last
+                             and day.isoformat() == self.variable.get())
+            except ValueError:
+                valid = False
+            self.entry.state(["!invalid" if valid else "invalid"])
+            if not valid:
+                return
+            applied = self.bounds, self.variable.get()
+            if applied == self._last_applied:
+                return
+            self._last_applied = applied
         self.command()
 
     def _destroy(self, event):
-        if event.widget is self and self.popup and self.popup.winfo_exists():
-            self.calendars.close()
+        if event.widget is self:
+            self._cancel_apply()
+            if self.popup and self.popup.winfo_exists():
+                self.calendars.close()

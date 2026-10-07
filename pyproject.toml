@@ -1,6 +1,6 @@
 [project]
 name = "feedstock"
-version = "0.3.18"
+version = "0.3.19"
 description = "Local-first commodity and petrochemical price ingestion pipeline"
 readme = "README.md"
 authors = [
@@ -17,7 +17,7 @@ dependencies = [
 #   uv sync --extra export   ·   or   uv run --extra export feedstock export
 [project.optional-dependencies]
 export = ["openpyxl>=3.1", "opencc-python-reimplemented>=0.1.7"]
-app = ["openpyxl>=3.1", "opencc-python-reimplemented>=0.1.7", "certifi>=2026.1.4", "matplotlib>=3.10,<4"]
+app = ["openpyxl>=3.1", "opencc-python-reimplemented>=0.1.7", "certifi>=2026.1.4", "matplotlib>=3.10,<4", "pillow>=12,<13"]
 
 [project.scripts]
 feedstock = "feedstock.cli:main"

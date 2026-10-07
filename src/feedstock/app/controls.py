@@ -1,81 +1,60 @@
-"""Small native Tk controls with platform-independent icons."""
+"""Native keyboard-operable controls with transparent, display-scaled artwork."""
 from __future__ import annotations
 
 import tkinter as tk
 from tkinter import ttk
 
-from .theme import (
-    BORDER,
-    DANGER,
-    DANGER_BG,
-    DANGER_HOVER,
-    DISABLED,
-    DISABLED_TEXT,
-    NAVY,
-    PAPER,
-    TEAL,
-    TEAL_HOVER,
-    WHITE,
-)
+from .icons import photo
+from .theme import DANGER, DISABLED_TEXT, NAVY, PAPER, TEAL
 
 
-def remove_button(master, command) -> tk.Button:
-    return tk.Button(master, text="×", command=command, font=("Arial", 16, "bold"),
-                     foreground=DANGER, background=DANGER_BG, activeforeground=DANGER,
-                     activebackground=DANGER_HOVER, highlightbackground=DANGER_BG,
-                     highlightcolor=DANGER, borderwidth=0, relief="flat", cursor="hand2",
-                     takefocus=True, disabledforeground=DISABLED_TEXT)
+def surface_color(master):
+    try:
+        return master.cget("background")
+    except tk.TclError:
+        return ttk.Style(master).lookup(master.cget("style") or master.winfo_class(), "background") or PAPER
 
 
-def icon(master, kind: str, color: str = NAVY) -> tk.PhotoImage:
-    """Draw calendar rings/grid or a circled plus without font glyph fallbacks."""
-    image = tk.PhotoImage(master=master, width=28, height=28)
-    for y in range(28):
-        for x in range(28):
-            px, py = x + .5, y + .5
-            if kind == "add":
-                distance = (px - 14) ** 2 + (py - 14) ** 2
-                marked = 10 ** 2 <= distance <= 12 ** 2 or (
-                    (7 <= px <= 21 and 13 <= py <= 15) or (13 <= px <= 15 and 7 <= py <= 21))
-            elif kind == "calendar":
-                marked = ((5 <= px <= 23 and (6 <= py <= 8 or 23 <= py <= 25))
-                          or (5 <= py <= 25 and (5 <= px <= 7 or 21 <= px <= 23))
-                          or (3 <= py <= 10 and (9 <= px <= 11 or 17 <= px <= 19))
-                          or (7 <= px <= 21 and 11 <= py <= 13)
-                          or any(a <= px <= a + 2 and b <= py <= b + 2
-                                 for a in (9, 14, 18) for b in (15, 19)))
-            else:
-                raise ValueError(f"Unknown control icon: {kind}")
-            if marked:
-                image.put(color, (x, y))
-    return image
+def icon(master, kind, color=NAVY):
+    return photo(master, kind, color, size=18 if kind == "calendar" else 20)
+
+
+class IconButton(tk.Button):
+    def __init__(self, master, *, kind, command, color=NAVY, size=20, text="", state="normal"):
+        self.kind = kind
+        self.normal_image = photo(master, kind, color, size=size)
+        self.disabled_image = photo(master, kind, DISABLED_TEXT, size=size)
+        bg = surface_color(master)
+        super().__init__(master, image=self.normal_image, text=text, compound="none", command=command,
+                         state=state, borderwidth=0, highlightthickness=0, relief="flat",
+                         background=bg, activebackground=bg, cursor="hand2", takefocus=True,
+                         padx=4, pady=3)
+        self.configure(state=state)
+
+    def configure(self, cnf=None, **kwargs):
+        if cnf is not None:
+            return super().configure(cnf, **kwargs)
+        if "state" in kwargs:
+            kwargs["image"] = self.disabled_image if kwargs["state"] == "disabled" else self.normal_image
+        return super().configure(**kwargs)
+
+    config = configure
+
+    def set_background(self, color):
+        self.configure(background=color, activebackground=color)
+
+
+def remove_button(master, command):
+    return IconButton(master, kind="remove", command=command, color=DANGER, size=20, text="×")
 
 
 class Switch(ttk.Checkbutton):
-    """A pill and sliding knob; its BooleanVar and keyboard behavior are native."""
-    def __init__(self, master, *, variable, command=None):
-        root = master.winfo_toplevel()
-        # Settings uses a Toplevel; Tcl image/element lifetime belongs to the app root.
-        app_root = root._root()
-        if not hasattr(app_root, "feedstock_switch_images"):
-            images = {}
-            for selected in (False, True):
-                for state in ("normal", "active", "disabled"):
-                    fill = (TEAL_HOVER if state == "active" else TEAL) if selected else BORDER
-                    if state == "disabled":
-                        fill = DISABLED
-                    image = tk.PhotoImage(master=app_root, width=46, height=28)
-                    cx = 32 if selected else 14
-                    for y in range(28):
-                        for x in range(46):
-                            px, py = x + .5, y + .5
-                            nearest = min(max(px, 14), 32)
-                            if (px - nearest) ** 2 + (py - 14) ** 2 <= 12 ** 2:
-                                image.put(fill, (x, y))
-                            if (px - cx) ** 2 + (py - 14) ** 2 <= 9 ** 2:
-                                image.put(WHITE, (x, y))
-                    images[selected, state] = image
-            app_root.feedstock_switch_images = images
+    def __init__(self, master, *, variable, command=None, background=None):
+        root = master._root()
+        if not hasattr(root, "feedstock_switch_images"):
+            images = {(selected, state): photo(root, "switch", size=(38, 22), selected=selected, state=state)
+                      for selected in (False, True) for state in ("normal", "active", "disabled")}
+            root.feedstock_switch_images = images
             style = ttk.Style(master)
             style.element_create("MateriaSwitch.indicator", "image", images[False, "normal"],
                                  ("disabled", "selected", images[True, "disabled"]),
@@ -84,22 +63,21 @@ class Switch(ttk.Checkbutton):
                                  ("selected", images[True, "normal"]),
                                  ("active", images[False, "active"]))
             style.layout("Switch.TCheckbutton", [("Checkbutton.padding", {
-                "sticky": "nswe", "children": [("Checkbutton.focus", {
-                    "sticky": "nswe", "children": [("MateriaSwitch.indicator", {"sticky": ""})]})]})])
-            style.configure("Switch.TCheckbutton", padding=(0, 2), background=PAPER)
-            style.map("Switch.TCheckbutton", background=[("active", PAPER)])
-        super().__init__(master, variable=variable, command=command, text="",
-                         style="Switch.TCheckbutton", cursor="hand2", takefocus=True)
+                "sticky": "nswe", "children": [("MateriaSwitch.indicator", {"sticky": ""})]})])
+        super().__init__(master, variable=variable, command=command, text="", cursor="hand2", takefocus=True)
+        self.set_background(background or surface_color(master))
+
+    def set_background(self, color):
+        name = color.replace("#", "") + ".Switch.TCheckbutton"
+        style = ttk.Style(self)
+        style.configure(name, padding=(0, 2), background=color, borderwidth=0)
+        style.map(name, background=[("active", color), ("disabled", color)])
+        self.configure(style=name)
 
 
-class AddTimeButton(tk.Button):
+class AddTimeButton(IconButton):
     def __init__(self, master, command):
-        self.normal_image = icon(master, "add", TEAL)
-        self.disabled_image = icon(master, "add", DISABLED_TEXT)
-        super().__init__(master, image=self.normal_image, command=command, borderwidth=0,
-                         relief="flat", background=PAPER, activebackground=PAPER,
-                         cursor="hand2", takefocus=True, padx=4, pady=4)
+        super().__init__(master, kind="add", command=command, color=TEAL, size=22)
 
-    def set_enabled(self, enabled: bool):
-        self.configure(state="normal" if enabled else "disabled",
-                       image=self.normal_image if enabled else self.disabled_image)
+    def set_enabled(self, enabled):
+        self.configure(state="normal" if enabled else "disabled")

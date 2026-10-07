@@ -13,10 +13,12 @@ from tkinter import font as tkfont
 from tkinter import messagebox, simpledialog, ttk
 
 from .. import catalogs, db, market, market_periods, market_settings, paths
-from .controls import remove_button
+from .controls import IconButton, Switch, remove_button
 from .date_picker import DateBounds, DateEntry
 from .i18n import tr
+from .icons import pixels
 from .market_views import ComparisonPicker, Rankings, display_unit, series_label, star_images
+from .progress_view import ProgressView
 from .theme import (
     BORDER,
     BUTTON,
@@ -28,6 +30,7 @@ from .theme import (
     NAVY_ELEVATED,
     PAPER,
     PRIMARY,
+    SELECTION,
     SURFACE,
     TEAL,
     WHITE,
@@ -182,8 +185,6 @@ class Dashboard(ttk.Frame):
         title = ttk.Frame(page)
         title.pack(fill="x", pady=(0, 8))
         ttk.Label(title, text=self.tx("商品查詢", "Find commodities"), style="PageTitle.TLabel").pack(side="left")
-        ttk.Button(title, text=self.tx("立即更新", "Update prices"), command=self.update_all,
-                   style="Primary.TButton").pack(side="right")
         self.search = tk.StringVar()
         self.search_entry = ttk.Entry(page, textvariable=self.search)
         self.search_entry.pack(fill="x", ipady=6)
@@ -296,10 +297,9 @@ class Dashboard(ttk.Frame):
             group = ttk.Frame(custom, style="Card.TFrame")
             group.grid(row=0, column=col, sticky="ew", padx=(0, 6 if col == 0 else 0))
             ttk.Label(group, text=self.tx(zh, en), style="Card.TLabel").pack(anchor="w")
-            picker = DateEntry(group, var, self.tx, self._select, style="Card.TFrame")
+            picker = DateEntry(group, var, self.tx, self._select, style="Card.TFrame", auto_apply=True)
             picker.pack(fill="x", pady=2)
             self.detail_dates.append(picker)
-        ttk.Button(custom, text=self.tx("套用", "Apply"), command=self._select).grid(row=1, column=1, sticky="e", pady=(4, 0))
         self.detail_plot = ttk.Frame(trend, style="Card.TFrame", height=210)
         self.detail_plot.pack(fill="both", expand=True, pady=5)
         self.detail_plot.pack_propagate(False)
@@ -338,15 +338,15 @@ class Dashboard(ttk.Frame):
         self.comparison_dates = []
         for var, zh, en in ((self.start, "開始", "From"), (self.end, "結束", "To")):
             ttk.Label(dates, text=self.tx(zh, en), style="Panel.TLabel").pack(side="left", padx=(0, 5))
-            picker = DateEntry(dates, var, self.tx, self._comparison_dates_changed, style="Panel.TFrame")
+            picker = DateEntry(dates, var, self.tx, self._comparison_dates_changed, style="Panel.TFrame", auto_apply=True)
             picker.pack(side="left", padx=(0, 10))
             self.comparison_dates.append(picker)
-        ttk.Button(dates, text=self.tx("套用", "Apply"), command=self._comparison_dates_changed).pack(side="left")
-        self.mode = tk.StringVar(value="indexed")
+        self.preferred_comparison_mode = "absolute"
+        self.mode = tk.StringVar(value="absolute")
         ttk.Radiobutton(row, text=self.tx("起點＝100", "Start = 100"), value="indexed", variable=self.mode,
-                        command=self._draw_comparison, style="Panel.TRadiobutton").pack(side="right", padx=8)
+                        command=self._comparison_mode_changed, style="Panel.TRadiobutton").pack(side="right", padx=8)
         ttk.Radiobutton(row, text=self.tx("原價走勢", "Native prices"), value="absolute", variable=self.mode,
-                        command=self._draw_comparison, style="Panel.TRadiobutton").pack(side="right")
+                        command=self._comparison_mode_changed, style="Panel.TRadiobutton").pack(side="right")
         actions = ttk.Frame(controls, style="Panel.TFrame")
         actions.pack(fill="x")
         ttk.Button(actions, text=self.tx("儲存組合", "Save group"), command=self._save_comparison).pack(side="left", padx=(0, 6))
@@ -370,6 +370,7 @@ class Dashboard(ttk.Frame):
         self.compare_details.bind("<ButtonRelease-1>", self._remove_clicked)
         self.compare_details.bind("<Delete>", self._remove_clicked)
         self.compare_details.bind("<Configure>", self._position_remove_buttons, add="+")
+        self.compare_details.bind("<<TreeviewSelect>>", self._position_remove_buttons, add="+")
         self.compare_details.bind("<Motion>", self._compare_preview)
         self.compare_details.bind("<Leave>", lambda _: self.compare_info.set(getattr(self, "compare_note", "")))
         self.compare_details.tag_configure("unavailable", foreground=DANGER)
@@ -381,13 +382,10 @@ class Dashboard(ttk.Frame):
         chart_header.pack(fill="x", pady=(0, 8))
         ttk.Label(chart_header, text=self.tx("價格走勢", "Price trend"),
                   style="ChartTitle.TLabel").pack(side="left")
-        self.zoom_button = ttk.Button(
-            chart_header,
-            text=self.tx("↗ 放大圖表", "↗ Expand chart"),
-            style="Primary.TButton",
-            command=self._zoom_comparison,
-            state="disabled",
-        )
+        self.zoom_button = IconButton(chart_header, kind="magnify", size=24, color=PRIMARY,
+                                      text=self.tx("放大圖表", "Expand chart"),
+                                      command=self._zoom_comparison, state="disabled")
+        self.zoom_icon = self.zoom_button.normal_image
         self.zoom_button.pack(side="right")
         self.compare_plot = ttk.Frame(self.compare_card, style="Card.TFrame")
         self.compare_plot.pack(fill="both", expand=True)
@@ -398,29 +396,47 @@ class Dashboard(ttk.Frame):
         row = ttk.Frame(page)
         row.pack(fill="x")
         ttk.Label(row, text=self.tx("來源管理", "Source management"), style="PageTitle.TLabel").pack(side="left")
-        ttk.Label(page, text=self.tx("管理資料來源、查看抓取狀態及設定金鑰；更新價格請到「Excel 報表」，排程請到設定。",
-                  "Manage sources, fetch status and API keys. Update prices in Excel reports; configure automatic updates in Settings."),
+        ttk.Label(page, text=self.tx("直接切換來源；檢查來源會重新檢查全部已啟用來源，並重建 Excel。排程請到設定。",
+                  "Switch sources below. Check sources rechecks all enabled sources and rebuilds Excel. Configure schedules in Settings."),
                   style="Muted.TLabel", wraplength=980).pack(anchor="w", pady=14)
         source_table = ttk.Frame(page)
         source_table.pack(fill="both", expand=True)
         self.sources = ttk.Treeview(source_table, columns=("source", "count", "success", "failed", "state"),
-                                    show="headings", selectmode="browse")
+                                    show="headings", selectmode="browse", style="Sources.Treeview")
+        ttk.Style(self).configure("Sources.Treeview", rowheight=max(39, pixels(self, 22) + 10))
+        self.source_controls = {}
+        self.source_specs = {}
+        self._sources_busy = True
+        self._source_position_pending = False
         for key, zh, en, width in (("source", "來源", "Source", 210), ("count", "序列數", "Series", 75),
                                   ("success", "最近成功抓取（UTC）", "Last successful fetch (UTC)", 220),
-                                  ("failed", "失敗序列", "Failed series", 95), ("state", "啟用狀態", "Enabled", 140)):
+                                  ("failed", "失敗序列", "Failed series", 95), ("state", "啟用狀態", "Enabled", 190)):
             self.sources.heading(key, text=self.tx(zh, en))
-            self.sources.column(key, width=width, anchor="w")
+            if key == "state":
+                width = pixels(self, width)
+            self.sources.column(key, width=width, anchor="w", stretch=key != "state")
         scrollbar = ttk.Scrollbar(source_table, command=self.sources.yview)
         scrollbar.pack(side="right", fill="y")
-        self.sources.configure(yscrollcommand=scrollbar.set)
+        def scrolled(first, last):
+            scrollbar.set(first, last)
+            self._schedule_source_positions()
+        self.sources.configure(yscrollcommand=scrolled)
         self.sources.pack(side="left", fill="both", expand=True)
         actions = ttk.Frame(page)
         actions.pack(fill="x", pady=12)
-        ttk.Button(actions, text=self.tx("啟用／停用來源", "Enable / disable source"), command=self._toggle_source).pack(side="left")
-        ttk.Button(actions, text=self.tx("設定來源金鑰", "Configure API key"), command=self._source_key).pack(side="left", padx=8)
+        self.check_sources_button = ttk.Button(actions, text=self.tx("檢查來源", "Check sources"),
+                                               command=self.check_all, style="Primary.TButton")
+        self.check_sources_button.pack(side="left")
+        self.source_pause_button, self.source_cancel_button = self.owner.job_controls(actions)
+        progress_row = ttk.Frame(page)
+        progress_row.pack(fill="x", pady=(0, 10))
+        ttk.Label(progress_row, textvariable=self.owner.status_text, font=("Arial", 11, "bold")).pack(side="left")
+        self.source_progress = ProgressView(progress_row, self.owner.progress_value, self.owner.elapsed_text)
+        self.source_progress.pack(side="right", padx=(20, 0))
         self.source_note = tk.StringVar()
         ttk.Label(page, textvariable=self.source_note, wraplength=980, style="Muted.TLabel").pack(anchor="w")
         self.sources.bind("<<TreeviewSelect>>", self._source_selected)
+        self.sources.bind("<Configure>", lambda _: self._schedule_source_positions())
 
     def update_all(self):
         self.owner.scope.set(tr("全套報表"))
@@ -756,6 +772,7 @@ class Dashboard(ttk.Frame):
                 button.place_forget()
                 continue
             x, y, width, height = bounds
+            button.set_background(SELECTION if key in self.compare_details.selection() else WHITE)
             button.place(x=x + 2, y=y + 2, width=width - 4, height=height - 4)
 
     def _compare_preview(self, event):
@@ -770,6 +787,7 @@ class Dashboard(ttk.Frame):
                   wraplength=480).pack(expand=True, padx=18, pady=16)
 
     def _comparison_empty(self):
+        self.mode.set(self.preferred_comparison_mode)
         self.compare_info.set(self.tx("在左側點選商品即可開始，選取清單可逐項移除。",
                                       "Click commodities on the left to begin. Remove individual items from the selection."))
         self.compare_note = self.compare_info.get()
@@ -798,6 +816,10 @@ class Dashboard(ttk.Frame):
         self.comparison_custom_dates = True
         self._draw_comparison()
 
+    def _comparison_mode_changed(self):
+        self.preferred_comparison_mode = self.mode.get()
+        self._draw_comparison()
+
     def _draw_comparison(self):
         self.compare_generation += 1
         self.zoom_button.configure(state="disabled")
@@ -814,7 +836,7 @@ class Dashboard(ttk.Frame):
             self.compare_note = self.compare_info.get()
             self._empty_plot(self.compare_plot, self.compare_info.get())
             return
-        keys, start, end, mode = self.selected[:], self.start.get(), self.end.get(), self.mode.get()
+        keys, start, end, mode = self.selected[:], self.start.get(), self.end.get(), self.preferred_comparison_mode
         try:
             bounds.validate(start, end)
         except ValueError as exc:
@@ -856,7 +878,7 @@ class Dashboard(ttk.Frame):
                 (market.label(market.REGIONS, q.series.region, self.language) + " / " +
                  market.label(market.QUOTE_TYPES, q.series.quote_type, self.language)) if q else "—",
                 len(points) if result else "…",
-                status or base, display_unit(q.latest.unit) if q and q.latest else "—", "×"),
+                status or base, display_unit(q.latest.unit) if q and q.latest else "—", ""),
                 tags=("unavailable" if status and result else tag,))
         self._refresh_remove_buttons()
 
@@ -871,8 +893,9 @@ class Dashboard(ttk.Frame):
         container = target if target is not None else self.detail_plot if detail else self.compare_plot
         if not detail and target is None:
             self._comparison_rows(result)
-            if result.native_fallback:
-                self.mode.set("indexed")
+            # Reflect the actual chart while retaining the user's native-price
+            # preference, so removing the incompatible series restores prices.
+            self.mode.set(result.mode)
         if not any(result.series.values()):
             message = self.tx("所選期間沒有可繪製的同口徑報價。\n請延長期間，或移除清單中無資料的商品。",
                               "No comparable quotes to plot in this period.\nExtend the period or remove unavailable commodities.")
@@ -1057,7 +1080,7 @@ class Dashboard(ttk.Frame):
                 return
             bounds.validate(self.start.get(), self.end.get())
             rolling = (self.start.get(), self.end.get()) == bounds.period(days)
-            preset = market_settings.Preset(name.strip(), tuple(self.selected), self.mode.get(), days,
+            preset = market_settings.Preset(name.strip(), tuple(self.selected), self.preferred_comparison_mode, days,
                                             "" if rolling else self.start.get(), "" if rolling else self.end.get())
             comparisons = (*(p for p in self.prefs.comparisons if p.name != preset.name), preset)
             self._save_preferences(replace(self.prefs, comparisons=comparisons))
@@ -1070,6 +1093,7 @@ class Dashboard(ttk.Frame):
         preset = next((p for p in self.prefs.comparisons if p.name == self.preset.get()), None)
         if preset:
             self.selected = list(preset.keys)
+            self.preferred_comparison_mode = preset.mode
             self.mode.set(preset.mode)
             self.period.set(str(preset.days))
             self.comparison_custom_dates = bool(preset.start and preset.end)
@@ -1088,21 +1112,62 @@ class Dashboard(ttk.Frame):
         for spec in specs:
             if spec.active:
                 groups.setdefault(spec.source, []).append(spec)
+        selected, scroll = self.sources.selection(), self.sources.yview()
+        for frame, *_ in self.source_controls.values():
+            frame.destroy()
+        self.source_controls.clear()
+        self.source_specs = groups
         self.sources.delete(*self.sources.get_children())
         for source, group in sorted(groups.items()):
             health = self.source_health.get(source, {})
             last = health.get("last_success", "")
-            problems = [market_settings.source_problem(s, keys) for s in group]
-            missing_key = all(problems) and "key_required" in problems
             enabled = market_settings.source_enabled(source, specs, set(keys), self.prefs)
-            incomplete = all(problems) and "setup_required" in problems
-            state = (self.tx("已停用（需設定管道）", "Disabled (setup required)") if incomplete else
-                     self.tx("已停用（需要金鑰）", "Disabled (API key required)") if missing_key else
-                     self.tx("已啟用", "Enabled") if enabled else self.tx("已停用", "Disabled"))
             self.sources.insert("", "end", iid=source, values=(market.label(market.SOURCE_NAMES, source, self.language), len(group), last[:19] or "—",
-                                                               health.get("failed", 0), state))
+                                                               health.get("failed", 0), ""))
+            frame = tk.Frame(self.sources, background=WHITE, borderwidth=0, highlightthickness=0)
+            variable = tk.BooleanVar(master=self, value=enabled)
+            switch = Switch(frame, variable=variable, command=lambda key=source: self._toggle_source(key))
+            switch.pack(side="left", padx=(8, 4))
+            label = tk.Label(frame, text=self.tx("(需要金鑰)", "(API key required)")
+                             if any(s.adapter_config.get("api_key_name") for s in group) else "",
+                             background=WHITE, foreground=NAVY, borderwidth=0, font=("Arial", 9))
+            label.pack(side="left")
+            self.source_controls[source] = frame, variable, switch, label
+        if selected and self.sources.exists(selected[0]):
+            self.sources.selection_set(selected)
+        if scroll:
+            self.sources.yview_moveto(scroll[0])
+        self.set_sources_busy(self._sources_busy)
+        self._schedule_source_positions()
+
+    def set_sources_busy(self, busy):
+        self._sources_busy = busy
+        for source, (_, _, switch, _) in self.source_controls.items():
+            incomplete = all(s.adapter_config.get("setup_required") for s in self.source_specs[source])
+            switch.configure(state="disabled" if busy or incomplete else "normal")
+
+    def _schedule_source_positions(self):
+        if not self._source_position_pending:
+            self._source_position_pending = True
+            self.after_idle(self._position_source_controls)
+
+    def _position_source_controls(self):
+        self._source_position_pending = False
+        selected = set(self.sources.selection())
+        for source, (frame, _, switch, label) in self.source_controls.items():
+            bounds = self.sources.bbox(source, "state")
+            if not bounds:
+                frame.place_forget()
+                continue
+            x, y, width, height = bounds
+            background = SELECTION if source in selected else WHITE
+            frame.configure(background=background)
+            label.configure(background=background)
+            switch.set_background(background)
+            frame.place(x=x+1, y=y+1, width=width-2, height=height-2)
 
     def _source_selected(self, *_):
+        self._schedule_source_positions()
         from ..config import load, load_secrets
         selected = self.sources.selection()
         if selected:
@@ -1112,45 +1177,42 @@ class Dashboard(ttk.Frame):
                         if s.source == selected[0] and s.active} - {""}
             note = self.tx("來源金鑰僅儲存在此電腦。", "API keys are stored only on this computer.")
             if problems:
-                note = self.tx("尚未完成金鑰或管道設定，此來源已停用。完成設定後可手動啟用。",
-                               "Source disabled until its API key or connection is configured. Enable it manually afterward.")
+                note = self.tx("開啟此來源時會要求金鑰；尚待設定的管道需先完成設定。",
+                               "Turning on this source requests an API key. Incomplete connections must be configured first.")
             self.source_note.set("\n".join(dict.fromkeys(failed))[:600] or note)
 
-    def _toggle_source(self):
+    def _toggle_source(self, source):
         from ..config import load, load_secrets
-        selected = self.sources.selection()
-        if selected:
-            source = selected[0]
-            specs = load().series
-            secret_names = {key for key, value in load_secrets().items() if value}
-            problems = {market_settings.source_problem(s, secret_names) for s in specs
-                        if s.source == source and s.active} - {""}
-            if problems and not any(s.active and s.source == source and
-                                    not market_settings.source_problem(s, secret_names) for s in specs):
-                messagebox.showinfo(self.owner.app_name,
-                    self.tx("此來源尚未完成設定，請先設定金鑰或資料管道後再啟用。",
-                            "Complete this source's API key or connection setup before enabling it."), parent=self)
-                return
-            self._save_preferences(replace(self.prefs, sources={**self.prefs.sources,
-                source: not market_settings.source_enabled(source, specs, secret_names, self.prefs)}))
+        _, variable, _, _ = self.source_controls[source]
+        if self._sources_busy or self.owner.controller.busy:
             self._render_sources()
-            self.reload()
-
-    def _source_key(self):
-        from ..config import load
-        selected = self.sources.selection()
-        if not selected:
             return
-        names = {s.adapter_config.get("api_key_name") for s in load().series if s.source == selected[0]} - {None}
-        if not names:
-            messagebox.showinfo(self.owner.app_name, self.tx("此公開來源不需要金鑰。", "This public source does not require an API key."), parent=self)
-            return
-        for name in sorted(names):
-            value = simpledialog.askstring(self.owner.app_name, self.tx(f"{name}（留空移除）", f"{name} (leave empty to remove)"),
-                                           show="•", parent=self)
-            if value is not None and not self.owner.smoke:
-                market_settings.save_source_key(name, value)
-        self._render_sources()
+        enabled = variable.get()
+        self.sources.selection_set(source)
+        specs = load().series
+        group = [s for s in specs if s.source == source and s.active]
+        try:
+            if enabled:
+                if not any(not s.adapter_config.get("setup_required") for s in group):
+                    return
+                secrets = load_secrets()
+                names = {s.adapter_config.get("api_key_name") for s in group} - {None, ""}
+                for name in sorted(names):
+                    title = market.label(market.SOURCE_NAMES, source, self.language)
+                    value = simpledialog.askstring(title, self.tx("API KEY（儲存後開啟來源）", "API KEY (save to enable source)"),
+                                                   initialvalue=secrets.get(name, ""), show="•", parent=self)
+                    if not value or not value.strip():
+                        return
+                    if not self.owner.smoke:
+                        market_settings.save_source_key(name, value)
+            self._save_preferences(replace(self.prefs, sources={**self.prefs.sources,
+                source: enabled}))
+        except (OSError, ValueError):
+            messagebox.showerror(self.owner.app_name,
+                self.tx("無法儲存來源設定，請確認本機資料夾可寫入後再試。",
+                        "Cannot save source settings. Check that your local data folder is writable and try again."), parent=self)
+        finally:
+            self._render_sources()
         self.reload()
 
     def open_summary(self):
@@ -1174,6 +1236,10 @@ class Dashboard(ttk.Frame):
             raise ValueError("Settings must be in the sidebar above the local-data note")
         if hasattr(self, "summary") or hasattr(self, "search_summary"):
             raise ValueError("Overview and search count subtitles must stay removed")
+        if self.mode.get() != "absolute" or self.preferred_comparison_mode != "absolute":
+            raise ValueError("Comparisons must initially use native prices")
+        if any(isinstance(child, ttk.Button) for child in self.search_entry.master.winfo_children()[0].winfo_children()):
+            raise ValueError("Commodity search header must not contain an update button")
         today = date.today()
         today_iso = today.isoformat()
         previous_iso = (today - timedelta(days=1)).isoformat()
@@ -1315,6 +1381,28 @@ class Dashboard(ttk.Frame):
             self.owner._start_job = start_job
         if actions != [("refresh", True), ("refresh", False)]:
             raise ValueError("Routine update and full check must use different refresh modes")
+        self.show("sources")
+        self.update_idletasks()
+        self.sources.see("census_trade")
+        self.update_idletasks()
+        self._position_source_controls()
+        frame, variable, switch, label = self.source_controls["census_trade"]
+        if (self.sources.item("census_trade", "values")[-1]
+                or not frame.winfo_ismapped() or variable.get() or switch.cget("text")
+                or label.cget("text") != self.tx("(需要金鑰)", "(API key required)")
+                or label.winfo_x() <= switch.winfo_x()
+                or label.winfo_x() + label.winfo_reqwidth() > frame.winfo_width()):
+            raise ValueError("Census needs an inline switch and a visible key-required note to its right")
+        self.set_sources_busy(True)
+        if not switch.instate(("disabled",)):
+            raise ValueError("Source switches must be locked while updating")
+        self.set_sources_busy(False)
+        self.sources.yview_moveto(0)
+        self.update_idletasks()
+        self._position_source_controls()
+        if any(frame.winfo_ismapped() and not self.sources.bbox(source, "state")
+               for source, (frame, *_) in self.source_controls.items()):
+            raise ValueError("Scrolled source switches must follow their rows")
         if self.pages["market"] is self.pages["search"]:
             raise ValueError("Overview and commodity search must be separate pages")
         source_var = self.filters["source"][0]
@@ -1365,6 +1453,11 @@ class Dashboard(ttk.Frame):
             raise ValueError("Quote details must use the concise date, validity and source order")
         self.show("search")
         self.update_idletasks()
+        if any(not field.auto_apply or not field.entry.bind("<KeyRelease>")
+               for field in self.detail_dates):
+            raise ValueError("Commodity chart dates must apply automatically")
+        if any(isinstance(child, ttk.Button) for child in self.detail_dates[0].master.master.winfo_children()):
+            raise ValueError("Commodity chart must not have a date Apply button")
         self._initial_search_width()
         change_edge = sum(self.table.column(key, "width") for key in ("#0", "name", "price", "unit", "date", "change"))
         if abs(self.search_split.sashpos(0) - change_edge - self.search_ybar.winfo_reqwidth() - 4) > 2:
@@ -1384,8 +1477,8 @@ class Dashboard(ttk.Frame):
                 or any(field.winfo_width() < field.winfo_reqwidth() for field in self.detail_dates)):
             raise ValueError("Detail date entries must be fully visible on one row")
         for field in self.detail_dates:
-            if (field.button.cget("text") or field.calendar_icon.width() != 28
-                    or field.calendar_icon.height() != 28):
+            if (field.button.cget("text") or field.calendar_icon.width() != pixels(field, 18)
+                    or field.calendar_icon.height() != pixels(field, 18)):
                 raise ValueError("Date pickers must use a calendar image")
             popup = field.open()
             if popup is None or popup.bounds != DateBounds(date.fromisoformat(previous_iso), today):
@@ -1422,7 +1515,10 @@ class Dashboard(ttk.Frame):
             raise ValueError("Individual comparison removal failed")
         self.show("compare")
         self.update_idletasks()
-        if any(field.button.cget("text") or field.calendar_icon.width() != 28 for field in self.comparison_dates):
+        if (any(not field.auto_apply for field in self.comparison_dates)
+                or any(isinstance(child, ttk.Button) for child in self.comparison_dates[0].master.winfo_children())):
+            raise ValueError("Comparison chart dates must apply automatically without an Apply button")
+        if any(field.button.cget("text") or field.calendar_icon.width() != pixels(field, 18) for field in self.comparison_dates):
             raise ValueError("Comparison date pickers must use calendar images")
         button_styles = ttk.Style(self)
         button_backgrounds = {
@@ -1433,7 +1529,9 @@ class Dashboard(ttk.Frame):
         if (self.zoom_button.master.master is not self.compare_card
                 or self.compare_plot.master is not self.compare_card
                 or zoom_pack.get("side") != "right"
-                or not self.zoom_button.cget("text").startswith("↗")
+                or self.zoom_button.cget("text") != self.tx("放大圖表", "Expand chart")
+                or self.zoom_button.kind != "magnify" or self.zoom_button.cget("compound") != "none"
+                or int(self.zoom_button.cget("borderwidth")) or int(self.zoom_button.cget("highlightthickness"))
                 or any(value in {"", "#ffffff", "white"} for value in button_backgrounds.values())):
             raise ValueError(
                 "Chart expansion control or global button contrast is incorrect: "
@@ -1444,17 +1542,14 @@ class Dashboard(ttk.Frame):
         self._position_remove_buttons()
         self.update_idletasks()
         remove_button = self.remove_buttons.get(quotes[1].series.key)
-        remove_font = tkfont.Font(font=remove_button.cget("font")) if remove_button else None
         if (remove_button is None or remove_button.cget("text") != "×"
-                or remove_font.actual("weight") != "bold"
-                or abs(int(remove_font.actual("size"))) < 16
-                or str(remove_button.cget("background")).lower() in {"#ffffff", "white"}
+                or remove_button.normal_image.width() != pixels(remove_button, 20)
+                or int(remove_button.cget("borderwidth")) or int(remove_button.cget("highlightthickness"))
                 or not remove_button.winfo_ismapped()):
             raise ValueError(
-                "Comparison remove control must be a visible large bold button: "
+                "Comparison remove control must be a visible borderless image button: "
                 f"button={remove_button is not None}, "
                 f"text={remove_button.cget('text') if remove_button else None!r}, "
-                f"font={remove_font.actual() if remove_font else None!r}, "
                 f"mapped={remove_button.winfo_ismapped() if remove_button else None}, "
                 f"manager={remove_button.winfo_manager() if remove_button else None!r}, "
                 f"tree_mapped={self.compare_details.winfo_ismapped()}, "
@@ -1489,6 +1584,13 @@ class Dashboard(ttk.Frame):
         if self.tx("日期必須在現有資料範圍內：", "Available dates: ") not in self.compare_info.get():
             raise ValueError("Manually typed dates must also obey history bounds")
         self._period_changed()
+        self._plot((market.Comparison("indexed", chart, "2026-09-01", native_fallback=True), "", None), detail=False)
+        if self.mode.get() != "indexed" or self.preferred_comparison_mode != "absolute":
+            raise ValueError("Automatic indexing must keep the native-price preference")
+        compatible = {q.series.key: chart[q.series.key] for q in quotes[1:3]}
+        self._plot((market.Comparison("absolute", compatible, None), "", None), detail=False)
+        if self.mode.get() != "absolute":
+            raise ValueError("Compatible units must restore native prices after automatic indexing")
         self._plot((market.Comparison("indexed", chart, "2026-09-01"), "", None), detail=False)
         if len(self.chart_canvas.figure.axes[0].lines) != 4:
             raise ValueError("Four-series chart failed")
@@ -1555,4 +1657,7 @@ class Dashboard(ttk.Frame):
                 "compact-single-calendar", "same-row-detail-dates", "source-management",
                 "full-commodity-names", "two-line-commodity-items", "abbreviation-filter",
                 "compact-commodity-table", "resizable-commodity-columns", "bracketed-name-qualifiers",
-                "calendar-image-buttons", "price-table-change-column"]
+                "calendar-image-buttons", "price-table-change-column", "inline-source-switches",
+                "key-required-switch-note", "source-switch-scroll", "source-switch-busy-lock",
+                "magnifier-chart-button", "auto-apply-detail-dates", "auto-apply-comparison-dates", "clean-search-actions",
+                "native-comparison-default", "automatic-index-fallback", "native-restored-after-fallback"]

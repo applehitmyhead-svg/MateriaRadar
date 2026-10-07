@@ -11,6 +11,7 @@ LANGUAGE = "zh-TW"
 EN = {
     "立即更新": "Update prices", "日常更新": "Routine update",
     "完整更新": "Full update",
+    "檢查來源": "Check sources", "已運行 {v0}": "Elapsed {v0}",
     "背景排程略過剛已成功檢查的來源": "Scheduled runs skip recently checked sources",
     "更新範圍：可用 {v0} 項，檢查 {v1} 項，略過剛已成功檢查的 {v2} 項。": "Update scope: {v0} available, {v1} to check, {v2} recently checked and skipped.",
     "來源尚未到檢查時間；沿用既有價格重建報表。": "Sources are not due yet. Rebuilding reports from stored prices.",

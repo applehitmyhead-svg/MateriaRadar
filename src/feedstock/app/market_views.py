@@ -4,11 +4,11 @@ from __future__ import annotations
 import tkinter as tk
 from datetime import date
 from decimal import Decimal
-from math import cos, pi, sin
 from tkinter import ttk
 
 from .. import catalogs, market, market_periods
 from .i18n import tr
+from .icons import photo
 from .theme import DANGER, MUTED, SELECTION, TEAL
 
 FREQUENCIES = {"daily": ("日報價", "Daily quotes"), "W": ("週報價", "Weekly quotes"),
@@ -43,25 +43,8 @@ def display_unit(unit: str) -> str:
 
 
 def star_images(master) -> tuple[tk.PhotoImage, tk.PhotoImage]:
-    """Large, transparent vector-shaped stars; independent of installed symbol fonts."""
-    points = [(12 + (11 if i % 2 == 0 else 4.7) * cos(-pi / 2 + i * pi / 5),
-               12 + (11 if i % 2 == 0 else 4.7) * sin(-pi / 2 + i * pi / 5)) for i in range(10)]
-    images = []
-    for filled in (False, True):
-        im = tk.PhotoImage(master=master, width=24, height=24)
-        for y in range(24):
-            for x in range(24):
-                inside, distance = False, float("inf")
-                for a, b in zip(points, points[1:] + points[:1], strict=True):
-                    if (a[1] > y + .5) != (b[1] > y + .5) and x + .5 < (b[0] - a[0]) * (y + .5 - a[1]) / (b[1] - a[1]) + a[0]:
-                        inside = not inside
-                    dx, dy = b[0] - a[0], b[1] - a[1]
-                    t = max(0, min(1, ((x + .5 - a[0]) * dx + (y + .5 - a[1]) * dy) / (dx * dx + dy * dy)))
-                    distance = min(distance, (x + .5 - a[0] - t * dx) ** 2 + (y + .5 - a[1] - t * dy) ** 2)
-                if inside and (filled or distance < 1.8):
-                    im.put("#CB9418" if filled else "#6F8895", (x, y))
-        images.append(im)
-    return tuple(images)
+    return tuple(photo(master, "star", "#CB9418" if selected else "#6F8895", size=22, selected=selected)
+                 for selected in (False, True))
 
 
 class Rankings(ttk.Frame):
@@ -250,6 +233,7 @@ class ComparisonPicker(ttk.Frame):
         frame = ttk.Frame(self)
         frame.pack(fill="both", expand=True)
         self.table = ttk.Treeview(frame, columns=("name",), show="tree headings", selectmode="browse", style="Picker.Treeview")
+        self.selection_icons = photo(self, "plus", MUTED, size=18), photo(self, "check", TEAL, size=18)
         for key, title, width in (("#0", tx("選取", "Add"), 40), ("name", tx("商品與報價", "Commodity & quote"), 285)):
             self.table.heading(key, text=title)
             self.table.column(key, width=width, minwidth=160 if key == "name" else width, stretch=key == "name")
@@ -286,7 +270,7 @@ class ComparisonPicker(ttk.Frame):
             p, chosen = q.latest, q.series.key in self.selected
             info = (f"{number(p.value)} {display_unit(p.unit)} · {p.display_day}" if p else
                     market.label(market.STATES, q.state, self.language))
-            self.table.insert("", "end", iid=q.series.key, text="✓" if chosen else "+",
+            self.table.insert("", "end", iid=q.series.key, image=self.selection_icons[chosen],
                 values=(quote_name(q, self.language) + "\n" + info,),
                 tags=("chosen" if chosen else "empty" if not p else "available",))
         if scroll:

@@ -48,7 +48,8 @@ def ingest_specs(cfg, catalog: str | None, daily: bool):
 def export_books(conn, *, out_dir: Path | None = None, catalog: str | None = None,
                  out_path: Path | None = None, window_days: int = 400, monthly: bool = False,
                  legacy: bool = False, emit: Callable[[str], None] = print,
-                 cancel: Event | None = None) -> JobResult:
+                 cancel: Event | None = None,
+                 on_progress: Callable[[int, int], None] | None = None) -> JobResult:
     if out_path is not None and catalog is None:
         raise ConfigError("a single output path requires a catalog")
     scopes = [catalogs.book(catalog)] if catalog else catalogs.BOOKS
@@ -71,6 +72,8 @@ def export_books(conn, *, out_dir: Path | None = None, catalog: str | None = Non
         from .market_export import SUMMARY_NAME
         scope = catalogs.BookScope("summary", "跨產業總表", "market-summary")
         targets.append((scope, targets[0][1].parent / SUMMARY_NAME))
+    if on_progress:
+        on_progress(0, len(targets))
     try:
         with contextlib.ExitStack() as locks:
             # One snapshot spans all books. Per-file locks alone let a slower, older
@@ -85,16 +88,18 @@ def export_books(conn, *, out_dir: Path | None = None, catalog: str | None = Non
                 conn.execute("BEGIN")
             try:
                 return _export_targets(conn, targets, window_days=window_days, monthly=monthly,
-                                       emit=emit, cancel=cancel)
+                                       emit=emit, cancel=cancel, on_progress=on_progress)
             finally:
                 if own_snapshot:
                     conn.rollback()
     except BusyError:
         emit("另一個活頁簿匯出正在執行；本次所有表格均待重建，請稍後重新匯出。")
+        if on_progress:
+            on_progress(len(targets), len(targets))
         return JobResult("partial", failed=len(targets), pending=[p for _, p in targets])
 
 
-def _export_targets(conn, targets, *, window_days, monthly, emit, cancel) -> JobResult:
+def _export_targets(conn, targets, *, window_days, monthly, emit, cancel, on_progress=None) -> JobResult:
     from . import export
     from .market import MarketData
     from .market_export import build_summary
@@ -102,7 +107,7 @@ def _export_targets(conn, targets, *, window_days, monthly, emit, cancel) -> Job
 
     result = JobResult("success")
     data = MarketData(conn)
-    for scope, target in targets:
+    for index, (scope, target) in enumerate(targets, 1):
         if checkpoint := getattr(cancel, "checkpoint", None):
             checkpoint()
         if cancel and cancel.is_set():
@@ -143,6 +148,8 @@ def _export_targets(conn, targets, *, window_days, monthly, emit, cancel) -> Job
         finally:
             if temporary is not None:
                 temporary.unlink(missing_ok=True)
+        if on_progress:
+            on_progress(index, len(targets))
     if result.status == "cancelled":
         result.pending = [path for _, path in targets if path not in result.outputs]
     for directory in {path.parent for _, path in targets}:
@@ -155,7 +162,8 @@ def _export_targets(conn, targets, *, window_days, monthly, emit, cancel) -> Job
 
 def run_job(kind: str, *, catalog: str | None = None, out_dir: Path | None = None,
             daily: bool = True, window_days: int = 400, cancel: Event | None = None,
-            emit: Callable[[str], None] = print, scheduled: bool = False) -> JobResult:
+            emit: Callable[[str], None] = print, scheduled: bool = False,
+            on_progress: Callable[[int, int], None] | None = None) -> JobResult:
     from . import seed, settings
 
     if kind not in {"init", "refresh", "export"}:
@@ -163,6 +171,14 @@ def run_job(kind: str, *, catalog: str | None = None, out_dir: Path | None = Non
     if catalog:
         catalogs.book(catalog)
     folder = Path(out_dir or settings.load().output_dir or paths.default_output_dir())
+    completed_sources: set[str] = set()
+    source_count = 0
+    export_count = 1 if catalog else len(catalogs.BOOKS) + 1
+
+    def report(export_done=0):
+        if on_progress:
+            on_progress(len(completed_sources) + export_done, source_count + export_count)
+
     try:
         # Initialisation and migration are also writers. A read-only export can release
         # this lock once initialisation finishes; its SQLite transaction is a snapshot.
@@ -179,6 +195,8 @@ def run_job(kind: str, *, catalog: str | None = None, out_dir: Path | None = Non
                     cfg = config.load()
                     selection = refresh_policy.plan(cfg, catalog, full=not daily)
                     specs = selection.specs
+                    source_count = len(specs)
+                    report()
                     emit(f"更新範圍：可用 {selection.total} 項，檢查 {len(specs)} 項，略過剛已成功檢查的 {selection.fresh} 項。")
                     emit(f"開始更新 {len(specs)} 個序列（{'日常更新' if daily else '完整更新'}）")
 
@@ -188,6 +206,9 @@ def run_job(kind: str, *, catalog: str | None = None, out_dir: Path | None = Non
                             return
                         detail = outcome.error if outcome.status == "failed" else str(outcome.stats)
                         emit(f"[{done}/{total}] {outcome.key}: {outcome.status} {detail}")
+                        if not (outcome.status == "skipped" and outcome.error == "cancelled"):
+                            completed_sources.add(outcome.key)
+                            report()
 
                     if specs:
                         emit("先完成第一輪，等待較久的來源會排到最後重試。")
@@ -210,7 +231,8 @@ def run_job(kind: str, *, catalog: str | None = None, out_dir: Path | None = Non
         with contextlib.closing(db.connect(readonly=True)) as conn:
             conn.execute("BEGIN")
             result = export_books(conn, out_dir=folder, catalog=catalog,
-                                  window_days=window_days, emit=emit, cancel=cancel)
+                                  window_days=window_days, emit=emit, cancel=cancel,
+                                  **({"on_progress": lambda done, total: report(done)} if on_progress else {}))
             conn.rollback()
         result.failed += failures
         if result.failed and result.status == "success":

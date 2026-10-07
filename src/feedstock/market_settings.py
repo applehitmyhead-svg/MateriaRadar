@@ -30,7 +30,7 @@ def source_enabled(source: str, specs, secret_names: set[str], prefs) -> bool:
 class Preset:
     name: str
     keys: tuple[str, ...]
-    mode: str = "indexed"
+    mode: str = "absolute"
     days: int = 365
     start: str = ""
     end: str = ""

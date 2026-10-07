@@ -586,7 +586,7 @@ class Comparison:
 
 
 def compare(data: MarketData, keys: list[str], start: str, end: str,
-            mode: str = "indexed") -> Comparison:
+            mode: str = "absolute") -> Comparison:
     if not 1 <= len(keys) <= 4 or len(set(keys)) != len(keys):
         raise ValueError("Select one to four distinct series")
     if mode not in {"indexed", "absolute"}:

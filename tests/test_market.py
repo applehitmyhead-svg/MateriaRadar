@@ -144,7 +144,7 @@ def test_index_keeps_real_baseline_dates_and_spreads_require_verified_basis(conn
         _seed(conn, key, values=prices)
     data = market.MarketData(conn, today=date(2026, 9, 12), metadata=False)
     keys = ["cn.spot.a", "cn.spot.b"]
-    result = market.compare(data, keys, "2026-09-01", "2026-09-12")
+    result = market.compare(data, keys, "2026-09-01", "2026-09-12", "indexed")
     assert result.base_date is None
     assert result.base_dates == {keys[0]: "2026-09-08", keys[1]: "2026-09-09"}
     assert all(points[0][1] == 100 for points in result.series.values())
@@ -157,8 +157,23 @@ def test_index_keeps_real_baseline_dates_and_spreads_require_verified_basis(conn
     assert result.spread == ("2026-09-10", Decimal("140"))
     with pytest.raises(ValueError, match="four distinct"):
         market.compare(data, keys * 3, "2026-09-01", "2026-09-12")
-    result = market.compare(data, keys, "2026-09-08", "2026-09-09")
+    result = market.compare(data, keys, "2026-09-08", "2026-09-09", "indexed")
     assert len(result.series) == 2 and all(points[0][1] == 100 for points in result.series.values())
+
+
+@pytest.mark.parametrize(("unit", "currency", "expected"), [
+    ("CNY/MT", "CNY", "absolute"), ("USD/MT", "USD", "indexed"), ("CNY/kg", "CNY", "indexed"),
+])
+def test_default_comparison_uses_prices_and_falls_back_only_for_currency_or_units(conn, unit, currency, expected):
+    _seed(conn, "cn.spot.a", values=[("2026-09-01", "", "500"), ("2026-09-11", "", "600")])
+    _seed(conn, "cn.spot.b", unit=unit, currency=currency,
+          values=[("2026-09-01", "", "200"), ("2026-09-11", "", "220")])
+    data = market.MarketData(conn, today=date(2026, 9, 12), metadata=False)
+    result = market.compare(data, ["cn.spot.a", "cn.spot.b"], "2026-09-01", "2026-09-12")
+    assert result.mode == expected and result.native_fallback == (expected == "indexed")
+    assert [v for _, v in result.series["cn.spot.a"]] == ([500, 600] if expected == "absolute" else [100, 120])
+    same = market.compare(data, ["cn.spot.a"], "2026-09-01", "2026-09-12")
+    assert same.mode == "absolute" and not same.native_fallback
 
 
 def test_mixed_frequency_and_units_use_real_quotes_without_blocking_available_series(conn):
@@ -385,6 +400,7 @@ def test_saved_comparison_and_favorites_roundtrip_does_not_change_legacy_setting
     legacy = data_dir / "settings.json"
     legacy.write_text('{"language":"en"}')
     preset = market_settings.Preset("Methanol", ("one", "two"), days=90)
+    assert preset.mode == "absolute"
     prefs = market_settings.Preferences(("one",), (preset,), {"census_trade": False})
     market_settings.save(prefs)
     assert market_settings.load() == prefs

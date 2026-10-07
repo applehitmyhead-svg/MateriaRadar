@@ -22,7 +22,7 @@ class ScheduleRow(ttk.Frame):
                                   state="normal", width=5, height=8)
         self.combo.pack(side="left")
         self.remove_button = remove_button(self, lambda: remove(self))
-        self.remove_button.configure(width=2, padx=2, pady=0)
+        self.remove_button.configure(padx=2, pady=0)
         self.remove_button.pack(side="left", padx=(10, 0))
         self.toggle = Switch(self, variable=self.enabled)
         self.toggle.pack(side="right")

@@ -129,6 +129,10 @@ class AppController:
             self._cancel.set()
             return True
 
+    def report_progress(self, name: str, done: int, total: int) -> None:
+        """Workers report counts through the event queue, never through Tk."""
+        self._events.put(AppEvent("progress", name, (done, total)))
+
     @property
     def pause_requested(self) -> bool:
         with self._guard:
