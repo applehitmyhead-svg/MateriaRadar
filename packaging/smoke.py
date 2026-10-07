@@ -209,7 +209,8 @@ def smoke(bundle: Path, *, require_seed: bool, https: bool) -> dict:
             raise ValueError("GUI smoke did not confirm a working window with all seven books")
         dashboard_required = {"four-series-chart", "recent-monthly-rankings", "simplified-quote-frequencies",
                                "due-update-action", "full-update-action", "sidebar-settings",
-                               "clean-page-headings", "stable-chart-hover", "concise-price-copy"}
+                               "clean-page-headings", "stable-chart-hover", "concise-price-copy",
+                               "unlimited-industry-rankings", "unchanged-quotes", "stable-detail-tabs", "bounded-calendars"}
         if not dashboard_required.issubset(gui_result.get("dashboard_checked", [])):
             raise ValueError("GUI smoke did not exercise the dashboard and TkAgg")
         reports.append({"gui": shareable(gui_result, work)})

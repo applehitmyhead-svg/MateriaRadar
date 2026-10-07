@@ -13,6 +13,7 @@ from tkinter import font as tkfont
 from tkinter import messagebox, simpledialog, ttk
 
 from .. import catalogs, db, market, market_settings, paths
+from .date_picker import DateBounds, DateEntry
 from .i18n import tr
 from .market_views import ComparisonPicker, Rankings, display_unit, series_label, star_images
 from .theme import (
@@ -71,6 +72,9 @@ class Dashboard(ttk.Frame):
         self.language = owner.language
         self.quotes: list[market.Quote] = []
         self.by_key: dict[str, market.Quote] = {}
+        self.history_limits: dict[str, tuple[str, str]] = {}
+        self.detail_key = None
+        self.comparison_custom_dates = False
         self.source_health = {}
         self.summary_file_state = tk.StringVar()
         self.selected: list[str] = []
@@ -248,15 +252,29 @@ class Dashboard(ttk.Frame):
         buttons.pack(fill="x")
         ttk.Button(buttons, text=self.tx("收藏／取消", "Toggle favorite"), command=self._favorite).pack(side="left")
         ttk.Button(buttons, text=self.tx("加入比較", "Compare"), command=self._add_compare).pack(side="right")
-        tabs = ttk.Notebook(detail)
-        tabs.pack(fill="both", expand=True, pady=(12, 0))
-        trend = ttk.Frame(tabs, style="Card.TFrame", padding=6)
-        provenance = ttk.Frame(tabs, style="Card.TFrame", padding=12)
-        tabs.add(trend, text=self.tx("價格走勢", "Trend"))
-        tabs.add(provenance, text=self.tx("報價與來源", "Quote & source"))
+        tabs = ttk.Frame(detail, style="Card.TFrame")
+        tabs.pack(fill="x", pady=(12, 0))
+        self.detail_tab_buttons = {}
+        for col, (key, zh, en) in enumerate((("trend", "價格走勢", "Trend"),
+                                            ("source", "報價與來源", "Quote & source"))):
+            tabs.columnconfigure(col, weight=1, uniform="detail-tab")
+            button = ttk.Button(tabs, text=self.tx(zh, en), width=18,
+                                command=lambda k=key: self._detail_tab(k))
+            button.grid(row=0, column=col, sticky="ew", padx=(0, 4 if col == 0 else 0))
+            self.detail_tab_buttons[key] = button
+        stack = ttk.Frame(detail, style="Card.TFrame")
+        stack.pack(fill="both", expand=True)
+        stack.rowconfigure(0, weight=1)
+        stack.columnconfigure(0, weight=1)
+        trend = ttk.Frame(stack, style="Card.TFrame", padding=6)
+        provenance = ttk.Frame(stack, style="Card.TFrame", padding=12)
+        self.detail_pages = {"trend": trend, "source": provenance}
+        for frame in self.detail_pages.values():
+            frame.grid(row=0, column=0, sticky="nsew")
+        self._detail_tab("trend")
         self.detail_period = tk.StringVar(value="90")
-        self.detail_start = tk.StringVar(value=(date.today() - timedelta(days=90)).isoformat())
-        self.detail_end = tk.StringVar(value=date.today().isoformat())
+        self.detail_start = tk.StringVar()
+        self.detail_end = tk.StringVar()
         period_row = ttk.Frame(trend, style="Card.TFrame")
         period_row.pack(fill="x", pady=(12, 2))
         for period in ("30", "90", "365"):
@@ -265,9 +283,15 @@ class Dashboard(ttk.Frame):
                             style="Card.TRadiobutton").pack(side="left")
         custom = ttk.Frame(trend, style="Card.TFrame")
         custom.pack(fill="x", pady=(4, 2))
-        for var in (self.detail_start, self.detail_end):
-            ttk.Entry(custom, textvariable=var, width=11).pack(side="left", padx=(0, 4))
-        ttk.Button(custom, text=self.tx("套用", "Apply"), command=self._select).pack(side="left")
+        self.detail_dates = []
+        custom.columnconfigure(1, weight=1)
+        for row, (var, zh, en) in enumerate(((self.detail_start, "開始", "From"),
+                                            (self.detail_end, "結束", "To"))):
+            ttk.Label(custom, text=self.tx(zh, en), style="Card.TLabel").grid(row=row, column=0, padx=(0, 6))
+            picker = DateEntry(custom, var, self.tx, self._select, style="Card.TFrame")
+            picker.grid(row=row, column=1, sticky="ew", pady=2)
+            self.detail_dates.append(picker)
+        ttk.Button(custom, text=self.tx("套用", "Apply"), command=self._select).grid(row=2, column=1, sticky="e", pady=(4, 0))
         self.detail_plot = ttk.Frame(trend, style="Card.TFrame", height=210)
         self.detail_plot.pack(fill="both", expand=True, pady=5)
         self.detail_plot.pack_propagate(False)
@@ -299,16 +323,17 @@ class Dashboard(ttk.Frame):
                             ("365", "1 年", "1 year"), ("1095", "3 年", "3 years")):
             ttk.Radiobutton(row, text=self.tx(zh, en), value=days, variable=self.period,
                             command=self._period_changed, style="Panel.TRadiobutton").pack(side="left", padx=(0, 8))
-        self.start = tk.StringVar(value=(date.today() - timedelta(days=365)).isoformat())
-        self.end = tk.StringVar(value=date.today().isoformat())
+        self.start = tk.StringVar()
+        self.end = tk.StringVar()
         dates = ttk.Frame(controls, style="Panel.TFrame")
         dates.pack(fill="x", pady=(4, 6))
+        self.comparison_dates = []
         for var, zh, en in ((self.start, "開始", "From"), (self.end, "結束", "To")):
             ttk.Label(dates, text=self.tx(zh, en), style="Panel.TLabel").pack(side="left", padx=(0, 5))
-            entry = ttk.Entry(dates, textvariable=var, width=11)
-            entry.pack(side="left", padx=(0, 10))
-            entry.bind("<Return>", lambda _: self._draw_comparison())
-        ttk.Button(dates, text=self.tx("套用", "Apply"), command=self._draw_comparison).pack(side="left")
+            picker = DateEntry(dates, var, self.tx, self._comparison_dates_changed, style="Panel.TFrame")
+            picker.pack(side="left", padx=(0, 10))
+            self.comparison_dates.append(picker)
+        ttk.Button(dates, text=self.tx("套用", "Apply"), command=self._comparison_dates_changed).pack(side="left")
         self.mode = tk.StringVar(value="indexed")
         ttk.Radiobutton(row, text=self.tx("起點＝100", "Start = 100"), value="indexed", variable=self.mode,
                         command=self._draw_comparison, style="Panel.TRadiobutton").pack(side="right", padx=8)
@@ -409,7 +434,7 @@ class Dashboard(ttk.Frame):
             with closing(db.connect(readonly=True)) as conn:
                 conn.execute("BEGIN")
                 data = market.MarketData(conn)
-                return data.quotes(), data.snapshot_id, data.source_health
+                return data.quotes(), data.snapshot_id, data.source_health, data.history_bounds()
         self._work("quotes", generation, work)
 
     def _work(self, kind, generation, operation):
@@ -438,7 +463,7 @@ class Dashboard(ttk.Frame):
                     self._empty_plot(container, message)
                 continue
             if kind == "quotes":
-                self.quotes, self.snapshot_id, self.source_health = value
+                self.quotes, self.snapshot_id, self.source_health, self.history_limits = value
                 self.by_key = {q.series.key: q for q in self.quotes}
                 self._fill_filters()
                 self._filter()
@@ -528,9 +553,48 @@ class Dashboard(ttk.Frame):
     def _quote_name(self, q):
         return q.series.english if self.language == "en" else q.series.name
 
+    def _detail_tab(self, key):
+        for name, button in self.detail_tab_buttons.items():
+            button.configure(style="DetailTabActive.TButton" if name == key else "DetailTab.TButton")
+        self.detail_pages[key].tkraise()
+
+    def _date_bounds(self, keys):
+        limits = [self.history_limits[k] for k in keys if k in self.history_limits]
+        if not limits:
+            return None
+        return DateBounds(date.fromisoformat(min(r[0] for r in limits)),
+                          date.fromisoformat(max(r[1] for r in limits)))
+
+    def _sync_dates(self, keys, controls, start, end, days, *, reset=False):
+        bounds = self._date_bounds(keys)
+        previous = controls[0].bounds
+        for control in controls:
+            control.set_bounds(bounds)
+        if not bounds:
+            start.set("")
+            end.set("")
+        elif reset or previous is None:
+            a, b = bounds.period(int(days))
+            start.set(a)
+            end.set(b)
+        elif previous != bounds:
+            try:
+                a, b = date.fromisoformat(start.get()), date.fromisoformat(end.get())
+                if a > bounds.last or b < bounds.first:
+                    raise ValueError("No overlapping dates")
+                start.set(bounds.clamp(a).isoformat())
+                end.set(bounds.clamp(b).isoformat())
+            except ValueError:
+                a, b = bounds.period(int(days))
+                start.set(a)
+                end.set(b)
+        return bounds
+
     def _detail_period_changed(self):
-        self.detail_start.set((date.today() - timedelta(days=int(self.detail_period.get()))).isoformat())
-        self.detail_end.set(date.today().isoformat())
+        q = self._current()
+        if q:
+            self._sync_dates([q.series.key], self.detail_dates, self.detail_start, self.detail_end,
+                             self.detail_period.get(), reset=True)
         self._select()
 
     def _current(self):
@@ -552,8 +616,18 @@ class Dashboard(ttk.Frame):
     def _select(self, *_):
         q = self._current()
         if not q:
+            self.detail_key = None
+            self.detail_generation += 1
+            self._sync_dates([], self.detail_dates, self.detail_start, self.detail_end, self.detail_period.get())
+            self.detail_title.set(self.tx("選取商品查看走勢", "Select a commodity"))
+            self.detail_price.set("—")
+            self.detail_info.set("")
+            self._empty_plot(self.detail_plot, self.detail_title.get())
             return
         p = q.latest
+        bounds = self._sync_dates([q.series.key], self.detail_dates, self.detail_start, self.detail_end,
+                                  self.detail_period.get(), reset=self.detail_key != q.series.key)
+        self.detail_key = q.series.key
         self.detail_title.set(self._quote_name(q))
         self.detail_price.set(f"{number(p.value)}  {display_unit(p.unit)}" if p else "—")
         basis = q.series.basis
@@ -572,6 +646,14 @@ class Dashboard(ttk.Frame):
         self.detail_generation += 1
         generation = self.detail_generation
         start, end = self.detail_start.get(), self.detail_end.get()
+        if not bounds:
+            self._empty_plot(self.detail_plot, self.tx("尚無歷史報價。", "No historical quotes yet."))
+            return
+        try:
+            bounds.validate(start, end)
+        except ValueError as exc:
+            self._empty_plot(self.detail_plot, self._error_message(str(exc)))
+            return
         self._empty_plot(self.detail_plot, self.tx("正在讀取走勢…", "Loading trend…"))
         def work():
             if date.fromisoformat(start) > date.fromisoformat(end):
@@ -692,6 +774,10 @@ class Dashboard(ttk.Frame):
     def _error_message(self, error):
         if "Invalid isoformat" in error:
             return self.tx("請輸入有效日期，格式為 YYYY-MM-DD。", "Enter a valid date in YYYY-MM-DD format.")
+        if error.startswith("Available dates: "):
+            return self.tx("日期必須在現有資料範圍內：" + error.removeprefix("Available dates: "), error)
+        if error == "day is out of range for month" or error == "month must be in 1..12":
+            return self.tx("請輸入有效的年月日。", "Enter a valid calendar date.")
         return self.tx("開始日期必須早於或等於結束日期。", "Start date must precede end date.") if error == "Start date must precede end date" else error
 
     def _clear_compare(self):
@@ -699,8 +785,12 @@ class Dashboard(ttk.Frame):
         self._draw_comparison()
 
     def _period_changed(self):
-        self.start.set((date.today() - timedelta(days=int(self.period.get()))).isoformat())
-        self.end.set(date.today().isoformat())
+        self.comparison_custom_dates = False
+        self._sync_dates(self.selected, self.comparison_dates, self.start, self.end, self.period.get(), reset=True)
+        self._draw_comparison()
+
+    def _comparison_dates_changed(self):
+        self.comparison_custom_dates = True
         self._draw_comparison()
 
     def _draw_comparison(self):
@@ -708,13 +798,20 @@ class Dashboard(ttk.Frame):
         self.zoom_button.configure(state="disabled")
         self.compare_picker.update_quotes(self.quotes, self.selected, self.prefs.favorites)
         self._comparison_rows()
+        bounds = self._sync_dates(self.selected, self.comparison_dates, self.start, self.end, self.period.get(),
+                                  reset=not self.comparison_custom_dates
+                                  and self.comparison_dates[0].bounds != self._date_bounds(self.selected))
         if not self.selected:
             self._comparison_empty()
             return
+        if not bounds:
+            self.compare_info.set(self.tx("所選商品尚無歷史報價。", "No historical quotes for the selected commodities."))
+            self.compare_note = self.compare_info.get()
+            self._empty_plot(self.compare_plot, self.compare_info.get())
+            return
         keys, start, end, mode = self.selected[:], self.start.get(), self.end.get(), self.mode.get()
         try:
-            if date.fromisoformat(start) > date.fromisoformat(end):
-                raise ValueError("Start date must precede end date")
+            bounds.validate(start, end)
         except ValueError as exc:
             message = self._error_message(str(exc))
             self._comparison_rows(market.Comparison(mode, {}, None,
@@ -950,8 +1047,11 @@ class Dashboard(ttk.Frame):
             return
         try:
             days = int(self.period.get())
-            rolling = (self.start.get() == (date.today() - timedelta(days=days)).isoformat()
-                       and self.end.get() == date.today().isoformat())
+            bounds = self._date_bounds(self.selected)
+            if not bounds:
+                return
+            bounds.validate(self.start.get(), self.end.get())
+            rolling = (self.start.get(), self.end.get()) == bounds.period(days)
             preset = market_settings.Preset(name.strip(), tuple(self.selected), self.mode.get(), days,
                                             "" if rolling else self.start.get(), "" if rolling else self.end.get())
             comparisons = (*(p for p in self.prefs.comparisons if p.name != preset.name), preset)
@@ -967,8 +1067,12 @@ class Dashboard(ttk.Frame):
             self.selected = list(preset.keys)
             self.mode.set(preset.mode)
             self.period.set(str(preset.days))
-            self.start.set(preset.start or (date.today() - timedelta(days=preset.days)).isoformat())
-            self.end.set(preset.end or date.today().isoformat())
+            self.comparison_custom_dates = bool(preset.start and preset.end)
+            bounds = self._sync_dates(self.selected, self.comparison_dates, self.start, self.end,
+                                      preset.days, reset=True)
+            if bounds and preset.start and preset.end:
+                self.start.set(bounds.clamp(date.fromisoformat(preset.start)).isoformat())
+                self.end.set(bounds.clamp(date.fromisoformat(preset.end)).isoformat())
             self._draw_comparison()
 
     def _render_sources(self):
@@ -1063,6 +1167,7 @@ class Dashboard(ttk.Frame):
             chart[key] = [(a, Decimal(100)), (b, b.value / a.value * 100)]
         self.quotes = quotes
         self.by_key = {q.series.key: q for q in quotes}
+        self.history_limits = {q.series.key: (previous_iso, today_iso) for q in quotes}
         self._fill_filters()
         source_options = tuple(self.filters["source"][1]["values"])
         grade_options = tuple(self.filters["grade"][1]["values"])
@@ -1102,12 +1207,11 @@ class Dashboard(ttk.Frame):
         self.rankings.update_quotes(quotes + monthly)
         if (self.rankings.tables[0].get_children() != (monthly[0].series.key,)
                 or self.rankings.tables[1].get_children() != (monthly[1].series.key,)
-                or tuple(map(len, self.rankings.counts["petrochem"])) != (1, 1)
+                or tuple(map(len, self.rankings.groups["petrochem"])) != (1, 1, 0)
                 or self.tx("近一個月", "Past month") not in self.rankings.heading.get()):
             raise ValueError("Monthly rankings must exclude old quotes despite a recent confirmation")
         self.rankings.choose("inorganic")
-        if self.rankings.empty_notes[0].get() != self.tx("近一個月沒有可比較的上漲月報價。",
-                                                         "No comparable monthly gainers in the past month."):
+        if self.rankings.empty_notes[0].get() != self.tx("本期間沒有上漲報價。", "No gainers in this period."):
             raise ValueError("Empty monthly rankings must explain the one-month period")
         self.rankings.choose("petrochem")
         self.rankings.update_quotes(quotes)
@@ -1131,6 +1235,23 @@ class Dashboard(ttk.Frame):
                 or self.rankings.tables[0].get_children() != ("smoke.W",)):
             raise ValueError("Weekly rankings must be directly available without ten-day or quarterly options")
         self.rankings.primary_frequencies["daily"].invoke()
+        self.rankings.update_quotes(quotes)
+        all_industries = []
+        for industry in market.INDUSTRY_ORDER:
+            for n, value in enumerate([*range(101, 117), *range(84, 100), 100]):
+                key = f"smoke.unlimited.{industry}.{n}"
+                all_industries.append(replace(quotes[0], series=replace(quotes[0].series, key=key, industry=industry),
+                    latest=replace(quotes[0].latest, key=key, value=Decimal(value)),
+                    previous=replace(quotes[0].previous, key=key, value=Decimal(100))))
+        self.rankings.update_quotes(all_industries)
+        for industry in market.INDUSTRY_ORDER:
+            self.rankings.choose(industry)
+            if tuple(len(t.get_children()) for t in self.rankings.tables) != (16, 16, 1):
+                raise ValueError("Every industry must show all gainers, decliners and unchanged quotes")
+            flat = self.rankings.tables[2].item(self.rankings.tables[2].get_children()[0], "values")
+            if flat[2] != "0.00%":
+                raise ValueError("Unchanged quotes must not be presented as gains or losses")
+        self.rankings.choose("petrochem")
         self.rankings.update_quotes(quotes)
         actions, start_job = [], self.owner._start_job
         try:
@@ -1191,6 +1312,20 @@ class Dashboard(ttk.Frame):
             raise ValueError("Quote details must use the concise date, validity and source order")
         self.show("search")
         self.update_idletasks()
+        tab_sizes = [(b.winfo_width(), b.winfo_height()) for b in self.detail_tab_buttons.values()]
+        for key in ("source", "trend", "source", "trend"):
+            self.detail_tab_buttons[key].invoke()
+            self.update_idletasks()
+            if tab_sizes != [(b.winfo_width(), b.winfo_height()) for b in self.detail_tab_buttons.values()]:
+                raise ValueError("Detail tab buttons changed dimensions when selected")
+        for field in self.detail_dates:
+            popup = field.open()
+            if popup is None or popup.bounds != DateBounds(date.fromisoformat(previous_iso), today):
+                raise ValueError("Product calendars must follow the selected commodity's actual history")
+            allowed = [b for b in popup.days if not b.instate(("disabled",))]
+            if not allowed:
+                raise ValueError("A calendar with history must offer selectable dates")
+            popup.destroy()
         from types import SimpleNamespace
         bounds = self.table.bbox(quotes[0].series.key, "#0")
         if not bounds:
@@ -1248,6 +1383,29 @@ class Dashboard(ttk.Frame):
             raise ValueError("Comparison remove button did not remove its item")
         self.selected = [q.series.key for q in quotes]
         self.compare_picker.update_quotes(quotes, self.selected, self.prefs.favorites)
+        self._draw_comparison()
+        for field in self.comparison_dates:
+            popup = field.open()
+            if popup is None or popup.bounds != DateBounds(date.fromisoformat(previous_iso), today):
+                raise ValueError("Comparison calendars must follow the selected histories")
+            popup.destroy()
+        self._comparison_dates_changed()
+        self.history_limits[quotes[1].series.key] = ((today - timedelta(days=100)).isoformat(), today_iso)
+        self._draw_comparison()
+        if (self.start.get(), self.end.get()) != (previous_iso, today_iso):
+            raise ValueError("Expanding available history must preserve a user's custom dates")
+        self.period.set("30")
+        self._period_changed()
+        if self.start.get() != (today - timedelta(days=30)).isoformat():
+            raise ValueError("A relative period must use the selected histories' latest available date")
+        self.history_limits[quotes[1].series.key] = (previous_iso, today_iso)
+        self.period.set("365")
+        self._period_changed()
+        self.start.set((today - timedelta(days=2)).isoformat())
+        self._draw_comparison()
+        if self.tx("日期必須在現有資料範圍內：", "Available dates: ") not in self.compare_info.get():
+            raise ValueError("Manually typed dates must also obey history bounds")
+        self._period_changed()
         self._plot((market.Comparison("indexed", chart, "2026-09-01"), "", None), detail=False)
         if len(self.chart_canvas.figure.axes[0].lines) != 4:
             raise ValueError("Four-series chart failed")
@@ -1309,4 +1467,5 @@ class Dashboard(ttk.Frame):
                 "industry-rankings", "recent-monthly-rankings", "simplified-quote-frequencies", "due-update-action", "full-update-action",
                 "single-click-favorite", "comparison-picker", "individual-removal", "expanded-chart", "independent-chart-queries",
                 "large-remove-button", "large-tick-checkboxes", "sidebar-settings", "clean-page-headings",
-                "stable-chart-hover", "concise-price-copy", "chart-corner-expand", "high-contrast-buttons"]
+                "stable-chart-hover", "concise-price-copy", "chart-corner-expand", "high-contrast-buttons",
+                "unlimited-industry-rankings", "unchanged-quotes", "stable-detail-tabs", "bounded-calendars"]

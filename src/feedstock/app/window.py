@@ -237,6 +237,12 @@ class DesktopWindow:
         )
         style.configure("ChartAction.TButton", padding=(14, 7), font=(font, 9, "bold"))
         style.configure("Industry.TButton", padding=(7, 9), font=(font, 9))
+        for name in ("DetailTab.TButton", "DetailTabActive.TButton"):
+            style.configure(name, padding=(7, 9), font=(font, 9, "bold"))
+        style.configure("DetailTabActive.TButton", background=TEAL, foreground=WHITE,
+                        bordercolor=TEAL, lightcolor=TEAL, darkcolor=TEAL)
+        style.map("DetailTabActive.TButton", background=[("pressed", TEAL_HOVER), ("active", TEAL_HOVER)],
+                  foreground=[("pressed", WHITE), ("active", WHITE)])
         style.configure(
             "IndustryActive.TButton", background=TEAL, foreground=WHITE,
             bordercolor=TEAL, lightcolor=TEAL, darkcolor=TEAL,

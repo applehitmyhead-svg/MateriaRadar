@@ -180,11 +180,83 @@ def test_rankings_separate_industries_frequency_and_changes_without_filling_gaps
     ranked = market.rankings(quotes, today=data.today)
     assert tuple(ranked) == market.INDUSTRY_ORDER
     gains, losses = ranked["petrochem"]
-    assert len(gains) == len(losses) == 10
+    assert len(gains) == 12 and len(losses) == 10
+    assert tuple(map(len, market.rankings(quotes, limit=10, today=data.today)["petrochem"])) == (10, 10)
     assert gains[0].change_pct == 12 and losses[0].change_pct == -10
     assert keys[12] not in {q.series.key for q in gains + losses}  # Unchanged prices are not movers.
     assert all(not g and not d for k, (g, d) in ranked.items() if k != "petrochem")
     assert market.rankings(quotes, "M", today=data.today)["petrochem"][1][0].series.key == keys[23]
+
+
+def test_all_seven_industries_include_every_mover_and_unchanged_candidate(conn):
+    key = "cn.spot.ranking_base"
+    _seed(conn, key, values=[("2026-10-05", "", "100"), ("2026-10-06", "", "100")])
+    today = date(2026, 10, 7)
+    base = market.MarketData(conn, today=today, metadata=False).quote(key)
+    quotes = []
+    for industry in market.INDUSTRY_ORDER:
+        for i, value in enumerate([*range(101, 117), *range(84, 100), 100]):
+            series_key = f"test.{industry}.{i}"
+            quotes.append(replace(base, series=replace(base.series, key=series_key, industry=industry),
+                                  latest=replace(base.latest, key=series_key, value=Decimal(value)),
+                                  previous=replace(base.previous, key=series_key)))
+    stale = replace(base, latest=replace(base.latest, day="2026-09-30"))
+    incompatible = replace(base, latest=replace(base.latest, unit="USD/MT", currency="USD"))
+    participants = market.ranking_candidates([*quotes, stale, incompatible], today=today)
+    groups = market.rankings(quotes, today=today)
+    for industry in market.INDUSTRY_ORDER:
+        assert tuple(map(len, groups[industry])) == (16, 16)
+        assert len(participants[industry]) == 33
+        assert sum(q.change_pct == 0 for q in participants[industry]) == 1
+        assert all(q.latest.day == "2026-10-06" for q in participants[industry])
+
+
+def test_history_calendar_limits_exclude_future_withdrawn_and_closed_revisions(conn):
+    key = "cn.spot.calendar"
+    _seed(conn, key, values=[("2024-01-01", "", "50"), ("2024-02-01", "", "60"),
+                             ("2024-02-29", "", "70"), ("2026-09-30", "", "80"),
+                             ("2026-10-08", "", "90")])
+    conn.execute("UPDATE observation SET known_to_utc='2026-10-01T00:00:00Z' WHERE obs_date='2024-01-01'")
+    conn.execute("UPDATE observation SET status='withdrawn',value_text=NULL,value_num=NULL WHERE obs_date='2024-02-01'")
+    data = market.MarketData(conn, today=date(2026, 10, 7), metadata=False)
+    assert data.history_bounds()[key] == ("2024-02-29", "2026-09-30")
+    assert key not in market.MarketData(conn, today=date(2024, 2, 28), metadata=False).history_bounds()
+
+
+def test_calendar_limits_match_merged_history_when_month_board_is_suppressed(conn):
+    spine, fill = "cn.spot.calendar_spine", "cn.spot.calendar_fill"
+    _seed(conn, spine, frequency="M", values=[("2026-08-01", "2026-08", "100"),
+                                             ("2026-09-01", "2026-09", "110")])
+    _seed(conn, fill, values=[("2026-08-03", "", "101"), ("2026-09-02", "", "111")])
+    data = market.MarketData(conn, today=date(2026, 10, 7), metadata=False)
+    data.series[spine] = replace(data.series[spine], fills=(fill,))
+    assert data.history_bounds()[spine] == ("2026-08-03", "2026-09-02")
+    assert [p.day for p in data.history(spine, "2026-08-01", "2026-10-07")] == ["2026-08-03", "2026-09-02"]
+
+
+def test_removed_and_retired_sources_keep_history_but_leave_daily_product_catalog(conn, monkeypatch):
+    from feedstock import config
+
+    legacy = _seed(conn, "cn.spot.legacy", values=[("2026-09-01", "", "100")])
+    retired = _seed(conn, "cn.spot.retired", values=[("2017-12-01", "", "200")])
+    monkeypatch.setattr(config, "load", lambda: config.Config([replace(retired, active=False)], {}))
+    data = market.MarketData(conn, today=date(2026, 10, 7), metadata=False)
+    assert data.quotes() == []
+    assert data.source_health == {}
+    assert data.history_bounds()[legacy.key] == ("2026-09-01", "2026-09-01")
+    assert data.history(retired.key, "2005-01-01", "2026-10-07")[0].value == 200
+    assert conn.execute("SELECT count(*) FROM observation").fetchone()[0] == 2
+
+
+def test_source_retirement_preserves_official_and_key_pending_international_feeds():
+    from feedstock.config import load
+
+    specs = {s.key: s for s in load().series}
+    assert not specs["cn.spot.jet_kerosene_ndrc"].active
+    assert not specs["cn.spot.ethylene"].active
+    for source in ("fred_csv", "methanex", "comext", "census_trade", "comtrade", "worldbank_pinksheet"):
+        group = [s for s in specs.values() if s.source == source]
+        assert group and all(s.active for s in group)
 
 
 @pytest.mark.parametrize(("today", "cutoff"), [

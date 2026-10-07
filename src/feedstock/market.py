@@ -301,18 +301,20 @@ class MarketData:
             ORDER BY s.series_key
         """).fetchall()
         meta, fills = catalog_metadata(rows) if metadata else ({}, {})
+        from .config import load, load_secrets
+        from .market_settings import load as load_preferences
+        configured = {s.key: s for s in load().series}
+        self.configured_keys = frozenset(configured)
         self.source_health = {}
         for row in rows:
-            if not row["active"]:
+            spec = configured.get(row["series_key"])
+            if not row["active"] or spec is None or not spec.active:
                 continue
             health = self.source_health.setdefault(row["source_type"], {"last_success": "", "failed": 0, "errors": []})
             health["last_success"] = max(health["last_success"], row["last_success_utc"] or "")
             health["failed"] += row["last_status"] == "failed"
             if row["last_status"] == "failed" and row["last_error"]:
                 health["errors"].append(row["last_error"])
-        from .config import load, load_secrets
-        from .market_settings import load as load_preferences
-        configured = {s.key: s for s in load().series}
         self.preferences = load_preferences()
         self.secret_names = set(load_secrets())
         for r in rows:
@@ -365,6 +367,37 @@ class MarketData:
                 (s.series_id, cutoff[-1][0], self.today.isoformat())) if cutoff else []
             self._latest[key] = _select_points(rows, s.quote_type == "futures")
         return self._latest[key]
+
+    def history_bounds(self) -> dict[str, tuple[str, str]]:
+        """Actual chart limits in this snapshot, including approved historical fills.
+
+        Current revisions and real quotes only; future dates and no-quote markers
+        cannot extend a calendar. Read all raw limits together, then check the
+        first week where a daily fill can suppress a spine's month-board point.
+        """
+        raw = {r[0]: (r[1], r[2]) for r in self.conn.execute("""
+            SELECT s.series_key,
+                (SELECT o.obs_date FROM observation o WHERE o.series_id=s.series_id
+                 AND o.known_to_utc IS NULL AND o.status='ok' AND o.obs_date<=?
+                 ORDER BY o.obs_date LIMIT 1),
+                (SELECT o.obs_date FROM observation o WHERE o.series_id=s.series_id
+                 AND o.known_to_utc IS NULL AND o.status='ok' AND o.obs_date<=?
+                 ORDER BY o.obs_date DESC LIMIT 1)
+            FROM series s
+        """, (self.today.isoformat(), self.today.isoformat())) if r[1] is not None}
+        result = {}
+        for key, series in self.series.items():
+            limits = [raw[k] for k in (key, *series.fills) if k in self.series and k in raw]
+            if not limits:
+                continue
+            first, last = min(r[0] for r in limits), max(r[1] for r in limits)
+            if series.fills:
+                edge = min(last, (date.fromisoformat(first) + timedelta(days=7)).isoformat())
+                points = self.history(key, first, edge)
+                if points:
+                    first = points[0].day
+            result[key] = (first, last)
+        return result
 
     def history(self, key: str, start: str, end: str, *, merged: bool = True) -> list[Point]:
         date.fromisoformat(start)
@@ -442,7 +475,10 @@ class MarketData:
         return Quote(s, latest, previous, state)
 
     def quotes(self) -> list[Quote]:
-        return [self.quote(k) for k in self.series if self.series[k].active]
+        # A removed configuration must not resurrect an obsolete product merely
+        # because an older database/installer still has active=1 for its history.
+        return [self.quote(k) for k in self.series
+                if self.series[k].active and k in self.configured_keys]
 
     def at(self, key: str, day: str) -> Point | None:
         """Exact catalog date, with approved source precedence and its original unit."""
@@ -584,19 +620,25 @@ def daily_ranking_cutoff(today: date) -> date:
     return today - timedelta(days=3)
 
 
-def rankings(quotes: list[Quote], frequency: str = "daily", limit: int = 10,
-             *, today: date | None = None) -> dict:
-    """Native movers by frequency; daily and monthly rankings require recent quotes."""
+def ranking_candidates(quotes: list[Quote], frequency: str = "daily",
+                       *, today: date | None = None) -> dict[str, list[Quote]]:
+    """Comparable recent quotes, including genuine unchanged prices."""
     frequencies = {"B", "D"} if frequency == "daily" else {frequency}
     viewing_day = today or date.today()
     cutoff = (daily_ranking_cutoff(viewing_day).isoformat() if frequency == "daily" else
               monthly_ranking_cutoff(viewing_day).isoformat() if frequency == "M" else None)
-    ceiling = viewing_day.isoformat() if frequency == "daily" else None
+    return {industry: [q for q in _ranking_quotes(quotes, industry)
+                      if q.latest.frequency in frequencies
+                      and (cutoff is None or q.latest.day >= cutoff)
+                      and q.latest.day <= viewing_day.isoformat()]
+            for industry in INDUSTRY_ORDER}
+
+
+def rankings(quotes: list[Quote], frequency: str = "daily", limit: int | None = None,
+             *, today: date | None = None) -> dict:
+    """All native movers by default; a caller may request an explicit limit."""
     result = {}
-    for industry in INDUSTRY_ORDER:
-        eligible = [q for q in _ranking_quotes(quotes, industry) if q.latest.frequency in frequencies
-                    and (cutoff is None or q.latest.day >= cutoff)
-                    and (ceiling is None or q.latest.day <= ceiling)]
+    for industry, eligible in ranking_candidates(quotes, frequency, today=today).items():
         gains = sorted((q for q in eligible if q.change_pct > 0),
                        key=lambda q: (-q.change_pct, q.series.key))[:limit]
         losses = sorted((q for q in eligible if q.change_pct < 0),

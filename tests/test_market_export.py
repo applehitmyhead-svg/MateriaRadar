@@ -5,15 +5,17 @@ from decimal import Decimal
 
 from openpyxl import load_workbook
 
-from feedstock import market, market_export, market_settings
+from feedstock import config, market, market_export, market_settings
 from test_ppi_history import _seed
 
 
-def test_summary_has_original_units_real_history_and_hidden_data_charts(conn, tmp_path):
+def test_summary_has_original_units_real_history_and_hidden_data_charts(conn, tmp_path, monkeypatch):
     keys = ["cn.spot.a", "cn.spot.b", "cn.spot.c", "cn.spot.d"]
+    specs = []
     for i, key in enumerate(keys):
-        _seed(conn, key, unit="USD/gal", currency="USD",
-              values=[("2026-09-01", "", str(2+i)), ("2026-09-11", "", str(3+i))])
+        specs.append(_seed(conn, key, unit="USD/gal", currency="USD",
+                           values=[("2026-09-01", "", str(2+i)), ("2026-09-11", "", str(3+i))]))
+    monkeypatch.setattr(config, "load", lambda: config.Config(specs, {}))
     data = market.MarketData(conn, today=date(2026, 9, 12), metadata=False)
     data.series = {k: data.series[k] for k in keys}
     market_settings.save(market_settings.Preferences((keys[0],), (

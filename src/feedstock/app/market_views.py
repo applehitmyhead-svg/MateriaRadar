@@ -96,12 +96,16 @@ class Rankings(ttk.Frame):
         ttk.Label(self, textvariable=self.heading, style="SectionTitle.TLabel").pack(anchor="w")
         lists = ttk.Frame(self)
         lists.pack(fill="both", expand=True, pady=(12, 0))
-        lists.rowconfigure(0, weight=1)
+        lists.rowconfigure(0, weight=2)
+        lists.rowconfigure(1, weight=1)
         self.tables, self.empty_notes = [], []
-        for i, title in enumerate((tx("上漲前十", "Top 10 gainers"), tx("下跌前十", "Top 10 decliners"))):
+        for i, title in enumerate((tx("上漲榜單", "Gainers"), tx("下跌榜單", "Decliners"),
+                                   tx("持平報價", "Unchanged prices"))):
             frame = ttk.Frame(lists, style="Card.TFrame", padding=12)
-            lists.columnconfigure(i, weight=1, uniform="ranking")
-            frame.grid(row=0, column=i, sticky="nsew", padx=(0, 12 if i == 0 else 0))
+            if i < 2:
+                lists.columnconfigure(i, weight=1, uniform="ranking")
+            frame.grid(row=i // 2, column=i % 2, columnspan=2 if i == 2 else 1,
+                       sticky="nsew", padx=(0, 12 if i == 0 else 0), pady=(12 if i == 2 else 0, 0))
             ttk.Label(frame, text=title, style="CardTitle.TLabel").pack(anchor="w", pady=(0, 10))
             body = ttk.Frame(frame, style="Card.TFrame")
             body.pack(fill="both", expand=True)
@@ -109,7 +113,7 @@ class Rankings(ttk.Frame):
                        ("change", "漲跌", "Change", 78), ("price", "價格", "Price", 75),
                        ("unit", "單位", "Unit", 85), ("date", "報價日", "Quote date", 100))
             table = ttk.Treeview(body, columns=[c[0] for c in columns], show="headings",
-                                 height=10, selectmode="browse", style="Ranking.Treeview")
+                                 height=5 if i == 2 else 8, selectmode="browse", style="Ranking.Treeview")
             for key, zh, en, width in columns:
                 table.heading(key, text=tx(zh, en))
                 table.column(key, width=width, minwidth=100 if key == "name" else width, stretch=key == "name",
@@ -122,6 +126,7 @@ class Rankings(ttk.Frame):
             table.pack(fill="both", expand=True)
             table.tag_configure("gain", foreground=DANGER, background="#FFF6F7")
             table.tag_configure("loss", foreground=TEAL, background="#F1FAF9")
+            table.tag_configure("flat", foreground=MUTED, background="#F3F7F8")
             table.bind("<ButtonRelease-1>", lambda e, t=table: self._open(e, t))
             note = tk.StringVar()
             ttk.Label(frame, textvariable=note, style="Card.TLabel", wraplength=420).pack(anchor="w", pady=(10, 0))
@@ -133,8 +138,10 @@ class Rankings(ttk.Frame):
         self.quotes = quotes
         self.today = date.today()
         self.groups = market.rankings(quotes, self.frequency.get(), today=self.today)
-        counts = market.rankings(quotes, self.frequency.get(), limit=max(10, len(quotes)), today=self.today)
-        self.counts = counts
+        candidates = market.ranking_candidates(quotes, self.frequency.get(), today=self.today)
+        self.groups = {key: (*movers, sorted((q for q in candidates[key] if q.change_pct == 0),
+                                            key=lambda q: quote_name(q, self.language)))
+                       for key, movers in self.groups.items()}
         for i, button in enumerate(self.buttons.values()):
             button.configure(text=self.tx(catalogs.book(market.INDUSTRY_ORDER[i]).label, INDUSTRY_TABS_EN[i]))
         self.choose(self.industry)
@@ -151,43 +158,37 @@ class Rankings(ttk.Frame):
             return
         for key, button in self.primary_frequencies.items():
             button.configure(style="IndustryActive.TButton" if key == selected else "Industry.TButton")
-        gains, losses = self.counts[industry]
+        gains, losses, unchanged = self.groups[industry]
         period = (self.tx(" · 近三天", " · Past three days") if selected == "daily" else
                   self.tx(" · 近一個月", " · Past month") if selected == "M" else "")
         self.heading.set(tr(catalogs.book(industry).label) + " · " + self.tx(*FREQUENCIES[selected]) + period + self.tx(
-            f" · 上漲 {len(gains)} / 下跌 {len(losses)}", f" · {len(gains)} gainers / {len(losses)} decliners"))
+            f" · 上漲 {len(gains)} / 下跌 {len(losses)} / 持平 {len(unchanged)}",
+            f" · {len(gains)} gainers / {len(losses)} decliners / {len(unchanged)} unchanged"))
         for key, button in self.buttons.items():
             button.configure(style="IndustryActive.TButton" if key == industry else "Industry.TButton")
-        for i, (table, quotes) in enumerate(zip(self.tables, self.groups.get(industry, ([], [])), strict=True)):
+        for i, (table, quotes) in enumerate(zip(self.tables, self.groups[industry], strict=True)):
             table.delete(*table.get_children())
             for n, q in enumerate(quotes, 1):
                 p = q.latest
                 table.insert("", "end", iid=q.series.key, values=(n, quote_name(q, self.language),
-                    f"{q.change_pct:+.2f}%", number(p.value), display_unit(p.unit),
+                    f"{q.change_pct:+.2f}%" if q.change_pct else "0.00%", number(p.value), display_unit(p.unit),
                     p.day if selected == "M" else p.display_day),
-                    tags=("gain" if i == 0 else "loss",))
+                    tags=(("gain", "loss", "flat")[i],))
             if selected == "daily":
                 cutoff = market.daily_ranking_cutoff(self.today).isoformat()
                 note = self.tx(f"僅列 {cutoff} 起的日報價；以最後兩筆同口徑原幣報價計算。",
                                f"Daily quotes dated {cutoff} or later; changes use the last two comparable native quotes.")
-                if not quotes:
-                    note = self.tx("近三天沒有可比較的上漲日報價。" if i == 0 else "近三天沒有可比較的下跌日報價。",
-                                   "No comparable daily gainers in the past three days." if i == 0 else
-                                   "No comparable daily decliners in the past three days.")
             elif selected == "M":
                 cutoff = market.monthly_ranking_cutoff(self.today).isoformat()
                 note = self.tx(f"僅列 {cutoff} 起的月報價；以最後兩筆同口徑原幣報價計算。",
                                f"Monthly quotes dated {cutoff} or later; changes use the last two comparable native quotes.")
-                if not quotes:
-                    note = self.tx("近一個月沒有可比較的上漲月報價。" if i == 0 else "近一個月沒有可比較的下跌月報價。",
-                                   "No comparable monthly gainers in the past month." if i == 0 else
-                                   "No comparable monthly decliners in the past month.")
             else:
-                note = self.tx("本頻率目前沒有可比較的上漲報價。" if i == 0 else "本頻率目前沒有可比較的下跌報價。",
-                               "No comparable gainers at this frequency." if i == 0 else "No comparable decliners at this frequency.")
-                if quotes:
-                    note = self.tx("以各產品最後兩筆同口徑報價計算；報價日期可能不同。",
-                                   "Changes use each product's last two comparable quotes; dates may differ.")
+                note = self.tx("以各產品最後兩筆同口徑報價計算；報價日期可能不同。",
+                               "Changes use each product's last two comparable quotes; dates may differ.")
+            if not quotes:
+                note = self.tx(("本期間沒有上漲報價。", "本期間沒有下跌報價。", "本期間沒有持平報價。")[i],
+                               ("No gainers in this period.", "No decliners in this period.",
+                                "No unchanged quotes in this period.")[i])
             self.empty_notes[i].set(note)
 
     def _open(self, event, table):
