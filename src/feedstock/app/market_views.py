@@ -93,7 +93,10 @@ class Rankings(ttk.Frame):
             button.grid(row=0, column=i, sticky="ew", padx=(0, 5), pady=4)
             self.buttons[key] = button
         self.heading = tk.StringVar()
-        ttk.Label(self, textvariable=self.heading, style="SectionTitle.TLabel").pack(anchor="w")
+        self.heading_label = ttk.Label(self, textvariable=self.heading, style="SectionTitle.TLabel")
+        self.heading_label.pack(anchor="w")
+        self.period_heading = tk.StringVar()
+        self.period_label = ttk.Label(self, textvariable=self.period_heading, style="Muted.TLabel")
         lists = ttk.Frame(self)
         lists.pack(fill="both", expand=True, pady=(12, 0))
         lists.rowconfigure(0, weight=2)
@@ -174,9 +177,19 @@ class Rankings(ttk.Frame):
                         self.tx("期間平均價與前一期平均價比較", "Period average vs. previous period"))
         self.list_titles[2].configure(text=self.tx("持平報價", "Unchanged prices") if selected == "daily" else
                                       self.tx("持平與待比較", "Unchanged / awaiting comparison"))
-        self.heading.set(tr(catalogs.book(industry).label) + " · " + self.tx(*FREQUENCIES[selected]) + period + self.tx(
+        counts = self.tx(
             f" · 上漲 {len(gains)} / 下跌 {len(losses)} / 持平 {len(unchanged)}",
-            f" · {len(gains)} gainers / {len(losses)} decliners / {len(unchanged)} unchanged"))
+            f" · {len(gains)} gainers / {len(losses)} decliners / {len(unchanged)} unchanged")
+        title = tr(catalogs.book(industry).label) + " · " + self.tx(*FREQUENCIES[selected])
+        if selected == "daily":
+            self.heading.set(title + period + counts)
+            self.period_label.pack_forget()
+        else:
+            self.heading.set(title)
+            self.period_heading.set(current.label + self.tx(
+                f" · 上漲 {len(gains)} / 下跌 {len(losses)} / 持平與待比較 {len(unchanged)}",
+                f" · {len(gains)} gainers / {len(losses)} decliners / {len(unchanged)} unchanged or awaiting comparison"))
+            self.period_label.pack(anchor="w", pady=(4, 0), after=self.heading_label)
         for key, button in self.buttons.items():
             button.configure(style="IndustryActive.TButton" if key == industry else "Industry.TButton")
         for i, (table, quotes) in enumerate(zip(self.tables, self.groups[industry], strict=True)):
