@@ -7,7 +7,7 @@ from collections.abc import Callable
 from tkinter import ttk
 
 from .. import settings
-from .i18n import tr
+from .controls import AddTimeButton, Switch, remove_button
 
 TIME_OPTIONS = tuple(f"{hour:02d}:{minute:02d}" for hour in range(24) for minute in range(0, 60, 15))
 
@@ -18,20 +18,14 @@ class ScheduleRow(ttk.Frame):
         super().__init__(master)
         self.time = tk.StringVar(self, value=time)
         self.enabled = tk.BooleanVar(self, value=enabled)
-        self.toggle_label = tk.StringVar(self)
-        self.remove_button = ttk.Button(self, text="−", width=3, command=lambda: remove(self))
-        self.remove_button.pack(side="left", padx=(0, 10))
         self.combo = ttk.Combobox(self, textvariable=self.time, values=TIME_OPTIONS,
-                                  state="normal", width=10, height=8)
-        self.combo.pack(side="left", fill="x", expand=True)
-        self.toggle = ttk.Checkbutton(self, textvariable=self.toggle_label, variable=self.enabled,
-                                      style="Large.TCheckbutton", cursor="hand2")
-        self.toggle.pack(side="right", padx=(16, 0))
-        self.enabled.trace_add("write", self._label)
-        self._label()
-
-    def _label(self, *_args) -> None:
-        self.toggle_label.set(tr("啟用") if self.enabled.get() else tr("停用"))
+                                  state="normal", width=5, height=8)
+        self.combo.pack(side="left")
+        self.remove_button = remove_button(self, lambda: remove(self))
+        self.remove_button.configure(width=2, padx=2, pady=0)
+        self.remove_button.pack(side="left", padx=(10, 0))
+        self.toggle = Switch(self, variable=self.enabled)
+        self.toggle.pack(side="right")
 
 
 class ScheduleEditor(ttk.Frame):
@@ -40,7 +34,7 @@ class ScheduleEditor(ttk.Frame):
         self.rows: list[ScheduleRow] = []
         self.time_rows = ttk.Frame(self)
         self.time_rows.pack(fill="x")
-        self.add_button = ttk.Button(self, text="+ " + tr("新增時間"), command=self.add)
+        self.add_button = AddTimeButton(self, command=self.add)
         self.add_button.pack(anchor="w", pady=(6, 0))
         for time, enabled in zip(preferences.schedule_times, preferences.schedule_enabled, strict=True):
             self._append(time, enabled)
@@ -56,9 +50,9 @@ class ScheduleEditor(ttk.Frame):
         self._limits()
 
     def _limits(self) -> None:
-        self.add_button.state(["disabled"] if len(self.rows) >= settings.MAX_SCHEDULE_TIMES else ["!disabled"])
+        self.add_button.set_enabled(len(self.rows) < settings.MAX_SCHEDULE_TIMES)
         for row in self.rows:
-            row.remove_button.state(["disabled"] if len(self.rows) == 1 else ["!disabled"])
+            row.remove_button.configure(state="disabled" if len(self.rows) == 1 else "normal")
 
     def add(self) -> None:
         if len(self.rows) >= settings.MAX_SCHEDULE_TIMES:

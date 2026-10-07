@@ -397,8 +397,12 @@ _EN_ALIASES = {
     "Fishing Boat Fuel Oil": "fuel_oil", "Marine Fuel Oil": "fuel_oil", "Low-Sulfur Marine Fuel Oil": "lsfo",
 }
 _ZH_ALIASES = {
+    "丁苯橡膠": "sbr", "順丁橡膠": "br", "順丁膠": "br", "氯丁橡膠": "chloroprene_rubber",
+    "澳洲煤": "thermal_coal", "南非煤": "thermal_coal", "低硫船用燃油": "lsfo",
+    "低硫船用燃料油": "lsfo", "船用燃油": "fuel_oil", "船用燃料油": "fuel_oil",
     "丁酮": "mek", "船用油": "bunker", "複合肥": "compound_fertilizer",
-    "製冷劑R134a": "r134a", "製冷劑R32": "r32",
+    "製冷劑R134a": "r134a", "製冷劑R32": "r32", "製冷劑R22": "r22",
+    "天膠": "nr", "異戊二烯橡膠": "isoprene_rubber",
     "ABS樹脂": "abs", "ABS": "abs", "EVA": "eva", "PMMA": "pmma", "PP": "pp",
     "PETG": "petg", "PBT": "pbt", "PBAT": "pbat", "PET": "pet", "PX": "px", "PC": "pc",
     "PS": "ps", "HDPE": "hdpe", "LDPE": "ldpe", "LLDPE": "lldpe", "TPU": "tpu",
@@ -437,6 +441,18 @@ _COMPLETE_EN_PREFIXES = (
     "Henry Hub natural gas", "Bitumen",
 )
 
+_ZH_DISPLAY_MAINS = {
+    "br": ("順丁橡膠", "順丁膠"), "sbr": ("丁苯橡膠",),
+    "chloroprene_rubber": ("氯丁橡膠",), "thermal_coal": ("澳洲煤", "南非煤"),
+    "fuel_oil": ("船用燃料油", "船用燃油"),
+    "lsfo": ("低硫船用燃料油", "低硫船用燃油"),
+}
+
+_EN_DISPLAY_MAINS = {
+    "fuel_oil": ("Marine Fuel Oil",), "lsfo": ("Low-Sulfur Marine Fuel Oil",),
+    "isoprene_rubber": ("Isoprene Rubber",),
+}
+
 
 def _starts(text: str, prefix: str) -> bool:
     return text.casefold().startswith(prefix.casefold()) and (
@@ -467,6 +483,8 @@ def identify(key: str, chinese: str, english: str) -> str | None:
 def _full_name(text: str, product: str, *, english: bool) -> str:
     label = NAMES[product]
     full = label.english if english else label.chinese
+    if not english and any(text.startswith(prefix) for prefix in _ZH_DISPLAY_MAINS.get(product, ())):
+        return text
     if english and product == "mdi":
         modified = re.match(r"^(Pure|Polymeric|Monomeric) MDI\b(.*)$", text, re.I)
         if modified:
@@ -543,7 +561,7 @@ def bracket_name(text: str, product: str | None, *, english: bool) -> str:
         if english and main.endswith(" Refrigerant") and text.startswith(main + " Refrigerant"):
             text = main + text[len(main + " Refrigerant"):]
         # Pure and polymeric MDI are distinct products, not delivery conditions.
-        mains = [main]
+        mains = [*(_EN_DISPLAY_MAINS if english else _ZH_DISPLAY_MAINS).get(product, ()), main]
         if product == "mdi":
             prefixes = ("Pure ", "Polymeric ", "Monomeric ") if english else ("純", "聚合", "單體")
             mains = [prefix + main for prefix in prefixes] + mains
@@ -577,6 +595,10 @@ def display_names(key: str, chinese: str, english: str, family: str = "") -> Com
     definition = NAMES[product]
     zh = _full_name(chinese, product, english=False)
     en = _full_name(english, product, english=True)
+    if product == "thermal_coal":
+        grade = re.search(r"(?:RB|NEWC)\d{4}", chinese)
+        if grade and grade[0] not in en:
+            en += " (" + grade[0] + ")"
     # These captions were reduced to a ticker, grade, or delivery term by the
     # legacy extractor; repair the caption, leaving economic metadata intact.
     if key == "tw.crude.cif_usd":

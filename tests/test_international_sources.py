@@ -98,10 +98,13 @@ def test_comext_zero_and_confidential_mass_never_produce_a_quote():
     ("export", "ALL_VAL_MO", "QTY_1_MO", "E_COMMODITY"),
 ])
 def test_census_uses_declared_net_kg_and_preserves_trade_direction(flow, amount, quantity, commodity):
-    conf = SourceConfig({"hs": "290511", "flow": flow}, {"census_api_key": "example-not-a-real-key"})
+    conf = SourceConfig({"hs": "2905450000", "flow": flow}, {"census_api_key": "example-not-a-real-key"})
     adapter = CensusTrade("test", conf)
-    body = [[commodity, amount, quantity, "UNIT_QY1", "time", "CTY_CODE"],
-            ["290511", "1000000", "2000000", "KG", "2026-06", "0000"]]
+    body = [[commodity, amount, quantity, "UNIT_QY1", "time", "CTY_CODE", "DISTRICT"],
+            ["2905450000", "1000000", "2000000", "KG", "2026-06", "-", "-"]]
+    if flow == "export":
+        body[0].append("DF")
+        body[1].append("-")
     result = adapter.parse(make_response(json.dumps(body).encode()), WINDOW, conf)
     assert result.observations[0].value == 500
     assert ("CIF" if flow == "import" else "FAS") in result.observations[0].locator
@@ -109,7 +112,7 @@ def test_census_uses_declared_net_kg_and_preserves_trade_direction(flow, amount,
     assert "example-not-a-real-key" not in _redact(request.url)
     assert "key=***" in _redact(request.url)
     body[1][3] = "L"
-    with pytest.raises(ParseError, match="not kilograms"):
+    with pytest.raises(ParseError, match="statistical unit"):
         adapter.parse(make_response(json.dumps(body).encode()), WINDOW, conf)
 
 
@@ -119,6 +122,8 @@ def test_census_missing_key_is_skipped_without_enabling_inactive_sources(data_di
     assert not any(s.source == "census_trade" for s in selected)
     from feedstock.market_settings import Preferences, save, save_source_key
     save_source_key("census_api_key", "fixture-key")
+    assert not any(s.source == "census_trade" for s in service.ingest_specs(cfg, None, False))
+    save(Preferences(sources={"census_trade": True}))
     assert len([s for s in service.ingest_specs(cfg, None, False) if s.source == "census_trade"]) == 10
     save(Preferences(sources={"census_trade": False}))
     assert not any(s.source == "census_trade" for s in service.ingest_specs(cfg, None, False))

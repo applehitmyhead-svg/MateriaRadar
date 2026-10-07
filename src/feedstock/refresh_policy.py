@@ -49,9 +49,11 @@ def _due(spec: SeriesSpec, row, moment: datetime) -> bool:
 
 def plan(cfg, catalog: str | None = None, *, full: bool = False) -> RefreshPlan:
     preferences, secrets = market_settings.load(), config.load_secrets()
-    specs = [s for s in cfg.series if s.active and preferences.sources.get(s.source, True)
-             and (not s.adapter_config.get("api_key_name")
-                  or s.adapter_config["api_key_name"] in secrets)]
+    secret_names = {name for name, value in secrets.items() if str(value).strip()}
+    enabled = {source for source in {s.source for s in cfg.series}
+               if market_settings.source_enabled(source, cfg.series, secret_names, preferences)}
+    specs = [s for s in cfg.series if s.active and s.source in enabled
+             and not market_settings.source_problem(s, secret_names)]
     if catalog:
         specs = catalogs.scope_keys(catalogs.book(catalog), specs)
     if full or not specs or not db.db_path().is_file():

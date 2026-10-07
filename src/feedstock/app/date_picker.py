@@ -7,6 +7,7 @@ from dataclasses import dataclass
 from datetime import date, timedelta
 from tkinter import ttk
 
+from .controls import icon
 from .theme import BUTTON_HOVER, PRIMARY, PRIMARY_HOVER, WHITE
 
 
@@ -208,7 +209,9 @@ class DateEntry(ttk.Frame):
         self.entry = ttk.Entry(self, textvariable=variable, width=10, font=("Arial", 9))
         self.entry.pack(side="left", fill="x", expand=True)
         self.entry.bind("<Return>", lambda _: command())
-        self.button = ttk.Button(self, text="▦", width=2, command=self.open, cursor="hand2", style="Date.TButton")
+        self.calendar_icon = icon(self, "calendar")
+        self.button = ttk.Button(self, image=self.calendar_icon, text="", width=2,
+                                 command=self.open, cursor="hand2", style="Date.TButton")
         self.button.pack(side="left", padx=(2, 0))
         self.set_bounds(None)
         self.bind("<Destroy>", self._destroy, add=True)

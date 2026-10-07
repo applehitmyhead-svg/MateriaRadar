@@ -26,9 +26,28 @@ INDUSTRY_ORDER = ("petrochem", "grease", "coalchem", "fertilizer", "chloralkali"
 def _quote_basis(p: Point, s: Series) -> tuple:
     """Economic identity, excluding parser/lookback and other technical settings."""
     return (p.unit, p.currency,
-            p.config.get("basis", s.basis), p.config.get("grade", s.grade),
+            trade_basis(p, s), p.config.get("grade", s.grade),
             p.config.get("region", s.region),
-            *(p.config.get(k) for k in ("hs_code", "flow", "reporter", "partner", "specification")))
+            *(p.config.get(k) for k in ("hs_code", "hs", "hsk", "flow", "reporter", "partner", "specification")))
+
+
+def trade_basis(point: Point, series: Series) -> str:
+    """Use the actual customs direction, including legacy auto-selected KR quotes."""
+    source = point.source_type or series.source
+    if source == "krcustoms":
+        if match := re.search(r"(?:^|; )basis=(FOB|CIF)(?:;|$)", point.locator):
+            return match[1]
+        flow = point.config.get("flow")
+        if flow == "auto":
+            return "CIF" if point.value_raw.endswith(" imp") else "FOB" if point.value_raw.endswith(" exp") else "unknown"
+        if flow in {"import", "export"}:
+            return "CIF" if flow == "import" else "FOB"
+    if source in {"comtrade", "comext", "census_trade", "estat_hinbetsu"}:
+        flow = point.config.get("flow", "import")
+        return "CIF" if flow == "import" else "FAS" if source == "census_trade" else "FOB"
+    if source == "estat_customs":
+        return "CIF"
+    return point.config.get("basis", series.basis)
 
 QUOTE_TYPES = {
     "spot": ("現貨", "Spot"), "futures": ("期貨", "Futures"),
@@ -86,7 +105,7 @@ def _is_exchange_rate(key: str) -> bool:
 
 
 def quote_type(key: str, source: str, price_type: str) -> str:
-    if source in {"krcustoms", "estat_customs", "comtrade", "comext", "census_trade"}:
+    if source in {"krcustoms", "estat_customs", "estat_hinbetsu", "comtrade", "comext", "census_trade"}:
         return "customs"
     if ".fut." in key or source in {"czce_daily", "shfe_daily", "sina_futures"}:
         return "futures"
@@ -161,6 +180,7 @@ class Point:
     confirmed_through: str | None = None
     confirmation_url: str | None = None
     source_type: str = ""
+    value_raw: str = ""
 
     @property
     def display_day(self) -> str:
@@ -207,7 +227,7 @@ class Quote:
 _POINT_SQL = """
 SELECT s.series_key, o.obs_date, o.value_text, v.unit, v.currency, v.frequency,
        v.price_type, o.point_key, o.revision, o.known_from_utc, f.url_redacted,
-       o.row_locator, o.blob_sha256, o.sv_id, v.config_json, s.source_type
+       o.row_locator, o.blob_sha256, o.sv_id, v.config_json, s.source_type, o.value_raw
 FROM observation o JOIN series s USING(series_id)
 JOIN series_version v USING(sv_id) JOIN fetch f ON f.fetch_id=o.known_from_fetch
 WHERE o.series_id=? AND o.known_to_utc IS NULL AND o.status='ok'
@@ -215,7 +235,7 @@ WHERE o.series_id=? AND o.known_to_utc IS NULL AND o.status='ok'
 
 
 def _point(row) -> Point:
-    return Point(row[0], row[1], Decimal(row[2]), *row[3:14], json.loads(row[14]), source_type=row[15])
+    return Point(row[0], row[1], Decimal(row[2]), *row[3:14], json.loads(row[14]), source_type=row[15], value_raw=row[16])
 
 
 def _select_points(rows, futures: bool) -> list[Point]:
@@ -322,7 +342,11 @@ class MarketData:
             if row["last_status"] == "failed" and row["last_error"]:
                 health["errors"].append(row["last_error"])
         self.preferences = load_preferences()
-        self.secret_names = set(load_secrets())
+        self.secret_names = {key for key, value in load_secrets().items() if value}
+        from .market_settings import source_enabled
+        self.configured_sources = frozenset(s.source for s in configured.values())
+        self.enabled_sources = {source for source in self.configured_sources
+                                if source_enabled(source, configured.values(), self.secret_names, self.preferences)}
         for r in rows:
             key = r["series_key"]
             if _is_exchange_rate(key) or r["price_type"] == "adjustment":
@@ -474,7 +498,9 @@ class MarketData:
                 state = "stale"
         if s.last_status == "failed":
             state = "failed"
-        if not s.active or not self.preferences.sources.get(s.source, True):
+        from .market_settings import DEFAULT_DISABLED_SOURCES
+        if (not s.active or not self.preferences.sources.get(s.source, s.source not in DEFAULT_DISABLED_SOURCES)
+                or (s.source in self.configured_sources and s.source not in self.enabled_sources)):
             state = "disabled"
         if state != "disabled" and s.config.get("api_key_name") and s.config["api_key_name"] not in self.secret_names:
             state = "key_required"
@@ -631,6 +657,20 @@ def monthly_ranking_cutoff(today: date) -> date:
     year, month = divmod(today.year * 12 + today.month - 1 - 1, 12)
     month += 1
     return date(year, month, min(today.day, calendar.monthrange(year, month)[1]))
+
+
+def search_quote_cutoff(today: date) -> date:
+    """Six calendar months, with the boundary day included."""
+    year, zero_month = divmod(today.year * 12 + today.month - 1 - 6, 12)
+    month = zero_month + 1
+    return date(year, month, min(today.day, calendar.monthrange(year, month)[1]))
+
+
+def searchable_quotes(quotes: list[Quote], *, today: date | None = None) -> list[Quote]:
+    """Hide old/unpublished prices in search only; never remove history or Excel rows."""
+    day = today or date.today()
+    first, last = search_quote_cutoff(day).isoformat(), day.isoformat()
+    return [q for q in quotes if q.latest is not None and first <= q.latest.display_day <= last]
 
 
 def daily_ranking_cutoff(today: date) -> date:

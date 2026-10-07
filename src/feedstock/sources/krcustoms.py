@@ -55,7 +55,7 @@ class KrCustoms:
     """One HSK-10 code's monthly national unit value (USD/MT), export or import side."""
 
     name = "krcustoms"
-    parser_version = "1"
+    parser_version = "2"
 
     def __init__(self, series_key: str, cfg: SourceConfig) -> None:
         self.series_key = series_key
@@ -112,6 +112,7 @@ class KrCustoms:
 
         hsk = str(cfg["hsk"])
         observations: list[Obs] = []
+        seen = set()
         for line, item in enumerate(items):
             title = str(item.get("priodTitle", "")).strip()
             if "총계" in title or "총계" in str(item.get("hsSgn", "")):
@@ -127,6 +128,9 @@ class KrCustoms:
                 raise ParseError(f"{self.series_key}: unparseable period "
                                  f"{title!r} at item {line}") from None
             point_key = f"{obs_date.year:04d}-{obs_date.month:02d}"
+            if point_key in seen:
+                raise ParseError("Korea Customs returned duplicate monthly totals")
+            seen.add(point_key)
             locator = f"krc:{point_key}"
 
             sides = []
@@ -137,6 +141,8 @@ class KrCustoms:
                                         f"item{line}.{prefix}UsdAmt")
                     sides.append((weight, value_k, tag))
             weight, value_k, tag = max(sides, key=lambda s: s[0])
+            locator += (f"; HSK={hsk}; flow={'export' if tag == 'exp' else 'import'}; "
+                        f"basis={'FOB' if tag == 'exp' else 'CIF'}; USD_thousand={value_k}; net_mt={weight}")
             raw = f"{weight}t {tag}" if flow == "auto" else f"{weight}t"
 
             if weight < min_mt or value_k == 0:
@@ -161,7 +167,10 @@ class KrCustoms:
         if not text:
             return Decimal(0)
         try:
-            return Decimal(text)
+            number = Decimal(text)
         except InvalidOperation:
             raise ParseError(f"{self.series_key}: {locator}: unparseable number "
                              f"{raw!r}") from None
+        if not number.is_finite() or number < 0:
+            raise ParseError("Korea Customs non-finite or negative trade value/weight")
+        return number

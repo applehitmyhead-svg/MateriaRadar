@@ -37,7 +37,7 @@ from __future__ import annotations
 
 import json
 from datetime import date
-from decimal import Decimal
+from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 
 from ..errors import ParseError
 from ..model import Coverage, Obs, ParsedBatch, Request, Response, SourceConfig, Window
@@ -63,7 +63,7 @@ class Comtrade:
     """Customs unit-value series from UN Comtrade's free preview API."""
 
     name = "comtrade"
-    parser_version = "1"
+    parser_version = "2"
 
     def __init__(self, series_key: str, cfg: SourceConfig) -> None:
         self.series_key = series_key
@@ -101,15 +101,18 @@ class Comtrade:
         return [Request(
             request_key=f"comtrade:{param}={code}:{flow}:{cmd}:{freq}:{period}",
             url=(f"https://comtradeapi.un.org/public/v1/preview/C/{freq}/HS"
-                 f"?{param}={code}&period={period}&cmdCode={cmd}&flowCode={flow}"),
+                 f"?{param}={code}&period={period}&cmdCode={cmd}&flowCode={flow}"
+                 "&motCode=0&customsCode=C00&partner2Code=0&maxRecords=500"),
             label=f"{code}-{flow}-{period}", cacheable=True,
         ) for period in periods]
 
     def parse(self, response: Response, window: Window, cfg: SourceConfig) -> ParsedBatch:
         try:
-            payload = json.loads(response.body.decode("utf-8"))
+            payload = json.loads(response.body.decode("utf-8"), parse_float=Decimal)
         except (UnicodeDecodeError, json.JSONDecodeError) as exc:
             raise ParseError(f"{self.series_key}: response is not JSON: {exc}") from None
+        if not isinstance(payload, dict):
+            raise ParseError("Comtrade response must be an object")
         if payload.get("error"):
             raise ParseError(f"{self.series_key}: Comtrade error {payload['error']!r}")
         rows = payload.get("data")
@@ -118,11 +121,17 @@ class Comtrade:
                              f"(keys: {sorted(payload)[:6]})")
         if not rows:
             return ParsedBatch(())               # period not filed yet — history, not error
+        if not isinstance(rows, list) or len(rows) >= 500:
+            raise ParseError("Comtrade preview may be truncated; no partial unit value calculated")
+        if payload.get("count") is not None and int(payload["count"]) != len(rows):
+            raise ParseError("Comtrade row count differs from the returned dataset")
 
         period = str(rows[0].get("period", ""))
         obs_date, point_key = self._period(period)
 
-        min_kg = float(cfg.get("min_shipment_kg", 20000))
+        if not window.start <= obs_date <= window.end:
+            return ParsedBatch(())
+        min_kg = Decimal(str(cfg.get("min_shipment_kg", 20000)))
         # The counterparty is the side that varies: for a mirror (fixed partner) it is the
         # reporter (importing country); for a reporter series it is the partner (destination).
         counterparty_key = "reporterCode" if cfg.get("partner") is not None else "partnerCode"
@@ -132,8 +141,17 @@ class Comtrade:
                              f"(known: {sorted(_REGIONS)})")
         allowed = _REGIONS.get(region) if region else None
 
-        flows = []
+        flows, seen = [], set()
         for row in rows:
+            if not isinstance(row, dict) or str(row.get("period", "")) != period:
+                raise ParseError("Comtrade response mixes different periods")
+            fixed_key = "partnerCode" if cfg.get("partner") is not None else "reporterCode"
+            if int(row.get(fixed_key, -1)) != int(cfg.get("partner") if fixed_key == "partnerCode" else cfg.get("reporter")):
+                raise ParseError("Comtrade response does not match the fixed trade area")
+            if row.get("cmdCode") is not None and str(row["cmdCode"]) != str(cfg["hs"]):
+                raise ParseError("Comtrade commodity differs from the requested HS code")
+            if row.get("flowCode") is not None and row["flowCode"] != _FLOWS[str(cfg.get("flow", "import"))]:
+                raise ParseError("Comtrade trade direction differs from the requested flow")
             # A "World" total on either axis is the sum we rebuild ourselves.
             if not row.get("partnerCode") or not row.get("reporterCode"):
                 continue
@@ -149,10 +167,19 @@ class Comtrade:
                 continue
             if (row.get("partner2Code") or 0) != 0:
                 continue
-            weight = row.get("netWgt") or 0
-            value = row.get("primaryValue") or 0
+            identity = (row["reporterCode"], row["partnerCode"], period)
+            if identity in seen:
+                raise ParseError("Comtrade returned duplicate total rows for a counterparty")
+            seen.add(identity)
+            try:
+                weight = Decimal(str(row.get("netWgt") or 0))
+                value = Decimal(str(row.get("primaryValue") or 0))
+            except InvalidOperation:
+                raise ParseError("Comtrade invalid trade value or net weight") from None
+            if not weight.is_finite() or not value.is_finite() or weight < 0 or value < 0:
+                raise ParseError("Comtrade non-finite or negative trade value/weight")
             if weight >= min_kg and value > 0:
-                flows.append((float(weight), float(value)))
+                flows.append((weight, value))
 
         if not flows:
             # Rows existed but every flow was sub-threshold: a real no-price period.
@@ -163,15 +190,19 @@ class Comtrade:
         total_weight = sum(w for w, _ in flows)
         total_value = sum(v for _, v in flows)
         unit_prices = sorted(v / w * 1000 for w, v in flows)
-        weighted = Decimal(str(round(total_value / total_weight * 1000, 2)))
+        quantum = Decimal("0.01")
+        weighted = (total_value / total_weight * 1000).quantize(quantum, rounding=ROUND_HALF_UP)
 
         obs = Obs(
             obs_date, weighted,
-            value_raw=f"{total_weight / 1e6:.2f}kt/n={len(flows)}",
+            value_raw=f"{total_weight / 1000000:.2f}kt/n={len(flows)}",
             point_key=point_key,
-            high=Decimal(str(round(unit_prices[-1], 2))),
-            low=Decimal(str(round(unit_prices[0], 2))),
-            locator=f"comtrade[{period}]",
+            high=unit_prices[-1].quantize(quantum, rounding=ROUND_HALF_UP),
+            low=unit_prices[0].quantize(quantum, rounding=ROUND_HALF_UP),
+            unit="USD/MT", currency="USD",
+            locator=f"comtrade[{period}]; HS={cfg['hs']}; flow={cfg.get('flow', 'import')}; "
+                    f"basis={'CIF' if cfg.get('flow', 'import') == 'import' else 'FOB'}; "
+                    f"USD={total_value}; net_kg={total_weight}; partners={len(flows)}",
         )
         return ParsedBatch((obs,), (Coverage(obs_date, obs_date, basis="payload"),))
 

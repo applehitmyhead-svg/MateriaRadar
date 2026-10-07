@@ -116,6 +116,15 @@ def test_key_and_disabled_source_filters_are_preserved_in_both_modes(data_dir, m
     assert refresh_policy.plan(cfg, full=full).specs == [base, keyed]
 
 
+def test_incomplete_connections_are_disabled_even_if_user_switch_is_on(data_dir, monkeypatch):
+    base = _spec()
+    incomplete = replace(base, key="pending", adapter_config={"setup_required": True})
+    market_settings.save(market_settings.Preferences(sources={base.source: True}))
+    monkeypatch.setattr(config, "load_secrets", lambda: {})
+    assert refresh_policy.plan(config.Config([incomplete], {}), full=True).specs == []
+    assert refresh_policy.plan(config.Config([base, incomplete], {}), full=True).specs == [base]
+
+
 def test_monthly_customs_and_shared_fx_are_in_due_book_scope_without_database(data_dir):
     specs = [_spec("coal.monthly", frequency="M"), _spec("intl.fx.usdcny"),
              _spec("cn.spot.methanol"), _spec("grease.unrelated")]

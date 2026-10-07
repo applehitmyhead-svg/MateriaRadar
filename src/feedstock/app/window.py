@@ -665,6 +665,7 @@ class DesktopWindow:
         self.controller.submit("open", operation, cancellable=False)
 
     def _settings(self) -> None:
+        from .controls import Switch
         from .schedule_editor import ScheduleEditor
 
         if self.controller.busy:
@@ -715,14 +716,11 @@ class DesktopWindow:
         ttk.Label(frame, text=_t('可輸入或下拉選擇時間；保留一至五行，時間間隔至少一小時。'),
                   style="Muted.TLabel", wraplength=520).grid(row=5, column=0, columnspan=2,
                                                              sticky="w", pady=(0, 8))
-        self.settings_daily_check = ttk.Checkbutton(
-            frame,
-            text=_t('背景排程略過剛已成功檢查的來源'),
-            variable=daily,
-            style=CHECKBOX_STYLE,
-            cursor="hand2",
-        )
-        self.settings_daily_check.grid(row=6, column=0, columnspan=2, sticky="w")
+        daily_row = ttk.Frame(frame)
+        daily_row.grid(row=6, column=0, columnspan=2, sticky="ew")
+        ttk.Label(daily_row, text=_t('背景排程略過剛已成功檢查的來源')).pack(side="left")
+        self.settings_daily_check = Switch(daily_row, variable=daily)
+        self.settings_daily_check.pack(side="right")
         ttk.Label(frame, text=_t('排程會抓價並重建八份報表；電腦需開機且使用者已登入。'),
                   style="Muted.TLabel", wraplength=520).grid(row=7, column=0, columnspan=2, sticky="w", pady=(10, 18))
 
@@ -846,12 +844,12 @@ def run(*, smoke: bool = False, smoke_output: Path | None = None) -> int:
             editor.add_button.invoke()
             editor.add_button.invoke()
             editor.add_button.invoke()
-            if len(editor.rows) != 5 or not editor.add_button.instate(("disabled",)):
+            if len(editor.rows) != 5 or str(editor.add_button.cget("state")) != "disabled":
                 raise ValueError("Schedule rows must be capped at five")
             while len(editor.rows) > 1:
                 editor.rows[-1].remove_button.invoke()
             editor.rows[0].remove_button.invoke()
-            if len(editor.rows) != 1 or not editor.rows[0].remove_button.instate(("disabled",)):
+            if len(editor.rows) != 1 or str(editor.rows[0].remove_button.cget("state")) != "disabled":
                 raise ValueError("Schedule settings must retain at least one time row")
             editor.rows[0].time.set("08:13")
             if editor.values()[0] != ("08:13",):
@@ -876,22 +874,22 @@ def run(*, smoke: bool = False, smoke_output: Path | None = None) -> int:
             app._set_busy(False)
             dashboard_checks.extend(("report-actions", "settings-excel-rebuild", "pause-resume-control"))
             settings_checkbox = app.settings_daily_check
-            checked_image = app.checkbox_images["on"]
-            style_layout = ttk.Style(root).layout(CHECKBOX_STYLE)
+            checked_image = root.feedstock_switch_images[True, "normal"]
+            style_layout = ttk.Style(root).layout("Switch.TCheckbutton")
             initially_selected = settings_checkbox.instate(("selected",))
             settings_checkbox.invoke()
             toggled = settings_checkbox.instate(("selected",)) != initially_selected
             settings_checkbox.invoke()
-            if (settings_checkbox.cget("style") != CHECKBOX_STYLE
-                    or "LargeCheck.indicator" not in str(style_layout)
-                    or checked_image.width() != 30 or checked_image.height() != 24
-                    or checked_image.get(6, 12) != (255, 255, 255)
-                    or checked_image.get(18, 7) != (255, 255, 255)
-                    or checked_image.get(6, 7) != (11, 143, 135)
-                    or app.checkbox_images["off"].get(6, 7) != (217, 231, 242)
+            if (settings_checkbox.cget("style") != "Switch.TCheckbutton"
+                    or "MateriaSwitch.indicator" not in str(style_layout)
+                    or checked_image.width() != 46 or checked_image.height() != 28
+                    or settings_checkbox.cget("text")
+                    or any(row.toggle.cget("text") or int(row.combo.cget("width")) != 5 for row in editor.rows)
+                    or editor.rows[0].remove_button.cget("text") != "×"
                     or not toggled
                     or settings_checkbox.instate(("selected",)) != initially_selected):
-                raise ValueError("Visible checkboxes must use the large tick indicator and remain operable")
+                raise ValueError("Settings switches must use sliding knobs and remain operable")
+            dashboard_checks.append("settings-sliding-switches")
             app._confirm_schedule({"status": SimpleNamespace(enabled=False, owned=False,
                                                              description="自動更新尚未啟用。"),
                                    "times": app.preferences.schedule_times})

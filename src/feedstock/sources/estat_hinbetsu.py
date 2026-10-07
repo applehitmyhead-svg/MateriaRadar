@@ -26,6 +26,10 @@ Config:
 
 from __future__ import annotations
 
+import csv
+import html
+import io
+import re
 from datetime import date
 from decimal import Decimal, InvalidOperation
 
@@ -34,13 +38,15 @@ from ..model import Coverage, Obs, ParsedBatch, Request, Response, SourceConfig,
 
 _FLOW_CODE = {"export": "1", "import": "2"}
 _URL = "https://www.e-stat.go.jp/stat-search/file-download?statInfId={sid}&fileKind=1"
+_LISTING = ("https://www.e-stat.go.jp/stat-search/files?layout=dataset&cycle=1&toukei=00350300"
+            "&tstat=000001013141&year={year}0")
 
 
 class EstatHinbetsu:
     """One HS-9 national by-country trade line, one year-file per request."""
 
     name = "estat_hinbetsu"
-    parser_version = "1"
+    parser_version = "2"
 
     def __init__(self, series_key: str, cfg: SourceConfig) -> None:
         self.series_key = series_key
@@ -52,6 +58,9 @@ class EstatHinbetsu:
         ids = cfg["ids"]
         requests: list[Request] = []
         for year in range(window.start.year, window.end.year + 1):
+            if cfg.get("discover_current") and year == window.end.year:
+                requests.append(Request(f"estat_hin:list:{year}", _LISTING.format(year=year), cacheable=False))
+                continue
             sid = ids.get(str(year)) or ids.get(year)
             if not sid:
                 continue                          # unharvested year — skip, not an error
@@ -61,9 +70,32 @@ class EstatHinbetsu:
             ))
         return requests
 
+    def follow(self, response: Response, window: Window, cfg: SourceConfig) -> list[Request]:
+        if not response.request.request_key.startswith("estat_hin:list:"):
+            return []
+        year = int(response.request.request_key.rsplit(":", 1)[1])
+        direction = "輸入" if cfg["flow"] == "import" else "輸出"
+        matches = []
+        for card in re.findall(r"<article\b[^>]*>(.*?)</article>", response.body.decode("utf8"), re.S):
+            title = html.unescape(re.sub("<[^>]+>", " ", card)).strip()
+            month = re.search(rf"{year}年(\d{{1,2}})月分\s+品別国別表\s*\({direction}[^)]*\)\s*[５5]部\s+25-27類\s*$", title)
+            sid = re.search(r"file-download\?statInfId=(\d+)&(?:amp;)?fileKind=1", card)
+            if month and sid:
+                matches.append((int(month[1]), sid[1]))
+        if not matches:
+            raise ParseError("Japan national customs listing has no matching mineral-products CSV")
+        month, sid = max(matches)
+        return [Request(f"estat_hin:{cfg['hs']}:{year}:{sid}", _URL.format(sid=sid),
+                        label=f"hin-{year}-{month:02d}", cacheable=True)]
+
     def parse(self, response: Response, window: Window, cfg: SourceConfig) -> ParsedBatch:
-        text = response.body.decode(cfg.get("encoding", "shift_jis"), errors="replace")
-        rows = [line.split(",") for line in text.splitlines() if line.strip()]
+        if response.request.request_key.startswith("estat_hin:list:"):
+            return ParsedBatch(())
+        try:
+            text = response.body.decode(cfg.get("encoding", "shift_jis"))
+        except UnicodeDecodeError:
+            raise ParseError("Japan national customs CSV encoding changed") from None
+        rows = list(csv.reader(io.StringIO(text)))
         if not rows or rows[0][0].strip() != "Exp or Imp":
             raise ParseError(f"{self.series_key}: not a 品別国別表 CSV "
                              f"(first cell {rows[0][0] if rows else '∅'!r})")
@@ -76,16 +108,29 @@ class EstatHinbetsu:
 
         # (year, month) -> [Σweight_kg, Σvalue_thousandJPY]
         monthly: dict[tuple[int, int], list[Decimal]] = {}
+        seen = set()
         for cells in rows[1:]:
-            if len(cells) < 45 or cells[0].strip() != want_flow:
+            if not cells:
+                continue
+            if len(cells) < 45:
+                raise ParseError("Japan national customs monthly columns missing")
+            if cells[0].strip() != want_flow:
                 continue
             if cells[2].strip().strip("'") != want_hs:
                 continue
+            if cells[5].strip() != "KG":
+                raise ParseError("Japan national customs net quantity is not kilograms")
+            if cells[3].strip() in {"0", "000"}:
+                continue
+            identity = tuple(cells[:4])
+            if identity in seen:
+                raise ParseError("Japan national customs duplicate country/product rows")
+            seen.add(identity)
             year = int(cells[1])
             for month in range(1, 13):
                 weight = self._num(cells[7 + 3 * month], f"{year}-{month:02d} qty")
                 value = self._num(cells[8 + 3 * month], f"{year}-{month:02d} val")
-                if weight == 0 and value == 0:
+                if weight == 0 or value == 0:
                     continue
                 agg = monthly.setdefault((year, month), [Decimal(0), Decimal(0)])
                 agg[0] += weight
@@ -95,7 +140,8 @@ class EstatHinbetsu:
         for (year, month), (kg, val) in sorted(monthly.items()):
             obs_date = date(year, month, 1)
             point_key = f"{year:04d}-{month:02d}"
-            locator = f"estat_hin:{point_key}"
+            locator = (f"estat_hin:{point_key}; HS={want_hs}; flow={cfg['flow']}; "
+                       f"basis={'CIF' if cfg['flow'] == 'import' else 'FOB'}; JPY_thousand={val}; net_kg={kg}")
             if kg < min_kg or val == 0:
                 observations.append(Obs(obs_date, None, f"{kg}kg", point_key=point_key,
                                         status="no_quote", locator=locator))
@@ -116,6 +162,9 @@ class EstatHinbetsu:
         if not text or text == "-":
             return Decimal(0)
         try:
-            return Decimal(text)
+            number = Decimal(text)
         except InvalidOperation:
             raise ParseError(f"{self.series_key}: {locator}: unparseable {raw!r}") from None
+        if not number.is_finite() or number < 0:
+            raise ParseError("Japan national customs invalid net value/quantity")
+        return number

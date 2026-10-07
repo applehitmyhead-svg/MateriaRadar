@@ -8,7 +8,7 @@ import re
 SHORT_NAMES = {
     "batt.cn.spot.lithium_carbonate_sci": "碳酸鋰電池級現貨",
     "batt.cn.spot.lithium_hydroxide_cngold": "氫氧化鋰電池級",
-    "chlor.cn.spot.bromine_cngold": "溴素工業純壇裝",
+    "chlor.cn.spot.bromine_cngold": "溴素（工業級 · 罐裝）",
     "chlor.cn.spot.bromine_sci": "溴素全國成交價",
     "chlor.cn.spot.caustic_soda_cngold": "燒鹼32%液鹼離子膜一等品",
     "chlor.cn.spot.fluorite_cngold": "螢石FC-97化工用濕態",
@@ -146,6 +146,7 @@ SHORT_NAMES = {
 }
 
 EN_NAMES = {
+    "chlor.cn.spot.bromine_cngold": "Bromine (Industrial Grade · Cans)",
     "cn.spot.cyclohexane_cngold": "Cyclohexane",
     "batt.cn.spot.lithium_carbonate_sci": "Lithium Carbonate (Battery Grade)",
     "batt.cn.spot.lithium_hydroxide_cngold": "Lithium Hydroxide (Battery Grade)",

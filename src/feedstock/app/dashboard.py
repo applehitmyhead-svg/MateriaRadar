@@ -13,6 +13,7 @@ from tkinter import font as tkfont
 from tkinter import messagebox, simpledialog, ttk
 
 from .. import catalogs, db, market, market_periods, market_settings, paths
+from .controls import remove_button
 from .date_picker import DateBounds, DateEntry
 from .i18n import tr
 from .market_views import ComparisonPicker, Rankings, display_unit, series_label, star_images
@@ -22,8 +23,6 @@ from .theme import (
     BUTTON_HOVER,
     CHART_COLORS,
     DANGER,
-    DANGER_BG,
-    DANGER_HOVER,
     INK,
     NAVY,
     NAVY_ELEVATED,
@@ -216,7 +215,7 @@ class Dashboard(ttk.Frame):
         self.search_split = split
         self._search_width_set = False
         split.pack(fill="both", expand=True)
-        table_frame = ttk.Frame(split, width=574)
+        table_frame = ttk.Frame(split, width=664)
         table_frame.pack_propagate(False)
         detail = ttk.Frame(split, style="Card.TFrame", padding=14, width=574)
         detail.pack_propagate(False)
@@ -486,20 +485,21 @@ class Dashboard(ttk.Frame):
             self.after(90, self._poll)
 
     def _initial_search_width(self, _event=None):
-        # Set the default once, through Quote date. Subsequent refreshes leave the
+        # Set the default once, through Change. Subsequent refreshes leave the
         # user's column widths and movable divider alone.
         if self._search_width_set or not self.search_split.winfo_ismapped():
             return
         if self.search_split.winfo_width() < 400:
             return
-        width = sum(self.table.column(key, "width") for key in ("#0", "name", "price", "unit", "date"))
+        width = sum(self.table.column(key, "width") for key in ("#0", "name", "price", "unit", "date", "change"))
         self.search_split.sashpos(0, width + self.search_ybar.winfo_reqwidth() + 4)
         self._search_width_set = True
 
     def _fill_filters(self):
-        values = {"industry": {q.series.industry for q in self.quotes}, "region": {q.series.region for q in self.quotes},
-                  "source": {q.source for q in self.quotes}, "kind": {q.series.quote_type for q in self.quotes},
-                  "grade": {q.series.names.abbreviation for q in self.quotes if q.series.names.abbreviation}}
+        searchable = market.searchable_quotes(self.quotes)
+        values = {"industry": {q.series.industry for q in searchable}, "region": {q.series.region for q in searchable},
+                  "source": {q.source for q in searchable}, "kind": {q.series.quote_type for q in searchable},
+                  "grade": {q.series.names.abbreviation for q in searchable if q.series.names.abbreviation}}
         for key, identifiers in values.items():
             mapping = {self.tx("全部", "All"): ""}
             if key in {"source", "grade"}:
@@ -530,7 +530,7 @@ class Dashboard(ttk.Frame):
         selected = {key: self.filter_values.get(key, {}).get(var.get(), "")
                     for key, (var, _) in self.filters.items()}
         source_values, grade_values = selected.pop("source", ""), selected.pop("grade", "")
-        rows = market.filter_quotes(self.quotes, search=self.search.get(),
+        rows = market.filter_quotes(market.searchable_quotes(self.quotes), search=self.search.get(),
             favorites=set(self.prefs.favorites) if self.favorites_only.get() else None,
             **selected)
         if source_values:
@@ -649,7 +649,7 @@ class Dashboard(ttk.Frame):
         self.detail_key = q.series.key
         self.detail_title.set(self._quote_name(q))
         self.detail_price.set(f"{number(p.value)}  {display_unit(p.unit)}" if p else "—")
-        basis = q.series.basis
+        basis = market.trade_basis(p, q.series) if p else q.series.basis
         if self.language == "en" and any("\u4e00" <= c <= "\u9fff" for c in basis):
             terms = " / ".join(t for t in ("EXW", "FOB", "CFR", "CIF", "DAP") if t in basis)
             basis = market.label(market.REGIONS, q.series.region, self.language) + " " + terms
@@ -745,22 +745,8 @@ class Dashboard(ttk.Frame):
             button.destroy()
         self.remove_buttons = {}
         for key in self.selected:
-            self.remove_buttons[key] = tk.Button(
-                self.compare_details,
-                text="×",
-                command=lambda item=key: self._remove_comparison(item),
-                font=("Arial", 16, "bold"),
-                foreground=DANGER,
-                background=DANGER_BG,
-                activeforeground=DANGER,
-                activebackground=DANGER_HOVER,
-                highlightbackground=DANGER_BG,
-                highlightcolor=DANGER,
-                borderwidth=0,
-                relief="flat",
-                cursor="hand2",
-                takefocus=True,
-            )
+            self.remove_buttons[key] = remove_button(
+                self.compare_details, command=lambda item=key: self._remove_comparison(item))
         self.after_idle(self._position_remove_buttons)
 
     def _position_remove_buttons(self, _event=None):
@@ -1097,7 +1083,7 @@ class Dashboard(ttk.Frame):
     def _render_sources(self):
         from ..config import load, load_secrets
         specs = load().series
-        keys = load_secrets()
+        keys = {key for key, value in load_secrets().items() if value}
         groups = {}
         for spec in specs:
             if spec.active:
@@ -1106,25 +1092,47 @@ class Dashboard(ttk.Frame):
         for source, group in sorted(groups.items()):
             health = self.source_health.get(source, {})
             last = health.get("last_success", "")
-            missing_key = any(s.adapter_config.get("api_key_name") not in keys
-                              for s in group if s.adapter_config.get("api_key_name"))
-            enabled = self.prefs.sources.get(source, True)
-            state = self.tx("已停用", "Disabled") if not enabled else self.tx("需要金鑰", "API key required") if missing_key else self.tx("已啟用", "Enabled")
+            problems = [market_settings.source_problem(s, keys) for s in group]
+            missing_key = all(problems) and "key_required" in problems
+            enabled = market_settings.source_enabled(source, specs, set(keys), self.prefs)
+            incomplete = all(problems) and "setup_required" in problems
+            state = (self.tx("已停用（需設定管道）", "Disabled (setup required)") if incomplete else
+                     self.tx("已停用（需要金鑰）", "Disabled (API key required)") if missing_key else
+                     self.tx("已啟用", "Enabled") if enabled else self.tx("已停用", "Disabled"))
             self.sources.insert("", "end", iid=source, values=(market.label(market.SOURCE_NAMES, source, self.language), len(group), last[:19] or "—",
                                                                health.get("failed", 0), state))
 
     def _source_selected(self, *_):
+        from ..config import load, load_secrets
         selected = self.sources.selection()
         if selected:
             failed = self.source_health.get(selected[0], {}).get("errors", [])
-            self.source_note.set("\n".join(dict.fromkeys(failed))[:600] or self.tx("來源金鑰僅儲存在此電腦。", "API keys are stored only on this computer."))
+            secrets = {key for key, value in load_secrets().items() if value}
+            problems = {market_settings.source_problem(s, secrets) for s in load().series
+                        if s.source == selected[0] and s.active} - {""}
+            note = self.tx("來源金鑰僅儲存在此電腦。", "API keys are stored only on this computer.")
+            if problems:
+                note = self.tx("尚未完成金鑰或管道設定，此來源已停用。完成設定後可手動啟用。",
+                               "Source disabled until its API key or connection is configured. Enable it manually afterward.")
+            self.source_note.set("\n".join(dict.fromkeys(failed))[:600] or note)
 
     def _toggle_source(self):
+        from ..config import load, load_secrets
         selected = self.sources.selection()
         if selected:
             source = selected[0]
+            specs = load().series
+            secret_names = {key for key, value in load_secrets().items() if value}
+            problems = {market_settings.source_problem(s, secret_names) for s in specs
+                        if s.source == source and s.active} - {""}
+            if problems and not any(s.active and s.source == source and
+                                    not market_settings.source_problem(s, secret_names) for s in specs):
+                messagebox.showinfo(self.owner.app_name,
+                    self.tx("此來源尚未完成設定，請先設定金鑰或資料管道後再啟用。",
+                            "Complete this source's API key or connection setup before enabling it."), parent=self)
+                return
             self._save_preferences(replace(self.prefs, sources={**self.prefs.sources,
-                                       source: not self.prefs.sources.get(source, True)}))
+                source: not market_settings.source_enabled(source, specs, secret_names, self.prefs)}))
             self._render_sources()
             self.reload()
 
@@ -1358,12 +1366,12 @@ class Dashboard(ttk.Frame):
         self.show("search")
         self.update_idletasks()
         self._initial_search_width()
-        date_edge = sum(self.table.column(key, "width") for key in ("#0", "name", "price", "unit", "date"))
-        if abs(self.search_split.sashpos(0) - date_edge - self.search_ybar.winfo_reqwidth() - 4) > 2:
-            raise ValueError("The initial commodity table must end at Quote date")
-        self.search_split.sashpos(0, date_edge + 50)
+        change_edge = sum(self.table.column(key, "width") for key in ("#0", "name", "price", "unit", "date", "change"))
+        if abs(self.search_split.sashpos(0) - change_edge - self.search_ybar.winfo_reqwidth() - 4) > 2:
+            raise ValueError("The initial commodity table must include Change percent")
+        self.search_split.sashpos(0, change_edge + 50)
         self._fill_filters()
-        if self.search_split.sashpos(0) != date_edge + 50:
+        if self.search_split.sashpos(0) != change_edge + 50:
             raise ValueError("Refreshing filters must preserve the user's table divider")
         self.update_idletasks()
         tab_sizes = [(b.winfo_width(), b.winfo_height()) for b in self.detail_tab_buttons.values()]
@@ -1376,6 +1384,9 @@ class Dashboard(ttk.Frame):
                 or any(field.winfo_width() < field.winfo_reqwidth() for field in self.detail_dates)):
             raise ValueError("Detail date entries must be fully visible on one row")
         for field in self.detail_dates:
+            if (field.button.cget("text") or field.calendar_icon.width() != 28
+                    or field.calendar_icon.height() != 28):
+                raise ValueError("Date pickers must use a calendar image")
             popup = field.open()
             if popup is None or popup.bounds != DateBounds(date.fromisoformat(previous_iso), today):
                 raise ValueError("Product calendars must follow the selected commodity's actual history")
@@ -1411,6 +1422,8 @@ class Dashboard(ttk.Frame):
             raise ValueError("Individual comparison removal failed")
         self.show("compare")
         self.update_idletasks()
+        if any(field.button.cget("text") or field.calendar_icon.width() != 28 for field in self.comparison_dates):
+            raise ValueError("Comparison date pickers must use calendar images")
         button_styles = ttk.Style(self)
         button_backgrounds = {
             name: str(button_styles.lookup(name, "background")).lower()
@@ -1541,4 +1554,5 @@ class Dashboard(ttk.Frame):
                 "unlimited-industry-rankings", "unchanged-quotes", "stable-detail-tabs", "bounded-calendars",
                 "compact-single-calendar", "same-row-detail-dates", "source-management",
                 "full-commodity-names", "two-line-commodity-items", "abbreviation-filter",
-                "compact-commodity-table", "resizable-commodity-columns", "bracketed-name-qualifiers"]
+                "compact-commodity-table", "resizable-commodity-columns", "bracketed-name-qualifiers",
+                "calendar-image-buttons", "price-table-change-column"]

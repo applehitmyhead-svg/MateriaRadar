@@ -123,3 +123,27 @@ def test_chemical_locants_and_formula_parentheses_are_not_grades():
     names = display_names("inorg.cn.spot.calcium_hydroxide", "氫氧化鈣（Ca(OH)2）", "Calcium Hydroxide (Ca(OH)2)")
     assert (names.chinese, names.english) == ("氫氧化鈣（Ca(OH)2）", "Calcium Hydroxide (Ca(OH)2)")
     assert display_names("inorg.cn.spot.calcium_hydroxide", names.chinese, names.english) == names
+
+
+@pytest.mark.parametrize("key,raw,expected", [
+    ("cn.spot.sbr", "丁苯橡膠SBR 1520", "丁苯橡膠（SBR 1520）"),
+    ("tw.spot.mf180_lsfo_cpc", "低硫船用燃料油MF-180", "低硫船用燃料油（MF-180）"),
+    ("cn.spot.cr244", "氯丁橡膠CR244", "氯丁橡膠（CR244）"),
+    ("coal.intl.wb.coal_south_africa", "南非煤RB6000", "南非煤（RB6000）"),
+    ("coal.intl.wb.coal_australia", "澳洲煤NEWC6000", "澳洲煤（NEWC6000）"),
+    ("cn.idx.nbs_br", "順丁膠BR9000", "順丁膠（BR9000）"),
+    ("intl.spot.rubber_rss3_sgx", "天膠RSS3", "天然橡膠（RSS3）"),
+    ("intl.spot.rubber_tsr20_sgx", "天膠TSR20", "天然橡膠（TSR20）"),
+    ("cn.spot.isoprene_rubber", "異戊二烯橡膠SKI-3", "聚異戊二烯橡膠（SKI-3）"),
+    ("chlor.cn.spot.r22", "製冷劑R22", "二氟一氯甲烷冷媒"),
+])
+def test_legacy_grade_names_keep_their_main_name_and_bracket_grade(key, raw, expected):
+    names = display_names(key, raw, "")
+    assert names.chinese == expected
+    assert display_names(key, names.chinese, names.english) == names
+
+
+def test_isoprene_english_grade_is_separated():
+    names = display_names("cn.spot.isoprene_rubber", "異戊二烯橡膠SKI-3", "Isoprene Rubber SKI-3")
+    assert names.english == "Isoprene Rubber (SKI-3)"
+    assert display_names("cn.spot.isoprene_rubber", names.chinese, names.english) == names

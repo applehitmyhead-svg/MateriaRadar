@@ -10,6 +10,21 @@ from pathlib import Path
 
 from . import paths
 
+DEFAULT_DISABLED_SOURCES = frozenset({"census_trade"})
+
+
+def source_problem(spec, secret_names: set[str]) -> str:
+    if spec.adapter_config.get("setup_required"):
+        return "setup_required"
+    key = spec.adapter_config.get("api_key_name")
+    return "key_required" if key and key not in secret_names else ""
+
+
+def source_enabled(source: str, specs, secret_names: set[str], prefs) -> bool:
+    """A user switch cannot enable an incomplete connection."""
+    group = [s for s in specs if s.source == source and s.active]
+    return (any(not source_problem(s, secret_names) for s in group)
+            and prefs.sources.get(source, source not in DEFAULT_DISABLED_SOURCES))
 
 @dataclass(frozen=True)
 class Preset:
@@ -35,7 +50,7 @@ class Preset:
 class Preferences:
     favorites: tuple[str, ...] = ()
     comparisons: tuple[Preset, ...] = ()
-    sources: dict[str, bool] = field(default_factory=dict)
+    sources: dict[str, bool] = field(default_factory=lambda: dict.fromkeys(DEFAULT_DISABLED_SOURCES, False))
 
 
 def load(path: Path | None = None) -> Preferences:
@@ -48,7 +63,7 @@ def load(path: Path | None = None) -> Preferences:
     result = Preferences(
         tuple(dict.fromkeys(data.get("favorites", []))),
         tuple(Preset(**{**p, "keys": tuple(p["keys"])}) for p in data.get("comparisons", [])),
-        data.get("sources", {}))
+        {**dict.fromkeys(DEFAULT_DISABLED_SOURCES, False), **data.get("sources", {})})
     _validate(result)
     return result
 

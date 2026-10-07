@@ -20,7 +20,7 @@ BASE = "https://ec.europa.eu/eurostat/api/comext/dissemination/statistics/1.0/da
 
 class Comext:
     name = "comext"
-    parser_version = "1"
+    parser_version = "2"
 
     def __init__(self, series_key, cfg):
         self.series_key, self.cfg = series_key, cfg
@@ -44,14 +44,15 @@ class Comext:
             payload = json.loads(response.body, parse_float=Decimal)
         except (ValueError, UnicodeDecodeError):
             raise ParseError("Comext did not return JSON") from None
-        if payload.get("class") != "dataset" or payload.get("source") != "ESTAT":
+        if not isinstance(payload, dict) or payload.get("class") != "dataset" or payload.get("source") != "ESTAT":
             raise ParseError("Comext returned an error or asynchronous response, not a dataset")
         if payload.get("extension", {}).get("id", "").upper() != "DS-045409":
             raise ParseError("Unexpected Comext dataset")
         dimensions = payload.get("id", [])
         sizes = payload.get("size", [])
         required = {"freq", "reporter", "partner", "product", "flow", "indicators", "time"}
-        if set(dimensions) != required or len(sizes) != len(dimensions):
+        if (set(dimensions) != required or len(sizes) != len(dimensions)
+                or len(dimensions) != len(required) or any(not isinstance(s, int) or s < 0 for s in sizes)):
             raise ParseError("Comext dimension schema changed")
         expected = {"freq": "M", "reporter": str(cfg.get("reporter", "EU27_2020")),
                     "partner": str(cfg.get("partner", "EXT_EU27_2020")), "product": str(cfg["hs"]),
@@ -77,7 +78,12 @@ class Comext:
         for flat, value in entries:
             if value is None:
                 continue
-            index = int(flat)
+            try:
+                index = int(flat)
+            except (ValueError, TypeError):
+                raise ParseError("Comext observation index is invalid") from None
+            if index < 0:
+                raise ParseError("Comext observation index outside dimensions")
             coords = {}
             for dimension, size, choices in reversed(list(zip(dimensions, sizes, indexes, strict=True))):
                 if not size:
@@ -86,7 +92,7 @@ class Comext:
                 index //= size
             if index:
                 raise ParseError("Comext observation index outside dimensions")
-            flag = status[int(flat)] if isinstance(status, list) else status.get(str(flat), "")
+            flag = (status[int(flat)] if int(flat) < len(status) else "") if isinstance(status, list) else status.get(str(flat), "")
             cells[coords["time"]][coords["indicators"]] = (value, flag or "")
         obs = []
         for period, measures in sorted(cells.items()):
@@ -103,13 +109,14 @@ class Comext:
                 amount, mass = Decimal(str(amount)), Decimal(str(mass))
             except InvalidOperation:
                 raise ParseError("Comext non-numeric value or mass") from None
-            if not amount.is_finite() or not mass.is_finite():
+            if not amount.is_finite() or not mass.is_finite() or amount < 0 or mass < 0:
                 raise ParseError("Comext non-finite value or mass")
             if amount <= 0 or mass <= 0:
                 continue
             price = amount / mass * 10
             locator = (f"{period}; HS={cfg['hs']}; reporter={expected['reporter']}; partner={expected['partner']}; "
-                       f"flow={cfg['flow']}; EUR={amount}; net_100kg={mass}; flags={aflag}/{mflag}")
+                       f"flow={cfg['flow']}; basis={'CIF' if cfg['flow'] == 'import' else 'FOB'}; "
+                       f"EUR={amount}; net_100kg={mass}; flags={aflag}/{mflag}")
             obs.append(Obs(day, price, f"{amount}/{mass}*10", point_key=period,
                            unit="EUR/MT", currency="EUR", locator=locator))
         return ParsedBatch(tuple(obs))

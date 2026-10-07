@@ -11,6 +11,34 @@ from feedstock import market, market_settings
 from test_ppi_history import _seed
 
 
+def test_search_hides_six_month_old_prices_without_removing_history(conn):
+    key = "cn.spot.methanol"
+    _seed(conn, key, values=[("2026-04-06", "", "100"), ("2026-04-07", "", "110")])
+    data = market.MarketData(conn, today=date(2026, 10, 7), metadata=False)
+    quote = data.quote(key)
+    assert market.searchable_quotes([quote], today=data.today) == [quote]
+    older = replace(quote, latest=replace(quote.latest, day="2026-04-06"))
+    assert market.searchable_quotes([older], today=data.today) == []
+    assert market.searchable_quotes([replace(quote, latest=None)], today=data.today) == []
+    newer = replace(older, latest=replace(older.latest, day="2026-10-07"))
+    assert market.searchable_quotes([newer], today=data.today) == [newer]
+    assert len(data.history(key, "2026-01-01", "2026-10-07")) == 2
+    assert key in data.series and quote in data.quotes()
+    assert market.search_quote_cutoff(date(2024, 8, 31)) == date(2024, 2, 29)
+    assert market.search_quote_cutoff(date(2025, 8, 31)) == date(2025, 2, 28)
+
+
+def test_korean_auto_flow_does_not_compare_import_with_export(conn):
+    _seed(conn, "kr.customs.test", values=[("2026-09-01", "", "100")])
+    quote = market.MarketData(conn, metadata=False).quote("kr.customs.test")
+    series = replace(quote.series, source="krcustoms", config={"flow": "auto"})
+    imported = replace(quote.latest, config={"flow": "auto"}, value_raw="1000t imp", source_type="krcustoms")
+    exported = replace(imported, day="2026-08-01", value_raw="1000t exp")
+    assert market.trade_basis(imported, series) == "CIF"
+    assert market.trade_basis(exported, series) == "FOB"
+    assert market.Quote(series, imported, exported, "current").change_pct is None
+
+
 def test_configured_adjustment_events_never_become_empty_price_series(conn):
     data = market.MarketData(conn)
     assert "tw.event.lpg_industrial_cpc" not in data.series
