@@ -361,3 +361,13 @@ Excel 報表「完整檢查所有來源」改為「完整更新」，取消左�
 711 tests、Ruff、doctor、繁中／英文實際資料介面、八份 Excel、三輪 frozen GUI（en／zh-TW／en）、TkAgg、排程 preview、699 條歷史首尾、12 個 GUI／CLI 內嵌模組與來源相同、ZIP 2,166 項 CRC、私密檔案排除與最終校驗碼均通過。七產業週、月榜均有可列資料；暖平均計算約 0.39 秒，切換七產業共約 0.05 秒。完整驗證見 [0.3.15 交付紀錄](release-0.3.15.md)。
 
 **本輪只存本機，未推送 GitHub、建立標籤或更新線上 Release。**未執行正式安裝、改動正式 DB／排程／七本 Excel 或重跑全量網路抓取；七本既有 M、八項搬移 D 與 output／tmp 保留，0.3.14 桌面單檔與交付檔保留。Mac 本輪未建置。
+
+## 0.3.16 商品完整名稱與英文品項縮寫，本機交付（2026-10-07）
+
+程式來源 `0e717101228392ed229a67aa4abae601c14d4a2f`。商品查詢同一表格列顯示兩行：完整中文／英文商品名稱及英文縮寫。搜尋加入完整名稱、縮寫，品項篩選同步改用縮寫。共用純 Python 顯示對照補齊 MEG／MDI／PETG／LAB 等名稱，保留牌號、濃度、方向與交貨條件，不改價格識別或修訂鏈；FAMILY／EN_OVERRIDE 保留。規則與官方名稱來源見 [名稱設計](commodity-display-names.md)。
+
+七本正式 XLSM 已寫回名稱與必要列高：930 個文字儲存格更新，246,234 個其他儲存格逐格一致，VBA／樣式／定義名稱及其他非工作表部件逐位元一致。修改前副本在 `build/names-20261007/templates-before/`。本機七本原有價格改動沒有提交，八項搬移 D 與 output／tmp 保留。
+
+桌面 `C:\Users\user\Desktop\MateriaRadar-0.3.16-Windows-x64-Full-Data-Setup.exe`，93,647,754 bytes（89.31 MiB），SHA `fc0e4edc758654675ad57238954356aeb924e99b734935d2c2365fb55eee1b65`。完整交付 `dist/release-0.3.16/`，沿用同日完整種子 `0bfe736c292a4237a9ef861bce47b523`，501,803 筆歷史價格與修訂。722 tests、Ruff、doctor、695 商品雙語兩行顯示／完整名稱搜尋、八份封裝 Excel、三輪 frozen GUI、15 個內嵌模組來源比對、ZIP CRC、私密檔案排除及獨立 DB 別名匯入通過。
+
+**本輪沒有推送 GitHub、建立標籤或更新線上 Release。**未執行正式安裝、改動正式 DB／排程或重跑全量抓取。0.3.15 桌面單檔及交付保留。完整記錄見 [0.3.16 交付](release-0.3.16.md)。
