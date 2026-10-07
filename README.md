@@ -2,7 +2,7 @@ English | [繁體中文](README.zh-TW.md)
 
 # MateriaRadar · 原料海巡雷達
 
-Current version: **0.3.13**.
+Current local version: **0.3.14**. This update has not been pushed to GitHub.
 
 A local-first price pipeline for petrochemicals, oleochemicals, and the commodity and
 customs data around them. Adapters fetch free public sources on a schedule, everything
@@ -15,7 +15,9 @@ free government and exchange channels instead.
 
 ## Desktop edition
 
-The 0.3.13 Windows build refreshes the MateriaRadar / 原料海巡雷達 interface with a dark navigation surface, blue primary actions, tinted secondary controls, clearer hover and pressed states, and an expand-chart action inside the trend chart's upper-right corner. The complete current private [v0.3.13 release](https://github.com/applehitmyhead-svg/MateriaRadar/releases/tag/v0.3.13) is available to authorized GitHub collaborators and includes the Windows installer, portable full-seed package, standalone compressed database, manifest, smoke report, and SHA-256 checksums. See the [0.3.13 delivery record](docs/development/release-0.3.13.md). The Python package, CLI, data directory and scheduler identifiers remain feedstock for upgrade compatibility.
+The local 0.3.14 update lists all qualifying industry gainers, decliners and unchanged prices. Commodity details use fixed-size tab buttons; both chart pages offer calendars bounded by actual available history. The source audit removes seven obsolete or unreliable entries from everyday lookup while preserving their history. See the [0.3.14 local delivery record](docs/development/release-0.3.14.md) and [source audit](docs/development/source-audit-2026-10-07.md).
+
+The previously published private [v0.3.13 release](https://github.com/applehitmyhead-svg/MateriaRadar/releases/tag/v0.3.13) is available to authorized GitHub collaborators. Version 0.3.14 is a local delivery only. The Python package, CLI, data directory and scheduler identifiers remain feedstock for upgrade compatibility.
 
 The Windows installer rebuilt on 2026-09-30 includes daily, weekly and monthly overview buttons, daily movers limited to quotes no older than three calendar days, and monthly movers limited to the past calendar month. The delivery record links the exact rebuild source commit.
 
