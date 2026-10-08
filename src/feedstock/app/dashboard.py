@@ -508,7 +508,10 @@ class Dashboard(ttk.Frame):
         if self.search_split.winfo_width() < 400:
             return
         width = sum(self.table.column(key, "width") for key in ("#0", "name", "price", "unit", "date", "change"))
-        self.search_split.sashpos(0, width + self.search_ybar.winfo_reqwidth() + 4)
+        # Keep both date fields visible on small screens; the table can scroll.
+        dates_width = self.detail_dates[0].master.master.winfo_reqwidth()
+        available = max(200, self.search_split.winfo_width() - dates_width - 48)
+        self.search_split.sashpos(0, min(width + self.search_ybar.winfo_reqwidth() + 4, available))
         self._search_width_set = True
 
     def _fill_filters(self):
@@ -1533,12 +1536,18 @@ class Dashboard(ttk.Frame):
             raise ValueError("Commodity chart must not have a date Apply button")
         self._initial_search_width()
         change_edge = sum(self.table.column(key, "width") for key in ("#0", "name", "price", "unit", "date", "change"))
-        if abs(self.search_split.sashpos(0) - change_edge - self.search_ybar.winfo_reqwidth() - 4) > 2:
+        initial_sash = self.search_split.sashpos(0)
+        dates_width = self.detail_dates[0].master.master.winfo_reqwidth()
+        full_table = change_edge + self.search_ybar.winfo_reqwidth() + 4
+        if (self.search_split.winfo_width() >= full_table + dates_width + 48
+                and abs(initial_sash - full_table) > 2):
             raise ValueError("The initial commodity table must include Change percent")
-        self.search_split.sashpos(0, change_edge + 50)
+        manual_sash = max(200, initial_sash - 32)
+        self.search_split.sashpos(0, manual_sash)
         self._fill_filters()
-        if self.search_split.sashpos(0) != change_edge + 50:
+        if self.search_split.sashpos(0) != manual_sash:
             raise ValueError("Refreshing filters must preserve the user's table divider")
+        self.search_split.sashpos(0, initial_sash)
         self.update_idletasks()
         tab_sizes = [(b.winfo_width(), b.winfo_height()) for b in self.detail_tab_buttons.values()]
         for key in ("source", "trend", "source", "trend"):

@@ -887,6 +887,9 @@ def run(*, smoke: bool = False, smoke_output: Path | None = None) -> int:
             def verify_centered(window):
                 window.update_idletasks()
                 position = tuple(map(int, window.geometry().split("+")[-2:]))
+                if window.tk.call("tk", "windowingsystem") == "aqua":
+                    # Aqua geometry includes the title bar; compare the client origin.
+                    position = (window.winfo_rootx(), window.winfo_rooty())
                 expected = (max(0, (window.winfo_screenwidth() - window.winfo_width()) // 2),
                             max(0, (window.winfo_screenheight() - window.winfo_height()) // 2))
                 if any(abs(actual - target) > 2 for actual, target in zip(position, expected, strict=True)):
