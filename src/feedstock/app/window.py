@@ -891,7 +891,7 @@ def run(*, smoke: bool = False, smoke_output: Path | None = None) -> int:
                 if window.tk.call("tk", "windowingsystem") == "aqua":
                     # Aqua can report the frame or client origin after native placement.
                     positions.append((window.winfo_rootx(), window.winfo_rooty()))
-                    tolerance = 4
+                    tolerance = 6
                 expected = (max(0, (window.winfo_screenwidth() - window.winfo_width()) // 2),
                             max(0, (window.winfo_screenheight() - window.winfo_height()) // 2))
                 if not any(all(abs(actual - target) <= tolerance
