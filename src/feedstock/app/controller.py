@@ -7,7 +7,7 @@ import queue
 import threading
 import traceback
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
 from typing import Any
@@ -22,6 +22,17 @@ class AppEvent:
     kind: str
     name: str
     value: Any = None
+
+
+@dataclass(slots=True)
+class ExcelCloseRequest:
+    path: Path
+    answered: threading.Event = field(default_factory=threading.Event)
+    retry: bool = False
+
+    def respond(self, retry: bool) -> None:
+        self.retry = retry
+        self.answered.set()
 
 
 class AppController:
@@ -132,6 +143,18 @@ class AppController:
     def report_progress(self, name: str, done: int, total: int) -> None:
         """Workers report counts through the event queue, never through Tk."""
         self._events.put(AppEvent("progress", name, (done, total)))
+
+    def request_excel_close(self, name: str, path: Path, cancel: threading.Event) -> bool:
+        """Wait for a UI-thread response, retaining the worker and its export locks."""
+        if cancel.is_set():
+            return False
+        request = ExcelCloseRequest(path)
+        self._events.put(AppEvent("excel-locked", name, request))
+        while not request.answered.wait(0.1):
+            if cancel.is_set():
+                request.respond(False)
+                return False
+        return request.retry and not cancel.is_set()
 
     @property
     def pause_requested(self) -> bool:

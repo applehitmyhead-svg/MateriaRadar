@@ -139,6 +139,73 @@ def test_excel_sharing_violation_keeps_old_book_and_exports_the_others(conn, tmp
     assert not list(folder.glob(".*.xlsx"))
 
 
+@pytest.mark.parametrize("retry", [True, False])
+def test_locked_excel_waits_for_user_and_retries_validated_file_only(conn, tmp_path, monkeypatch, retry):
+    target = tmp_path / "石油化學.xlsx"
+    original = b"existing workbook"
+    target.write_bytes(original)
+    replace = service.os.replace
+    attempts, prompts, builds, progress = [], [], [], []
+    unlocked = False
+
+    def build(_conn, path, **_kwargs):
+        builds.append(path)
+        with zipfile.ZipFile(path, "w") as archive:
+            archive.writestr("[Content_Types].xml", "fixture")
+            archive.writestr("xl/workbook.xml", "fixture")
+
+    def excel_owns_target(source, destination):
+        if Path(destination) == target:
+            attempts.append(Path(source))
+            if not unlocked:
+                raise PermissionError("Excel sharing violation")
+        return replace(source, destination)
+
+    def close_excel(path):
+        nonlocal unlocked
+        assert path == target and path.read_bytes() == original
+        assert builds == attempts and builds[0].is_file()
+        assert progress == [(0, 1)]
+        prompts.append(path)
+        unlocked = retry
+        return retry
+
+    monkeypatch.setattr(export, "build_catalog", build)
+    monkeypatch.setattr(service.os, "replace", excel_owns_target)
+    result = service.export_books(conn, out_path=target, catalog="petrochem", emit=lambda _: None,
+                                  on_excel_locked=close_excel,
+                                  on_progress=lambda done, total: progress.append((done, total)))
+    assert len(builds) == len(prompts) == 1
+    assert len(attempts) == (2 if retry else 1) and all(path == builds[0] for path in attempts)
+    assert result.status == ("success" if retry else "cancelled") and result.failed == 0
+    assert result.outputs == ([target] if retry else []) and result.pending == ([] if retry else [target])
+    assert progress == ([(0, 1), (1, 1)] if retry else [(0, 1)])
+    assert not builds[0].exists()
+    if retry:
+        with zipfile.ZipFile(target) as archive:
+            assert archive.testzip() is None
+    else:
+        assert target.read_bytes() == original
+
+
+@pytest.mark.parametrize("kind", ["refresh", "export"])
+def test_desktop_jobs_forward_excel_prompt_to_pre_and_final_rebuild(data_dir, monkeypatch, kind):
+    monkeypatch.setattr(config, "load", lambda: SimpleNamespace(series=[]))
+    attempts = []
+
+    def prompt(_path):
+        return True
+
+    def rebuild(_conn, **kwargs):
+        attempts.append(kwargs["on_excel_locked"])
+        return service.JobResult("success")
+
+    monkeypatch.setattr(service, "export_books", rebuild)
+    result = service.run_job(kind, catalog="petrochem", rebuild_first=True,
+                             on_excel_locked=prompt, emit=lambda _: None)
+    assert result.status == "success" and attempts == [prompt] * (2 if kind == "refresh" else 1)
+
+
 @pytest.mark.parametrize("failure", ["not_zip", "missing_parts", "macro_in_xlsx"])
 def test_invalid_generated_book_never_replaces_original(conn, tmp_path, monkeypatch, failure):
     target = tmp_path / "existing.xlsx"

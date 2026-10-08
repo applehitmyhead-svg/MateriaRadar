@@ -17,7 +17,7 @@ from typing import Any
 
 from .. import __version__, catalogs, settings
 from .branding import asset, window_images
-from .controller import AppController, AppEvent
+from .controller import AppController, AppEvent, ExcelCloseRequest
 from .i18n import message, resolve_language, set_language
 from .i18n import tr as _t
 from .icons import photo, pixels
@@ -495,6 +495,7 @@ class DesktopWindow:
             result = run_job(kind, catalog=catalog, out_dir=preferences.resolved_output_dir(),
                              daily=daily, cancel=cancel, emit=emit,
                              on_progress=lambda done, total: self.controller.report_progress(kind, done, total),
+                             on_excel_locked=lambda path: self.controller.request_excel_close(kind, path, cancel),
                              **({"rebuild_first": True} if rebuild_first else {}))
             details = _details(preferences, include_schedule=False)
             details["job"] = result
@@ -553,6 +554,29 @@ class DesktopWindow:
         elif event.kind == "progress":
             self.job_progress.update(*event.value)
             self.progress_value.set(self.job_progress.percent)
+        elif event.kind == "excel-locked":
+            request = event.value
+            if request.answered.is_set():
+                return
+            was_running = self.job_progress.since is not None
+            self.job_progress.pause()
+            self.status_text.set(_t('等待關閉 Excel'))
+            self.stage_text.set(_t('請儲存並手動關閉活頁簿，再按「重試」接續。'))
+            retry = False
+            try:
+                if not self.closing:
+                    retry = messagebox.askretrycancel(
+                        _t('請先關閉 Excel 活頁簿'),
+                        _t('無法寫入此活頁簿，可能仍在 Excel 中開啟：\n\n{v0}\n\n請先儲存並手動關閉此檔案，再按「重試」接續。\n按「取消」會停止後續工作；原檔與已完成資料會保留。').format(v0=request.path),
+                        parent=self.root,
+                    )
+            finally:
+                request.respond(retry)
+                if retry and was_running and not self.controller.pause_requested:
+                    self.job_progress.resume()
+            self.status_text.set(_t('處理中') if retry else _t('取消中'))
+            self.stage_text.set(_t('正在重試 Excel 寫入…') if retry else
+                                _t('已停止後續工作；完成的資料會保留，表格可能需要重建。'))
         elif event.kind == "log":
             self._append_log(event.value)
             detail = message(event.value.splitlines()[-1]) if event.value else _t('處理中…')
@@ -894,6 +918,24 @@ def run(*, smoke: bool = False, smoke_output: Path | None = None) -> int:
             app._handle(AppEvent("started", "export", True))
             if not app.pause_button.instate(("disabled",)):
                 raise ValueError("Standalone exports must not expose a crawler pause control")
+            request = ExcelCloseRequest(app.preferences.resolved_output_dir() / "石油化學.xlsx")
+            dialog = messagebox.askretrycancel
+
+            def verify_excel_prompt(title, text, *, parent):
+                if (title != _t('請先關閉 Excel 活頁簿') or str(request.path) not in text
+                        or parent is not root or app.job_progress.since is not None
+                        or request.answered.is_set()):
+                    raise ValueError("Excel close prompt must identify the file and suspend the timer")
+                return True
+
+            try:
+                messagebox.askretrycancel = verify_excel_prompt
+                app._handle(AppEvent("excel-locked", "export", request))
+            finally:
+                messagebox.askretrycancel = dialog
+            if not request.answered.is_set() or not request.retry or app.job_progress.since is None:
+                raise ValueError("Excel Retry must answer the worker and resume the timer")
+            dashboard_checks.append("manual-excel-close-retry")
             app._set_busy(False)
             from ..service import JobResult
             app._handle(AppEvent("progress", "export", (8, 8)))

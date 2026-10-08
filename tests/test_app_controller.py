@@ -5,7 +5,70 @@ from types import SimpleNamespace
 
 import pytest
 
-from feedstock.app.controller import AppController
+from feedstock.app.controller import AppController, AppEvent, ExcelCloseRequest
+
+
+@pytest.mark.parametrize("retry", [True, False])
+def test_excel_close_prompt_keeps_worker_busy_until_user_response(tmp_path, retry):
+    controller = AppController()
+    target = tmp_path / "石油化學.xlsx"
+    assert controller.submit("export", lambda cancel, _emit: controller.request_excel_close("export", target, cancel))
+    try:
+        assert controller._events.get(timeout=2).kind == "started"
+        event = controller._events.get(timeout=2)
+        assert event.kind == "excel-locked" and event.value.path == target
+        assert controller.busy and not controller.submit("second", lambda *_args: None)
+        event.value.respond(retry)
+        assert controller.wait(2)
+        assert controller.poll()[-1].value is retry
+    finally:
+        controller.cancel()
+        assert controller.wait(2)
+
+
+def test_cancel_unblocks_worker_waiting_for_excel_dialog(tmp_path):
+    controller = AppController()
+    assert controller.submit("export", lambda cancel, _emit:
+                             controller.request_excel_close("export", tmp_path / "book.xlsx", cancel))
+    assert controller._events.get(timeout=2).kind == "started"
+    event = controller._events.get(timeout=2)
+    assert event.kind == "excel-locked"
+    assert controller.cancel() and controller.wait(2)
+    assert event.value.answered.is_set() and event.value.retry is False
+    assert controller.poll()[-1].value is False
+
+
+@pytest.mark.parametrize(("retry", "closing"), [(True, False), (False, False), (False, True)])
+def test_excel_dialog_runs_on_ui_thread_and_answers_worker(tmp_path, monkeypatch, retry, closing):
+    from feedstock.app import window
+    from feedstock.app.job_progress import JobProgress
+
+    app = window.DesktopWindow.__new__(window.DesktopWindow)
+    app.root = object()
+    app.closing = closing
+    app.controller = AppController()
+    app.job_progress = JobProgress()
+    app.job_progress.start()
+    app.status_text = SimpleNamespace(set=lambda _value: None)
+    app.stage_text = SimpleNamespace(set=lambda _value: None)
+    request = ExcelCloseRequest(tmp_path / "石油化學.xlsx")
+    ui_thread = threading.get_ident()
+    calls = []
+
+    def dialog(title, text, *, parent):
+        assert threading.get_ident() == ui_thread and parent is app.root
+        assert str(request.path) in text and not request.answered.is_set()
+        assert app.job_progress.since is None
+        calls.append((title, text))
+        return retry
+
+    monkeypatch.setattr(window.messagebox, "askretrycancel", dialog)
+    app._handle(AppEvent("excel-locked", "export", request))
+    assert len(calls) == int(not closing)
+    assert request.answered.is_set() and request.retry is retry
+    assert (app.job_progress.since is not None) is retry
+    app._handle(AppEvent("excel-locked", "export", request))
+    assert len(calls) == int(not closing)
 
 
 def test_cancel_keeps_exclusivity_until_worker_stops():

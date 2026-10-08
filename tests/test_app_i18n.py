@@ -42,6 +42,9 @@ def test_dynamic_service_messages(monkeypatch):
     monkeypatch.setattr(i18n, "LANGUAGE", "en")
     assert i18n.message("開始更新 685 個序列（當日）") == "Updating 685 series (daily)"
     assert i18n.message("資料庫更新完成：685 序列，2 失敗。") == "Database updated: 685 series, 2 failed."
+    assert i18n.message("等待手動關閉 Excel 活頁簿：C:/reports/quotes.xlsx") == (
+        "Waiting for you to close the Excel workbook: C:/reports/quotes.xlsx"
+    )
     assert i18n.tr("原料海巡雷達") == "MateriaRadar"
     assert i18n.tr("市場價格資訊中心") == "Market Price Information Center"
     assert i18n.tr("原料海巡雷達｜市場價格資訊中心") == (

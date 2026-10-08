@@ -49,7 +49,8 @@ def export_books(conn, *, out_dir: Path | None = None, catalog: str | None = Non
                  out_path: Path | None = None, window_days: int = 400, monthly: bool = False,
                  legacy: bool = False, emit: Callable[[str], None] = print,
                  cancel: Event | None = None,
-                 on_progress: Callable[[int, int], None] | None = None) -> JobResult:
+                 on_progress: Callable[[int, int], None] | None = None,
+                 on_excel_locked: Callable[[Path], bool] | None = None) -> JobResult:
     if out_path is not None and catalog is None:
         raise ConfigError("a single output path requires a catalog")
     scopes = [catalogs.book(catalog)] if catalog else catalogs.BOOKS
@@ -88,7 +89,8 @@ def export_books(conn, *, out_dir: Path | None = None, catalog: str | None = Non
                 conn.execute("BEGIN")
             try:
                 return _export_targets(conn, targets, window_days=window_days, monthly=monthly,
-                                       emit=emit, cancel=cancel, on_progress=on_progress)
+                                       emit=emit, cancel=cancel, on_progress=on_progress,
+                                       on_excel_locked=on_excel_locked)
             finally:
                 if own_snapshot:
                     conn.rollback()
@@ -99,7 +101,25 @@ def export_books(conn, *, out_dir: Path | None = None, catalog: str | None = Non
         return JobResult("partial", failed=len(targets), pending=[p for _, p in targets])
 
 
-def _export_targets(conn, targets, *, window_days, monthly, emit, cancel, on_progress=None) -> JobResult:
+def _replace_export(temporary, target, *, cancel, emit, on_excel_locked) -> bool:
+    while True:
+        if checkpoint := getattr(cancel, "checkpoint", None):
+            checkpoint()
+        if cancel and cancel.is_set():
+            return False
+        try:
+            os.replace(temporary, target)
+            return True
+        except PermissionError:
+            if on_excel_locked is None:
+                raise
+            emit(f"等待手動關閉 Excel 活頁簿：{target}")
+            if not on_excel_locked(target):
+                return False
+
+
+def _export_targets(conn, targets, *, window_days, monthly, emit, cancel, on_progress=None,
+                    on_excel_locked=None) -> JobResult:
     from . import export
     from .market import MarketData
     from .market_export import build_summary
@@ -135,7 +155,10 @@ def _export_targets(conn, targets, *, window_days, monthly, emit, cancel, on_pro
                 if cancel and cancel.is_set():
                     result.status = "cancelled"
                     break
-                os.replace(temporary, target)
+                if not _replace_export(temporary, target, cancel=cancel, emit=emit,
+                                       on_excel_locked=on_excel_locked):
+                    result.status = "cancelled"
+                    break
                 result.outputs.append(target)
                 emit(f"已產出 {scope.label}：{target}")
         except zipfile.BadZipFile as exc:
@@ -164,7 +187,8 @@ def run_job(kind: str, *, catalog: str | None = None, out_dir: Path | None = Non
             daily: bool = True, window_days: int = 400, cancel: Event | None = None,
             emit: Callable[[str], None] = print, scheduled: bool = False,
             on_progress: Callable[[int, int], None] | None = None,
-            rebuild_first: bool = False) -> JobResult:
+            rebuild_first: bool = False,
+            on_excel_locked: Callable[[Path], bool] | None = None) -> JobResult:
     from . import seed, settings
 
     if kind not in {"init", "refresh", "export"}:
@@ -214,6 +238,7 @@ def run_job(kind: str, *, catalog: str | None = None, out_dir: Path | None = Non
                             pre_export_result = export_books(
                                 before_conn, out_dir=folder, catalog=catalog, window_days=window_days,
                                 emit=emit, cancel=cancel, on_progress=pre_progress,
+                                **({"on_excel_locked": on_excel_locked} if on_excel_locked else {}),
                             )
                         if pre_export_result.status == "cancelled":
                             return pre_export_result
@@ -256,7 +281,8 @@ def run_job(kind: str, *, catalog: str | None = None, out_dir: Path | None = Non
             conn.execute("BEGIN")
             result = export_books(conn, out_dir=folder, catalog=catalog,
                                   window_days=window_days, emit=emit, cancel=cancel,
-                                  **({"on_progress": lambda done, total: report(done)} if on_progress else {}))
+                                  **({"on_progress": lambda done, total: report(done)} if on_progress else {}),
+                                  **({"on_excel_locked": on_excel_locked} if on_excel_locked else {}))
             conn.rollback()
         result.failed += failures
         if result.failed and result.status == "success":
