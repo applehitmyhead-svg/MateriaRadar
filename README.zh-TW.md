@@ -2,7 +2,7 @@
 
 # 原料海巡雷達（MateriaRadar）
 
-目前本機版本：**0.3.15**。本次尚未推送 GitHub。
+目前版本：**0.3.20**。[下載 Windows 完整資料版](https://github.com/applehitmyhead-svg/MateriaRadar/releases/tag/v0.3.20)。
 
 一套 local-first 的價格抓取管線，涵蓋石化、油脂化工，以及周邊的大宗商品與海關統計數字。各來源
 adapter 定時抓取免費公開資料，全部落地到一個雙時態（bitemporal）的 SQLite 資料庫；`feedstock why`
@@ -13,17 +13,17 @@ adapter 定時抓取免費公開資料，全部落地到一個雙時態（bitemp
 
 ## 桌面版
 
-0.3.15 本機更新自動計算上一個完整週／月的平均價，顯示日期區間並比較前期。日曆縮小、同時只開一個，可再次點擊或點空白處收回；商品起訖欄位並排。新增更新任務暫停／繼續，「重建 Excel」移至設定的輸出資料夾下方，來源頁改名「來源管理」。操作見[儀表板指南](docs/development/market-dashboard-guide.md)及[0.3.15 完整資料安裝檔紀錄](docs/development/release-0.3.15.md)；前版[0.3.14 本機交付紀錄](docs/development/release-0.3.14.md)與[來源審核](docs/development/source-audit-2026-10-07.md)保留。
+0.3.20 市場總覽提供四張等寬表格：上漲、下跌、持平及前期報價。單擊商品會在另一張表同步反白並捲動到對應報價；雙擊開啟商品查詢。日報價與前一個實際報價日比較，週／月報價比較相鄰完整期間的平均價。主程式與設定視窗開啟時置中。
 
-先前發布的私人 [v0.3.13 下載頁](https://github.com/applehitmyhead-svg/MateriaRadar/releases/tag/v0.3.13)供授權 GitHub 協作者使用；0.3.14 至 0.3.17 僅本機交付。核心套件、CLI、資料庫與排程識別沿用 feedstock，以保留升級相容性。
+[v0.3.20 私人下載頁](https://github.com/applehitmyhead-svg/MateriaRadar/releases/tag/v0.3.20)供授權 GitHub 協作者使用，提供 Windows x64 安裝檔、可攜完整包與獨立資料庫。資料快照建立於台灣 2026-10-08 10:56，包含 502,214 筆歷史價格與修訂；各商品報價日依來源不同。升級保留既有資料庫，核心套件、CLI、資料目錄及排程識別沿用 feedstock。本次提供 Windows 套件，未附新版 macOS 安裝檔。
 
-0.3.17 將商品查詢表格縮至報價日期，預設產品欄寬減半，保留手動拖曳調整。中英文名稱的牌號、產地與貿易條件用括號分隔。每日排程改成一至五行時間，提供手動輸入、下拉選擇及各行開關；儲存即套用。時間不得重複，包含跨午夜的間隔均至少一小時。
+商品查詢提供完整中英文商品名稱、英文品項、收藏、小日曆及圖表自動套用，表格顯示至漲跌百分比並保留手動拖曳調整。超過半年未更新的商品從查詢隱藏，Excel 與歷史仍保留。每日排程可設定一至五行，提供手動輸入、下拉時間及各行開關；儲存即套用。時間不得重複，包含跨午夜的間隔均至少一小時。
 
 市場總覽只留日／週／月三個按鈕。日報價限定近三個日曆日；週均價使用上週一至週五，月均價使用上一個曆月，漲跌比較再前一期，不補缺價日或混合單位。
 
-Windows／Mac 桌面版 0.3.0 提供繁中／英文查價儀表板、原始單位報價、收藏及最多四項商品比較，內附完整價格歷史。每次全套重建產生七本產業明細與一份跨產業總表，一般使用者不需安裝 Python 或啟用 Excel 巨集。
+繁中／英文介面最多比較四項商品，同幣別與單位預設原價走勢，口徑不同自動使用起點＝100。更新支援暫停／繼續、百分比進度與執行計時；立即更新會先處理待重建報表，Excel 被占用時提示手動儲存、關閉後重試。每次全套重建產生七本產業明細與一份價格總表，一般使用者不需安裝 Python 或啟用 Excel 巨集。
 
-操作見[跨市場比較版指南](docs/development/market-dashboard-guide.md)及[桌面使用說明](docs/development/desktop-user-guide.md)，建置方式見[桌面建置文件](docs/development/build-desktop.md)。最新驗證與發行記錄在[0.3.0 交付紀錄](docs/development/market-dashboard-status.md)。Census 已建好來源設定，待使用者提供免費 API 金鑰後取價。
+操作見[儀表板指南](docs/development/market-dashboard-guide.md)及[桌面使用說明](docs/development/desktop-user-guide.md)，建置方式見[桌面建置文件](docs/development/build-desktop.md)，完整驗證見[0.3.20 交付紀錄](docs/development/release-0.3.20.md)。來源管理提供開關與「檢查來源」；Census 未設定 API 金鑰前預設停用。資料覆蓋與計算方式見[來源審核](docs/development/source-audit-2026-10-07.md)及[海關管道審核](docs/development/customs-pipeline-audit.md)。
 
 ## 開發者快速上手
 

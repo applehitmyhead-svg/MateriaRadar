@@ -2,7 +2,7 @@ English | [繁體中文](README.zh-TW.md)
 
 # MateriaRadar · 原料海巡雷達
 
-Current local version: **0.3.15**. This update has not been pushed to GitHub.
+Current version: **0.3.20**. [Download the full-data Windows release](https://github.com/applehitmyhead-svg/MateriaRadar/releases/tag/v0.3.20).
 
 A local-first price pipeline for petrochemicals, oleochemicals, and the commodity and
 customs data around them. Adapters fetch free public sources on a schedule, everything
@@ -15,17 +15,17 @@ free government and exchange channels instead.
 
 ## Desktop edition
 
-The local 0.3.15 update computes previous complete week/month averages from actual comparable quotes and shows each date range. Both chart pages use one compact calendar that toggles and dismisses on outside clicks. Updates can pause and resume the remaining requests; Excel rebuilding is now below the output-folder setting. The source page is renamed Source management. See the [dashboard guide](docs/development/market-dashboard-guide.md) and [0.3.15 full-data Windows delivery](docs/development/release-0.3.15.md). The previous [0.3.14 local delivery](docs/development/release-0.3.14.md) and [source audit](docs/development/source-audit-2026-10-07.md) remain available.
+The 0.3.20 overview shows gainers, decliners, unchanged quotes and previous-period prices in four equally sized tables. Single-clicking a product highlights and scrolls to its matching quote in the other table; double-clicking opens commodity search. Daily changes compare the preceding actual quote, while weekly and monthly changes compare adjacent complete periods. The main window and settings open at the center of the screen.
 
-The previously published private [v0.3.13 release](https://github.com/applehitmyhead-svg/MateriaRadar/releases/tag/v0.3.13) is available to authorized GitHub collaborators. Versions 0.3.14–0.3.17 are local deliveries only. The Python package, CLI, data directory and scheduler identifiers remain feedstock for upgrade compatibility.
+The private [v0.3.20 release](https://github.com/applehitmyhead-svg/MateriaRadar/releases/tag/v0.3.20) is available to authorized GitHub collaborators. It includes a Windows x64 installer, a portable package and a separate database snapshot containing 502,214 historical price records and revisions, created on 2026-10-08 at 10:56 Taiwan time. Quote dates vary by source. Existing databases remain intact during upgrades. The Python package, CLI, data directory and scheduler identifiers remain feedstock for upgrade compatibility. This release contains Windows packages; current macOS installers are not included.
 
-Local 0.3.17 narrows the commodity table through Quote date and preserves manual column resizing. Names separate grades, origins and delivery terms with parentheses. Settings provide 1–5 daily time rows, editable time dropdowns and individual on/off switches; Save immediately applies enabled times. Times must be unique and at least one hour apart, including across midnight.
+Commodity search provides full localized names, English item labels, favorites, bounded calendar inputs and automatic chart updates. Its table includes the change percentage and preserves manual resizing. Quotes older than six months are hidden in search and retained in Excel and history. Settings provide 1–5 daily time rows with editable dropdowns and individual switches; Save applies enabled times, with unique times at least one hour apart, including across midnight.
 
 The overview retains three daily/weekly/monthly buttons. Daily quotes must be no older than three calendar days. Weekly averages cover the previous Monday–Friday week; monthly averages cover the previous calendar month. Changes compare the matching preceding period, without filling missing dates or mixing units.
 
-Feedstock 0.3.0 for Windows and Mac includes an English / Traditional Chinese price dashboard, native-unit quotes, favorites, and comparisons of up to four series. It ships complete price history and creates seven industry workbooks plus a cross-industry summary. End users do not need Python or Excel macros.
+The English / Traditional Chinese dashboard compares up to four series, using native prices when currencies and units match and automatically switching to an index otherwise. Updates support pause/resume, percentage progress and elapsed time. Pending Excel reports are rebuilt before an immediate update; locked workbooks prompt the user to save, close and retry. A full rebuild produces seven industry workbooks and a cross-industry summary. End users do not need Python or Excel macros.
 
-See the [dashboard guide](docs/development/market-dashboard-guide.md), [desktop user guide](docs/development/desktop-user-guide.md), and [build instructions](docs/development/build-desktop.md). The [0.3.0 delivery record](docs/development/market-dashboard-status.md) covers native builds, data checks and remaining source requirements. Census is configured but needs the user's API key before fetching.
+See the [dashboard guide](docs/development/market-dashboard-guide.md), [desktop user guide](docs/development/desktop-user-guide.md), [0.3.20 delivery record](docs/development/release-0.3.20.md) and [build instructions](docs/development/build-desktop.md). Source management provides switches and Check sources; Census remains disabled until the user supplies an API key. [Source auditing](docs/development/source-audit-2026-10-07.md) and the [customs pipeline audit](docs/development/customs-pipeline-audit.md) document data coverage and price calculations.
 
 ## Developer quick start
 
