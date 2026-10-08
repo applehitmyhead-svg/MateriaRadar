@@ -25,6 +25,8 @@ def _result(code=0, stdout=b"", stderr=b""):
 @pytest.fixture
 def windows(data_dir, monkeypatch):
     monkeypatch.setattr(sys, "platform", "win32")
+    # Fake schtasks errors are UTF-8; avoid calling a Windows API on the test host.
+    monkeypatch.setattr(desktop.schedule_win, "_schtasks_encoding", lambda: "utf-8")
     argv = [str(data_dir / "應用 程式 & 新版" / "Feedstock.exe"), "--headless", "desktop-refresh", "--scheduled"]
     monkeypatch.setattr(desktop, "command", lambda: argv)
     state = SimpleNamespace(xml=None, calls=[], argv=argv)
@@ -325,7 +327,7 @@ def test_os_failure_does_not_save_new_times(platform, request, monkeypatch):
         monkeypatch.setattr(desktop, "_run", fail_create)
     else:
         state.fail_enable = True
-    with pytest.raises(ConfigError):
+    with pytest.raises(ConfigError, match="create denied" if platform == "windows" else "enable failed"):
         desktop.save_preferences(settings.Settings(schedule_times=("08:00",)))
     assert settings.load() == original
     assert (state.xml if platform == "windows" else state.target.read_bytes()) == before
