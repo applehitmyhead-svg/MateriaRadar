@@ -887,12 +887,15 @@ def run(*, smoke: bool = False, smoke_output: Path | None = None) -> int:
             def verify_centered(window):
                 window.update_idletasks()
                 position = tuple(map(int, window.geometry().split("+")[-2:]))
+                tolerance = 2
                 if window.tk.call("tk", "windowingsystem") == "aqua":
                     # Aqua geometry includes the title bar; compare the client origin.
                     position = (window.winfo_rootx(), window.winfo_rooty())
+                    # Native menu-bar constraints can shift the client origin slightly.
+                    tolerance = 4
                 expected = (max(0, (window.winfo_screenwidth() - window.winfo_width()) // 2),
                             max(0, (window.winfo_screenheight() - window.winfo_height()) // 2))
-                if any(abs(actual - target) > 2 for actual, target in zip(position, expected, strict=True)):
+                if any(abs(actual - target) > tolerance for actual, target in zip(position, expected, strict=True)):
                     raise ValueError(f"Window must open at the screen center: {position}/{expected}")
 
             verify_centered(root)
