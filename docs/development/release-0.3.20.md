@@ -1,6 +1,6 @@
-# MateriaRadar 0.3.20 本地交付
+# MateriaRadar 0.3.20 交付與 GitHub 發行
 
-交付日期：2026-10-08，同版覆蓋更新。程式來源：`a7c6dbe21017416f1eb73ba869cd4c7b200a4363`。
+交付日期：2026-10-08，同版覆蓋更新。Windows 封裝程式來源：`afd2433b00e4b32ba913eaa44d8bcbc47d8b8185`。原始碼與完整套件位於私人儲存庫 [applehitmyhead-svg/MateriaRadar](https://github.com/applehitmyhead-svg/MateriaRadar)，下載頁為 [v0.3.20](https://github.com/applehitmyhead-svg/MateriaRadar/releases/tag/v0.3.20)。
 
 ## 市場總覽與前期報價
 
@@ -14,6 +14,8 @@
 
 主程式、設定及背景排程設定視窗開啟時在螢幕中心顯示，先完成位置計算再顯示內容。設定視窗仍依一至五行排程調整高度，不固定其內容尺寸；日期選擇的日曆維持欄位旁開啟。
 
+本次 GitHub 驗證另修正較窄螢幕的商品查詢預設分隔位置，為同列起訖日期及日曆按鈕保留空間；價格表可橫向捲動，寬螢幕仍預設顯示至漲跌百分比。使用者拖曳的分隔位置不因刷新而重設。跨平台排程測試隔離 Windows 編碼 API，macOS 置中驗收核對原生框架／內容座標，容納六像素內的原生邊框取整差異；沒有移除驗收項目。
+
 ## 更新前重建與 Excel 占用提示
 
 「立即更新」偵測到所選範圍內的 Excel 待重建時，先執行設定頁同一項重建服務，使用既有資料產出報表，再開始價格更新及最後的報表重建。全套範圍包括七本明細與價格總表；選單本時不因其他產業的待重建狀態而增加工作。整段使用同一任務、百分比、暫停／繼續及取消控制，進度不歸零或重複計數。
@@ -25,13 +27,13 @@
 ## 完整安裝檔與資料
 
 - 桌面單檔：`C:\Users\user\Desktop\MateriaRadar-0.3.20-Windows-x64-Full-Data-Setup.exe`
-- 大小：94,877,558 bytes；SHA-256：`22817466349712543b9521d734c5f7400273d788782e8cbbca959c9ae3231e90`
+- 大小：94,882,783 bytes；SHA-256：`5f410faec5b0c2e93c171622ce739aff26d45b6e9fc2e08aca1bd18919919d99`
 - 完整交付：`dist/release-0.3.20/`，六份檔案含安裝檔、可攜完整包、獨立壓縮資料庫、manifest、驗證報告及最終校驗碼。
-- 可攜完整包 SHA-256：`a780aae3cda84d199e9aceadf3ea26c4188d49c638293b520bfa60b6835ac80a`
+- 可攜完整包 109,422,593 bytes，SHA-256：`910b4f74b7f1faca7ed078a74accc0be273879cfc462d276554d2bfe9950bfd0`
 - 一致快照建立於台灣 2026-10-08 10:56（UTC `2026-10-08T02:56:01.543884+00:00`），種子 `f52f2fabcb8841da982f82238940a98d`，502,214 筆價格歷史與修訂、708 條資料庫序列、schema 9。各商品報價日仍依來源而不同，快照時間不代表每項商品都有當日報價。
-- 沿用本版完整資料庫，快照來源提交為 `3aabd9c1a0a66ed3389654e75b6488b0bf47c286`；其後新增桌面占用提示、表格連動與視窗位置，封裝程式來源為上列 `a7c6dbe`。兩項來源分別保留，不更改資料 manifest 的原始來源紀錄。
+- 沿用本版完整資料庫，快照來源提交為 `3aabd9c1a0a66ed3389654e75b6488b0bf47c286`；其後新增桌面占用提示、表格連動、視窗位置及小螢幕日期配置，封裝程式來源為上列 `afd2433`。兩項來源分別保留，不更改資料 manifest 的原始來源紀錄。
 - 獨立資料庫 49,764,552 bytes，SHA-256 `49bb0846dd746413ef8ca84ed3c1d8c0c9837013a6db378d5df1afcb90b12f6e`；別名 manifest 指向實際檔案，封裝 CLI 隔離匯入並核對六表筆數通過。
-- 不附 raw、API 金鑰或個人設定；既有安裝資料庫不被初始種子覆蓋。依使用者要求覆蓋同名 0.3.20 桌面安裝檔及交付；原 0.3.20 安裝檔、六份交付與驗證記錄先保存在 `build/v20-linked-20261008/before/`。備份原安裝檔 SHA-256 為 `e496bb108e0be519f83285a238f708118f54db62fb5c2d2dd6e3d609cc2d6847`。
+- 不附 raw、API 金鑰或個人設定；既有安裝資料庫不被初始種子覆蓋。覆蓋同名 0.3.20 桌面安裝檔及交付前，本地連動版與驗證記錄保存在 `build/v20-github-20261008/before-ci-fix/`，SHA-256 `22817466349712543b9521d734c5f7400273d788782e8cbbca959c9ae3231e90`；最後驗收修正前的候選包保存在 `before-final-source/`，SHA-256 `9b04cf19f46ceeb8bb2e084d801ac62c5d77823dae05ef18f52db808c2c8f6eb`。更早同版原始交付備份仍在 `build/v20-linked-20261008/before/`。
 
 ## 驗證
 
@@ -42,9 +44,11 @@
 - Windows 原生檔案分享鎖實測「重試」及「取消」：等待期間原檔不變、工作維持忙碌，手動解除鎖後接續成功；取消保留原檔且清理暫存。證據 `build/v20-20261008/excel-lock-verification.json`。主執行緒提示、取消解除等待及預先重建次序另有測試。
 - 封裝 CLI 版本、完整種子隔離匯入、init、doctor、八份 Excel、三輪 GUI（en／zh-TW／en）、TkAgg 與排程 preview 通過。GUI 檢查含四表等寬、前期價格、比較期間、手動關閉後重試，以及本次的雙向反白、單／雙擊區分、無表格頁腳與兩處視窗置中。
 - GUI／CLI 各 31 個內嵌模組與來源相同；ZIP 2,167 項 CRC、私密檔排除、699 條歷史首尾、週月平均與歷史匯率核對通過。桌面副本與六份交付檔依最終成品核對校驗碼。
+- 發行前再次完成 825 tests、Ruff、39 項排程測試、270 項可攜測試集、兩語系四種寬度共 16 組同列日期檢查，以及最終來源的完整封裝／獨立 DB 匯入；記錄在 `build/v20-github-20261008/`。
+- GitHub 原生 Windows x64、Mac ARM、Mac Intel 的測試、建置、GUI／CLI 與隔離排程驗證全部通過：[成功執行 37755823483](https://github.com/applehitmyhead-svg/MateriaRadar/actions/runs/37755823483)，對應程式來源 `afd2433`。自動推送驗證使用無種子測試包，pinned seed job 依條件略過；Windows 完整資料包另經本機隔離匯入與完整報表驗證。
 
 最終證據：`build/delivery-0.3.20-20261008.json`、`build/rebuild-0.3.20-20261008-verification.json`、`build/standalone-database-0.3.20-verification.json`、`build/v20-20261008/ui/overview-verification.json`。
 
-本次覆蓋更新的建置紀錄、驗證日誌與原交付備份在 `build/v20-linked-20261008/`；資料快照維持本版原有時間。
+本次 GitHub 發行的建置紀錄、驗證日誌與原交付備份在 `build/v20-github-20261008/`；較早連動版證據保留在 `build/v20-linked-20261008/`。資料快照維持本版原有時間。
 
-本輪只存本機，沒有推送 GitHub、建立標籤或更新線上 Release。沒有執行正式安裝、改正式排程／資料庫／Excel 或重跑來源；Mac 本輪未建置。七本原有本機價格改動、八項保護的文件搬移及 output／tmp 保留。
+使用者本輪授權推送 GitHub，版本維持 0.3.20，發行提供六份 Windows 完整資料交付；儲存庫維持私人，授權協作者可下載。本輪 Mac 通過原生無種子驗證，未提供新版完整資料 DMG。沒有執行正式安裝、改正式排程／資料庫／Excel 或重跑來源；七本原有本機價格改動、八項保護的文件搬移及 output／tmp 保留。

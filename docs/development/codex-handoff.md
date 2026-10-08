@@ -427,3 +427,15 @@ Excel 報表「完整檢查所有來源」改為「完整更新」，取消左�
 825 tests、Ruff、doctor、42 組實際雙語／三頻率／七產業、240 次雙向定位、重複點選與捲動可見性、雙擊跳頁、四表無頁腳及兩處視窗置中通過。繁中週榜雙向反白、英文設定置中已視覺核對。八份封裝 Excel、三輪 frozen GUI、31 個 GUI／CLI 模組來源比對、ZIP CRC／私密檔排除、獨立 DB 六表匯入及最終校驗碼通過；證據在 `build/v20-linked-20261008/` 與 [更新後的 0.3.20 交付紀錄](release-0.3.20.md)。
 
 **本次仍只存本機，未推送 GitHub、建立標籤或更新線上 Release。**未正式安裝、改正式排程／資料庫／Excel 或重跑來源。既有七本價格改動、八項搬移 D、output／tmp 保留。
+
+## 0.3.20 GitHub 發行：完整版與跨平台驗證（2026-10-08）
+
+使用者授權將本版推送到 `applehitmyhead-svg/MateriaRadar`，解除前次本機交付限制；目標保持私人儲存庫，不推舊 `origin`。遠端 main 是本機歷史祖先，以 fast-forward 推送，保留既有 0.3.12／0.3.13 發行；本機 main 改追蹤 `materiaradar/main`。
+
+封裝程式來源 `afd2433b00e4b32ba913eaa44d8bcbc47d8b8185`。GitHub 首次驗證發現跨平台排程 fixture 呼叫原生 Windows 編碼 API、小螢幕日期欄位擠壓，以及 Aqua 框架／內容座標差異；保留驗收並修正。Windows、Mac ARM、Mac Intel 原生測試／建置／GUI／隔離排程全部通過：[執行 37755823483](https://github.com/applehitmyhead-svg/MateriaRadar/actions/runs/37755823483)。此自動建置為無種子測試包，pinned seed job 依條件略過；Windows 完整資料交付另經本機驗證。
+
+[v0.3.20 下載頁](https://github.com/applehitmyhead-svg/MateriaRadar/releases/tag/v0.3.20)提供六份檔案：Windows x64 安裝檔、可攜完整 ZIP、獨立壓縮 DB、資料 manifest、封裝驗證報告及 SHA256SUMS。安裝檔 94,882,783 bytes，SHA-256 `5f410faec5b0c2e93c171622ce739aff26d45b6e9fc2e08aca1bd18919919d99`，桌面同名完整安裝檔同步覆蓋。種子維持 `f52f2fabcb8841da982f82238940a98d`，台灣 2026-10-08 10:56，502,214 筆歷史與修訂、708 條序列；各產品報價日依來源不同，既有 DB 不被覆蓋。
+
+825 tests、Ruff、16 組繁中／英文小螢幕配置、最終來源 GUI／CLI 各 31 模組比對、三輪 frozen GUI、八份 Excel、ZIP CRC／私密檔排除及獨立 DB 六表筆數核對通過。發行前本地連動版保存在 `build/v20-github-20261008/before-ci-fix/`，候選包保存在 `before-final-source/`；最終資料與校驗記錄見 `build/delivery-0.3.20-20261008.json` 及 [0.3.20 交付紀錄](release-0.3.20.md)。兩份使用指南與雙語 README 更新為現行操作。
+
+本輪未執行正式安裝、改正式排程／資料庫／Excel 或重跑價格來源；七本既有價格改動、八項保護搬移及 output／tmp 保留，未提交這些既有變更。完整資料安裝檔本次提供 Windows，Mac 未提供新版完整資料 DMG。
