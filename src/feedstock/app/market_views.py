@@ -55,6 +55,7 @@ class Rankings(ttk.Frame):
         self.averages = {"W": [], "M": []}
         self.industry = "petrochem"
         self.groups = {}
+        self.selected_key = None
         toolbar = ttk.Frame(self)
         toolbar.pack(fill="x", pady=(0, 10))
         ttk.Label(toolbar, text=tx("報價頻率", "Quote frequency")).pack(side="left", padx=(0, 8))
@@ -86,7 +87,7 @@ class Rankings(ttk.Frame):
         for axis in range(2):
             lists.rowconfigure(axis, weight=1, uniform="ranking-row")
             lists.columnconfigure(axis, weight=1, uniform="ranking-column")
-        self.tables, self.empty_notes, self.list_titles, self.list_frames = [], [], [], []
+        self.tables, self.list_titles, self.list_frames = [], [], []
         for i, title in enumerate((tx("上漲榜單", "Gainers"), tx("下跌榜單", "Decliners"),
                                    tx("持平報價", "Unchanged prices"), tx("前期報價（前日）", "Previous daily prices"))):
             frame = ttk.Frame(lists, style="Card.TFrame", padding=12)
@@ -118,14 +119,12 @@ class Rankings(ttk.Frame):
             table.tag_configure("gain", foreground=DANGER, background="#FFF6F7")
             table.tag_configure("loss", foreground=TEAL, background="#F1FAF9")
             table.tag_configure("flat", foreground=MUTED, background="#F3F7F8")
-            table.bind("<ButtonRelease-1>", lambda e, t=table: self._open(e, t))
-            note = tk.StringVar()
-            note_label = ttk.Label(frame, textvariable=note, style="Card.TLabel", wraplength=420)
-            note_label.pack(side="bottom", fill="x", anchor="w", pady=(8, 0), before=body)
-            frame.bind("<Configure>", lambda event, label=note_label:
-                       label.configure(wraplength=max(100, event.width - 24)))
+            table.bind("<<TreeviewSelect>>", lambda _e, t=table: self._selection_changed(t))
+            table.bind("<ButtonRelease-1>", lambda e, t=table: self._click(e, t))
+            table.bind("<Double-1>", lambda e, t=table: self._open(e, t))
+            table.bind("<Return>", lambda e, t=table: self._open(e, t))
+            table.bind("<KP_Enter>", lambda e, t=table: self._open(e, t))
             self.tables.append(table)
-            self.empty_notes.append(note)
         self.update_quotes([])
 
     def update_quotes(self, quotes, averages=None):
@@ -203,26 +202,35 @@ class Rankings(ttk.Frame):
                     "—" if change is None else f"{change:+.2f}%" if change else "0.00%",
                     number(p.value if p else None), display_unit(p.unit) if p else "—", quote_day),
                     tags=(("gain", "loss", "flat", "flat")[i],))
-            if selected == "daily":
-                note = (self.tx("對應本期商品的前一實際報價；休市不補價。",
-                                "Prior actual quote for each current commodity; no closed-day filling.") if i == 3 else
-                        self.tx("與前一實際報價日比較，使用同幣別、同單位價格。",
-                                "Change vs. the previous actual quote, in the same currency and unit."))
+        self._highlight(self.selected_key)
+
+    def _selection_changed(self, table):
+        selected = table.selection()
+        if selected:
+            self._highlight(selected[0])
+
+    def _click(self, event, table):
+        if key := table.identify_row(event.y):
+            self._highlight(key)
+
+    def _highlight(self, key):
+        self.selected_key = key if key and any(table.exists(key) for table in self.tables) else None
+        for table in self.tables:
+            selection = (self.selected_key,) if self.selected_key and table.exists(self.selected_key) else ()
+            if table.selection() != selection:
+                table.selection_set(selection)
+            if selection:
+                table.focus(self.selected_key)
+                table.see(self.selected_key)
             else:
-                note = (self.tx(f"{previous.label} 的平均價；無資料為 —。",
-                                f"Mean for {previous.label}; — means no prior data.") if i == 3 else
-                        self.tx(f"漲跌比較 {previous.label}；無同口徑前期價格為 —。",
-                                f"Change vs. {previous.label}; — means no comparable prior price."))
-            if not quotes:
-                note = self.tx(("本期間沒有上漲報價。", "本期間沒有下跌報價。", "本期間沒有持平報價。", "本期間沒有可對照的前期報價。")[i],
-                               ("No gainers in this period.", "No decliners in this period.",
-                                "No unchanged quotes in this period.", "No prior prices for this period.")[i])
-            self.empty_notes[i].set(note)
+                table.focus("")
 
     def _open(self, event, table):
-        key = table.identify_row(event.y)
+        key = table.focus() if event.keysym in {"Return", "KP_Enter"} else table.identify_row(event.y)
         if key:
+            self._highlight(key)
             self.open_quote(key)
+        return "break"
 
 
 class ComparisonPicker(ttk.Frame):

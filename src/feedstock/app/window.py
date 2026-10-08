@@ -63,6 +63,14 @@ def _application_log() -> Path:
     return data_dir() / "logs" / "desktop.log"
 
 
+def _center_window(window: tk.Toplevel | tk.Tk, *, width=None, height=None) -> None:
+    window.update_idletasks()
+    x = max(0, (window.winfo_screenwidth() - (width or window.winfo_reqwidth())) // 2)
+    y = max(0, (window.winfo_screenheight() - (height or window.winfo_reqheight())) // 2)
+    size = f"{width}x{height}" if width is not None and height is not None else ""
+    window.geometry(f"{size}+{x}+{y}")
+
+
 def _display_time(value: Any) -> str:
     if not value:
         return _t('尚無紀錄')
@@ -101,6 +109,7 @@ def _details(preferences: settings.Settings, *, include_schedule: bool = True) -
 class DesktopWindow:
     def __init__(self, root: tk.Tk, *, smoke: bool = False) -> None:
         self.root = root
+        root.withdraw()
         self.controller = AppController(log_path=None if smoke else _application_log)
         self.preferences = settings.Settings()
         if not smoke:
@@ -122,6 +131,7 @@ class DesktopWindow:
         self.stage_text = tk.StringVar(master=root, value=_t('正在準備使用者資料與八份報表…'))
         self.pause_buttons, self.cancel_buttons = [], []
         self._build()
+        root.deiconify()
         self.root.protocol("WM_DELETE_WINDOW", self._close)
         self.root.after(80, self._poll)
         if smoke:
@@ -142,7 +152,7 @@ class DesktopWindow:
         self.root.tk.call("::msgcat::mclocale", "en" if self.language == "en" else "zh_tw")
         width = min(1440, self.root.winfo_screenwidth() - 80)
         height = min(900, self.root.winfo_screenheight() - 100)
-        self.root.geometry(f"{width}x{height}")
+        _center_window(self.root, width=width, height=height)
         self.root.minsize(min(1180, width), min(740, height))
         self.root.configure(background=PAPER)
         font = "Microsoft JhengHei UI" if self.root.tk.call("tk", "windowingsystem") == "win32" else "PingFang TC"
@@ -709,6 +719,7 @@ class DesktopWindow:
         if self.controller.busy:
             return
         dialog = tk.Toplevel(self.root)
+        dialog.withdraw()
         dialog.title(_t('原料海巡雷達設定'))
         dialog.transient(self.root)
         dialog.resizable(False, False)
@@ -787,6 +798,8 @@ class DesktopWindow:
                      width=18).grid(row=8, column=1, sticky="e", pady=(0, 16))
         self.settings_save_button = ttk.Button(frame, text=_t('儲存設定'), command=commit, style="Primary.TButton")
         self.settings_save_button.grid(row=9, column=0, columnspan=2, sticky="e")
+        _center_window(dialog)
+        dialog.deiconify()
         dialog.grab_set()
         entry.focus_set()
 
@@ -804,6 +817,7 @@ class DesktopWindow:
     def _confirm_schedule(self, result: dict[str, Any]) -> None:
         status = result["status"]
         dialog = tk.Toplevel(self.root)
+        dialog.withdraw()
         dialog.title(_t('背景排程'))
         dialog.transient(self.root)
         frame = ttk.Frame(dialog, padding=24)
@@ -845,6 +859,8 @@ class DesktopWindow:
         if status.enabled and status.owned:
             ttk.Button(buttons, text=_t('停用排程'), command=lambda: change(False)).pack(side="left", padx=8)
         ttk.Button(buttons, text=_t('關閉'), command=dialog.destroy).pack(side="right")
+        _center_window(dialog)
+        dialog.deiconify()
         dialog.grab_set()
 
 
@@ -868,9 +884,20 @@ def run(*, smoke: bool = False, smoke_output: Path | None = None) -> int:
         def finish() -> None:
             from types import SimpleNamespace
 
+            def verify_centered(window):
+                window.update_idletasks()
+                position = tuple(map(int, window.geometry().split("+")[-2:]))
+                expected = (max(0, (window.winfo_screenwidth() - window.winfo_width()) // 2),
+                            max(0, (window.winfo_screenheight() - window.winfo_height()) // 2))
+                if any(abs(actual - target) > 2 for actual, target in zip(position, expected, strict=True)):
+                    raise ValueError(f"Window must open at the screen center: {position}/{expected}")
+
+            verify_centered(root)
             dashboard_checks = app.dashboard.verify_widgets()
             app._settings()
             editor = app.settings_schedule_editor
+            verify_centered(editor.winfo_toplevel())
+            dashboard_checks.extend(("centered-main-window", "centered-settings-dialog"))
             if (len(editor.rows) != 3 or editor.values() != (("07:00", "11:00", "15:00"), (True,) * 3)
                     or any(str(row.combo.cget("state")) != "normal" or int(row.combo.cget("height")) > 8
                            for row in editor.rows)):

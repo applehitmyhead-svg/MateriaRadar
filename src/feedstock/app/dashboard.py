@@ -1347,8 +1347,8 @@ class Dashboard(ttk.Frame):
                     or "change" in prior_table.cget("displaycolumns")):
                 raise ValueError("Prior-period table must show the exact comparison mean, range and missing prices")
             self.rankings.choose("inorganic")
-            if self.rankings.empty_notes[0].get() != self.tx("本期間沒有上漲報價。", "No gainers in this period."):
-                raise ValueError("Empty period rankings must explain the absence of quotes")
+            if any(table.get_children() for table in self.rankings.tables):
+                raise ValueError("Empty industry rankings must stay empty")
             self.rankings.choose("petrochem")
         self.rankings.update_quotes(quotes)
         self.rankings.primary_frequencies["daily"].invoke()
@@ -1388,8 +1388,63 @@ class Dashboard(ttk.Frame):
                 or max(frame.winfo_width() for frame in frames) - min(frame.winfo_width() for frame in frames) > 1
                 or frames[3].winfo_x() <= frames[2].winfo_x()):
             raise ValueError("Overview must show four equal-width cards with prior prices to the right of unchanged")
+        if any(len(frame.winfo_children()) != 2 for frame in frames):
+            raise ValueError("Ranking cards must contain only the title and table, without footer descriptions")
+        self.rankings.choose("petrochem")
+        tick = 10000
+
+        def click_ranking(table, key, *, double=False):
+            nonlocal tick
+            table.see(key)
+            self.update_idletasks()
+            x, y, width, height = table.bbox(key, "name")
+            tick += 1000
+            position = {"x": x + min(20, width // 2), "y": y + height // 2}
+            table.event_generate("<ButtonPress-1>", **position, time=tick)
+            table.event_generate("<ButtonRelease-1>", **position, time=tick + 20)
+            self.winfo_toplevel().update()
+            if double:
+                table.event_generate("<ButtonPress-1>", **position, time=tick + 100)
+                table.event_generate("<ButtonRelease-1>", **position, time=tick + 120)
+                self.winfo_toplevel().update()
+
+        opened, open_quote = [], self.rankings.open_quote
+        prior_table = self.rankings.tables[3]
+        try:
+            self.rankings.open_quote = opened.append
+            for table in self.rankings.tables[:3]:
+                for origin, key in ((table, table.get_children()[-1]),
+                                    (prior_table, table.get_children()[0])):
+                    click_ranking(origin, key)
+                    for linked in self.rankings.tables:
+                        expected = (key,) if linked.exists(key) else ()
+                        if linked.selection() != expected or (expected and not linked.bbox(key)):
+                            raise ValueError("A single ranking click must highlight and reveal the matching series in both tables")
+                    if opened or self.current_page != "market":
+                        raise ValueError("Single ranking clicks must keep the overview visible")
+                    counterpart = prior_table if origin is table else table
+                    counterpart.yview_moveto(0 if counterpart.index(key) > len(counterpart.get_children()) // 2 else 1)
+                    self.winfo_toplevel().update()
+                    click_ranking(origin, key)
+                    if not counterpart.bbox(key):
+                        raise ValueError("Clicking an already selected commodity must reveal a manually scrolled-away counterpart")
+            key = self.rankings.tables[0].get_children()[0]
+            click_ranking(self.rankings.tables[0], key, double=True)
+            if opened != [key]:
+                raise ValueError("Double-click must open the selected commodity exactly once")
+            self.rankings.choose("inorganic")
+            self.winfo_toplevel().update()
+            if any(table.selection() for table in self.rankings.tables):
+                raise ValueError("Switching industries must clear unrelated highlights")
+        finally:
+            self.rankings.open_quote = open_quote
         self.rankings.choose("petrochem")
         self.rankings.update_quotes(quotes)
+        key = self.rankings.tables[0].get_children()[0]
+        click_ranking(self.rankings.tables[3], key, double=True)
+        if self.current_page != "search" or self.table.selection() != (key,):
+            raise ValueError("Double-click in prior prices must retain navigation to the exact commodity")
+        self.show("market")
         actions, start_job = [], self.owner._start_job
         try:
             self.owner._start_job = lambda kind, daily: actions.append((kind, daily))
@@ -1673,6 +1728,8 @@ class Dashboard(ttk.Frame):
                 "stable-chart-hover", "concise-price-copy", "chart-corner-expand", "high-contrast-buttons",
                 "unlimited-industry-rankings", "unchanged-quotes", "four-equal-overview-tables",
                 "previous-period-prices", "percentage-comparison-period", "stable-detail-tabs", "bounded-calendars",
+                "linked-ranking-highlights", "single-click-overview", "double-click-commodity-navigation",
+                "clean-ranking-footers",
                 "compact-single-calendar", "same-row-detail-dates", "source-management",
                 "full-commodity-names", "two-line-commodity-items", "abbreviation-filter",
                 "compact-commodity-table", "resizable-commodity-columns", "bracketed-name-qualifiers",
