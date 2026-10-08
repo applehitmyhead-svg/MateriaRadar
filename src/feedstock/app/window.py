@@ -113,6 +113,7 @@ class DesktopWindow:
         self.closing = False
         self.schedule: Any = None
         self.output_dir: Path | None = None
+        self.pending_exports: set[Path] = set()
         self.smoke = smoke
         self.job_progress = JobProgress()
         self.progress_value = tk.DoubleVar(master=root, value=0)
@@ -480,6 +481,11 @@ class DesktopWindow:
             return False
         preferences = preferences or self.preferences
         catalog = self._catalog()
+        output = preferences.resolved_output_dir()
+        targets = {output / f"{book.label}.xlsx" for book in catalogs.BOOKS if not catalog or book.name == catalog}
+        if not catalog:
+            targets.add(output / "原物料價格總表.xlsx")
+        rebuild_first = kind == "refresh" and daily and bool(targets & getattr(self, "pending_exports", set()))
 
         def operation(cancel: threading.Event, emit: Callable[[str], None]) -> dict[str, Any]:
             from ..service import run_job
@@ -488,7 +494,8 @@ class DesktopWindow:
                 settings.save(preferences)
             result = run_job(kind, catalog=catalog, out_dir=preferences.resolved_output_dir(),
                              daily=daily, cancel=cancel, emit=emit,
-                             on_progress=lambda done, total: self.controller.report_progress(kind, done, total))
+                             on_progress=lambda done, total: self.controller.report_progress(kind, done, total),
+                             **({"rebuild_first": True} if rebuild_first else {}))
             details = _details(preferences, include_schedule=False)
             details["job"] = result
             return details
@@ -595,6 +602,7 @@ class DesktopWindow:
         self.output_dir = result["output_dir"]
         self.folder_text.set(_t('Excel 資料夾：{v0}').format(v0=self.output_dir))
         state = result["snapshot"]
+        self.pending_exports = {Path(path).expanduser().resolve() for path in state.get("pending", [])}
         self.ready = bool(state.get("database_exists"))
         self.fetch_text.set(_display_time(state.get("latest_fetch")))
         self.dashboard.last_success.set(self.dashboard.tx("最近成功更新：", "Last successful update: ") +

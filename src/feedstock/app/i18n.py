@@ -68,6 +68,8 @@ EN = {
     "正在準備歷史資料與活頁簿…": "Preparing historical data and workbooks…",
     "正在準備歷史資料；既有資料庫會繼續保留。": "Preparing historical data. Your existing database will be retained.",
     "正在用既有價格重建 Excel…": "Rebuilding Excel from stored prices…",
+    "偵測到 Excel 待重建，先使用既有價格重建報表，再更新價格。": "Excel rebuild is pending. Rebuilding reports from stored prices before updating prices.",
+    "部分 Excel 仍被占用，原檔已保留；繼續更新價格，完成後再嘗試重建。": "Some Excel files are still open and have been retained. Updating prices, then retrying the reports.",
     "正在處理設定…": "Applying settings…", "正在讀取排程設定…": "Reading schedule settings…",
     "此本最近重建": "Last rebuilt", "此本活頁簿尚未建立，請先按「重建 Excel」。": "This workbook does not exist yet. Choose Rebuild Excel first.",
     "每日排程時間（24 小時制；以逗號或頓號分隔）": "Daily times (24-hour HH:MM, separated by commas)",

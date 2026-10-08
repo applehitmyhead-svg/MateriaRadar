@@ -42,6 +42,54 @@ def test_snapshot_uses_latest_successful_series_check_when_refresh_is_partial(da
     assert service.snapshot()["latest_successful_update"] == "2026-09-15T03:22:22.411Z"
 
 
+@pytest.mark.parametrize("pre_status", ["success", "partial", "cancelled"])
+def test_pending_excel_is_rebuilt_before_ingest_with_one_progress_and_cancel_boundary(
+        data_dir, monkeypatch, pre_status):
+    specs = [SimpleNamespace(key="cn.test", active=True, frequency="B", source="test", adapter_config={})]
+    monkeypatch.setattr(config, "load", lambda: SimpleNamespace(series=specs))
+    stages, counts = [], []
+    output = data_dir / "reports" / "石油化學.xlsx"
+
+    class FakeEngine:
+        def ingest(self, selected, **kwargs):
+            assert stages == ["rebuild"] and counts[-1] == (1, 3)
+            stages.append("ingest")
+            outcome = SeriesOutcome("cn.test", "ok")
+            kwargs["progress"](1, 1, outcome)
+            return RunOutcome(1, "ok", [outcome])
+
+    monkeypatch.setattr(service, "make_engine", lambda *_args: FakeEngine())
+
+    def rebuild(conn, **kwargs):
+        assert kwargs["catalog"] == "petrochem" and kwargs["out_dir"] == output.parent
+        with pytest.raises(sqlite3.OperationalError, match="readonly"):
+            conn.execute("CREATE TABLE unintended_write(value)")
+        before = not stages
+        if before:
+            with pytest.raises(BusyError):
+                IngestLock().acquire()
+        stages.append("rebuild" if before else "export")
+        kwargs["on_progress"](0, 1)
+        if before and pre_status == "cancelled":
+            return service.JobResult("cancelled", pending=[output])
+        kwargs["on_progress"](1, 1)
+        return (service.JobResult("partial", failed=1, pending=[output]) if before and pre_status == "partial"
+                else service.JobResult("success", outputs=[output]))
+
+    monkeypatch.setattr(service, "export_books", rebuild)
+    result = service.run_job("refresh", catalog="petrochem", out_dir=output.parent,
+                             rebuild_first=True, emit=lambda _: None,
+                             on_progress=lambda done, total: counts.append((done, total)))
+    assert stages == (["rebuild"] if pre_status == "cancelled" else ["rebuild", "ingest", "export"])
+    assert result.status == ("cancelled" if pre_status == "cancelled" else "success")
+    assert result.failed == 0
+    assert {total for _, total in counts} == {3}
+    assert [done for done, _ in counts] == sorted(done for done, _ in counts)
+    assert counts[-1] == ((0, 3) if pre_status == "cancelled" else (3, 3))
+    with IngestLock():
+        pass
+
+
 def test_seven_desktop_workbooks_are_readable_without_macros(conn, tmp_path):
     folder = tmp_path / "七本 活頁簿"
     counts = []

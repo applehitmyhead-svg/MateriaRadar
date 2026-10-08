@@ -163,7 +163,8 @@ def _export_targets(conn, targets, *, window_days, monthly, emit, cancel, on_pro
 def run_job(kind: str, *, catalog: str | None = None, out_dir: Path | None = None,
             daily: bool = True, window_days: int = 400, cancel: Event | None = None,
             emit: Callable[[str], None] = print, scheduled: bool = False,
-            on_progress: Callable[[int, int], None] | None = None) -> JobResult:
+            on_progress: Callable[[int, int], None] | None = None,
+            rebuild_first: bool = False) -> JobResult:
     from . import seed, settings
 
     if kind not in {"init", "refresh", "export"}:
@@ -174,10 +175,14 @@ def run_job(kind: str, *, catalog: str | None = None, out_dir: Path | None = Non
     completed_sources: set[str] = set()
     source_count = 0
     export_count = 1 if catalog else len(catalogs.BOOKS) + 1
+    pre_export_count = export_count if kind == "refresh" and rebuild_first else 0
+    pre_export_done = 0
+    pre_export_result = JobResult("success")
 
     def report(export_done=0):
         if on_progress:
-            on_progress(len(completed_sources) + export_done, source_count + export_count)
+            on_progress(len(completed_sources) + pre_export_done + export_done,
+                        source_count + pre_export_count + export_count)
 
     try:
         # Initialisation and migration are also writers. A read-only export can release
@@ -197,6 +202,24 @@ def run_job(kind: str, *, catalog: str | None = None, out_dir: Path | None = Non
                     specs = selection.specs
                     source_count = len(specs)
                     report()
+                    if pre_export_count:
+                        emit("偵測到 Excel 待重建，先使用既有價格重建報表，再更新價格。")
+
+                        def pre_progress(done, total):
+                            nonlocal pre_export_done
+                            pre_export_done = done
+                            report()
+
+                        with contextlib.closing(db.connect(readonly=True)) as before_conn:
+                            pre_export_result = export_books(
+                                before_conn, out_dir=folder, catalog=catalog, window_days=window_days,
+                                emit=emit, cancel=cancel, on_progress=pre_progress,
+                            )
+                        if pre_export_result.status == "cancelled":
+                            return pre_export_result
+                        pre_export_done = pre_export_count
+                        if pre_export_result.pending:
+                            emit("部分 Excel 仍被占用，原檔已保留；繼續更新價格，完成後再嘗試重建。")
                     emit(f"更新範圍：可用 {selection.total} 項，檢查 {len(specs)} 項，略過剛已成功檢查的 {selection.fresh} 項。")
                     emit(f"開始更新 {len(specs)} 個序列（{'日常更新' if daily else '完整更新'}）")
 
@@ -223,7 +246,8 @@ def run_job(kind: str, *, catalog: str | None = None, out_dir: Path | None = Non
                         outcome = RunOutcome(0, "ok")
                     if outcome.cancelled:
                         emit("已取消；已完成的價格仍保留。")
-                        return JobResult("cancelled", failed=len(outcome.failed))
+                        return JobResult("cancelled", outputs=pre_export_result.outputs,
+                                         failed=len(outcome.failed), pending=pre_export_result.pending)
                     failures = len(outcome.failed)
                     emit(f"資料庫更新完成：{len(outcome.series)} 序列，{failures} 失敗。")
             else:

@@ -231,6 +231,18 @@ def test_rankings_separate_industries_frequency_and_changes_without_filling_gaps
     assert market.rankings(quotes, "M", today=data.today)["petrochem"][1][0].series.key == keys[23]
 
 
+def test_daily_change_uses_previous_actual_quote_across_a_closed_weekend(conn):
+    key = "cn.spot.weekend"
+    _seed(conn, key, values=[("2026-10-01", "", "50"), ("2026-10-02", "", "100"),
+                             ("2026-10-05", "", "110")])
+    data = market.MarketData(conn, today=date(2026, 10, 6), metadata=False)
+    quote = market.rankings([data.quote(key)], today=data.today)["petrochem"][0][0]
+    assert quote.latest.day == "2026-10-05" and quote.previous.day == "2026-10-02"
+    assert quote.previous.value == 100 and quote.change_pct == 10
+    assert [point.day for point in data.history(key, "2026-10-01", "2026-10-06")] == [
+        "2026-10-01", "2026-10-02", "2026-10-05"]
+
+
 def test_all_seven_industries_include_every_mover_and_unchanged_candidate(conn):
     key = "cn.spot.ranking_base"
     _seed(conn, key, values=[("2026-10-05", "", "100"), ("2026-10-06", "", "100")])

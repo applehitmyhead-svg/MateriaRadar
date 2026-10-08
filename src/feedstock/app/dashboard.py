@@ -1339,6 +1339,13 @@ class Dashboard(ttk.Frame):
                     or table.heading("price", "text") != self.tx("平均價", "Average price")
                     or self.rankings.tables[2].item(period_quotes[2].series.key, "values")[2] != "—"):
                 raise ValueError("Previous-period averages must use daily history, show ranges and retain missing comparisons")
+            prior_table = self.rankings.tables[3]
+            prior = prior_table.item(period_quotes[0].series.key, "values")
+            missing = prior_table.item(period_quotes[2].series.key, "values")
+            if (len(prior_table.get_children()) != 3 or prior[3] != "100" or prior[-1] != previous.label
+                    or missing[3] != "—" or missing[-1] != previous.label
+                    or "change" in prior_table.cget("displaycolumns")):
+                raise ValueError("Prior-period table must show the exact comparison mean, range and missing prices")
             self.rankings.choose("inorganic")
             if self.rankings.empty_notes[0].get() != self.tx("本期間沒有上漲報價。", "No gainers in this period."):
                 raise ValueError("Empty period rankings must explain the absence of quotes")
@@ -1365,11 +1372,22 @@ class Dashboard(ttk.Frame):
         self.rankings.update_quotes(all_industries)
         for industry in market.INDUSTRY_ORDER:
             self.rankings.choose(industry)
-            if tuple(len(t.get_children()) for t in self.rankings.tables) != (16, 16, 1):
+            if tuple(len(t.get_children()) for t in self.rankings.tables) != (16, 16, 1, 33):
                 raise ValueError("Every industry must show all gainers, decliners and unchanged quotes")
             flat = self.rankings.tables[2].item(self.rankings.tables[2].get_children()[0], "values")
             if flat[2] != "0.00%":
                 raise ValueError("Unchanged quotes must not be presented as gains or losses")
+            for key in self.rankings.tables[3].get_children():
+                prior = self.rankings.tables[3].item(key, "values")
+                if prior[3] != "100" or prior[-1] != quotes[0].previous.display_day:
+                    raise ValueError("Daily prior prices must match the actual quote used by percentage changes")
+        self.show("market")
+        self.update_idletasks()
+        frames = self.rankings.list_frames
+        if (len(frames) != 4 or any(int(frame.grid_info().get("columnspan", 1)) != 1 for frame in frames)
+                or max(frame.winfo_width() for frame in frames) - min(frame.winfo_width() for frame in frames) > 1
+                or frames[3].winfo_x() <= frames[2].winfo_x()):
+            raise ValueError("Overview must show four equal-width cards with prior prices to the right of unchanged")
         self.rankings.choose("petrochem")
         self.rankings.update_quotes(quotes)
         actions, start_job = [], self.owner._start_job
@@ -1653,7 +1671,8 @@ class Dashboard(ttk.Frame):
                 "single-click-favorite", "comparison-picker", "individual-removal", "expanded-chart", "independent-chart-queries",
                 "large-remove-button", "large-tick-checkboxes", "sidebar-settings", "clean-page-headings",
                 "stable-chart-hover", "concise-price-copy", "chart-corner-expand", "high-contrast-buttons",
-                "unlimited-industry-rankings", "unchanged-quotes", "stable-detail-tabs", "bounded-calendars",
+                "unlimited-industry-rankings", "unchanged-quotes", "four-equal-overview-tables",
+                "previous-period-prices", "percentage-comparison-period", "stable-detail-tabs", "bounded-calendars",
                 "compact-single-calendar", "same-row-detail-dates", "source-management",
                 "full-commodity-names", "two-line-commodity-items", "abbreviation-filter",
                 "compact-commodity-table", "resizable-commodity-columns", "bracketed-name-qualifiers",

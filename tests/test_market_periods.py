@@ -22,6 +22,31 @@ def test_completed_period_ranges(frequency, today, current, previous):
     assert (a.label, b.label) == (current, previous)
 
 
+@pytest.mark.parametrize("frequency", ["W", "M"])
+def test_movers_compare_only_adjacent_period_means_and_never_use_an_older_gap(conn, frequency):
+    today = date(2026, 10, 8)
+    current, previous = market_periods.completed_periods(frequency, today)
+    _, older = market_periods.completed_periods(frequency, previous.first)
+    for suffix, value, has_previous in (("gain", "110", True), ("loss", "90", True),
+                                        ("gap", "110", False)):
+        values = [(older.first.isoformat(), "", "10"), (current.first.isoformat(), "", value),
+                  (current.last.isoformat(), "", value), (today.isoformat(), "", "999")]
+        if has_previous:
+            values.extend([(previous.first.isoformat(), "", "80"), (previous.last.isoformat(), "", "120")])
+        _seed(conn, f"cn.spot.period_{suffix}", values=sorted(values))
+    data = market.MarketData(conn, today=today, metadata=False)
+    averages = data.period_averages([data.quote(f"cn.spot.period_{suffix}") for suffix in ("gain", "loss", "gap")])[frequency]
+    gains, losses, waiting = market_periods.groups(averages)["petrochem"]
+    for rows, expected in ((gains, Decimal(10)), (losses, Decimal(-10))):
+        assert len(rows) == 1
+        quote = rows[0]
+        assert quote.previous.value == 100 and quote.previous.period == previous
+        assert quote.latest.period == current and quote.change_pct == expected
+        assert {point.day for point in quote.previous.points} == {
+            previous.first.isoformat(), previous.last.isoformat()}
+    assert len(waiting) == 1 and waiting[0].previous is None and waiting[0].change_pct is None
+
+
 def test_daily_quotes_supply_both_views_without_filling_gaps_or_altering_history(conn):
     key = "intl.spot.average"
     _seed(conn, key, unit="USD/bbl", currency="USD", values=[

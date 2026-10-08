@@ -170,6 +170,35 @@ def test_rebuild_uses_settings_folder_and_retains_other_preferences(data_dir, mo
     assert not calls[0][1]["cancel"].pausable
 
 
+@pytest.mark.parametrize(("kind", "daily", "catalog", "pending_name", "expected"), [
+    ("refresh", True, None, "石油化學.xlsx", True),
+    ("refresh", True, None, "原物料價格總表.xlsx", True),
+    ("refresh", True, "battery", "鋰電光伏.xlsx", True),
+    ("refresh", True, "battery", "石油化學.xlsx", False),
+    ("refresh", True, "battery", "原物料價格總表.xlsx", False),
+    ("refresh", True, None, "", False),
+    ("refresh", False, None, "石油化學.xlsx", False),
+    ("export", False, None, "石油化學.xlsx", False),
+])
+def test_immediate_update_prerebuilds_only_pending_files_in_selected_scope(
+        data_dir, monkeypatch, kind, daily, catalog, pending_name, expected):
+    from feedstock import service, settings
+    from feedstock.app import window
+
+    app = window.DesktopWindow.__new__(window.DesktopWindow)
+    app.ready = True
+    app.preferences = settings.Settings(output_dir=str(data_dir / "reports"))
+    app.controller = AppController()
+    app._catalog = lambda: catalog
+    app.pending_exports = {app.preferences.resolved_output_dir() / pending_name} if pending_name else set()
+    calls = []
+    monkeypatch.setattr(service, "run_job", lambda kind, **kwargs: calls.append(kwargs) or service.JobResult("success"))
+    monkeypatch.setattr(window, "_details", lambda *_args, **_kwargs: {})
+    assert app._start_job(kind, daily) and app.controller.wait(2)
+    assert calls[0].get("rebuild_first", False) is expected
+    assert calls[0]["catalog"] == catalog and calls[0]["out_dir"] == app.preferences.resolved_output_dir()
+
+
 def test_immediate_resume_and_repause_acknowledges_the_second_pause():
     import queue
 
