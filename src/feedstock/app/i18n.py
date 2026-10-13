@@ -9,6 +9,11 @@ from pathlib import Path
 
 LANGUAGE = "zh-TW"
 EN = {
+    "字體大小": "Text size", "小": "Small", "中": "Medium", "大": "Large",
+    '介面外觀': 'Appearance',
+    '白天模式': 'Day mode',
+    '夜間模式': 'Night mode',
+    '立即預覽；儲存設定後保留選擇。': 'Preview instantly. Save settings to remember your choice.',
     "立即更新": "Update prices", "日常更新": "Routine update",
     "完整更新": "Full update",
     "檢查來源": "Check sources", "已運行 {v0}": "Elapsed {v0}",

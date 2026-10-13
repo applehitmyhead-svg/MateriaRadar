@@ -7,8 +7,8 @@ from dataclasses import dataclass
 from datetime import date, timedelta
 from tkinter import ttk
 
+from . import theme
 from .controls import IconButton
-from .theme import BUTTON_HOVER, DANGER, PRIMARY, PRIMARY_HOVER, WHITE
 
 
 @dataclass(frozen=True)
@@ -53,12 +53,12 @@ class CalendarPopup(tk.Toplevel):
         self.transient(parent.winfo_toplevel())
         self.overrideredirect(True)
         style = ttk.Style(self)
-        style.configure("Calendar.TButton", padding=(2, 2), font=("Arial", 9))
-        style.configure("Selected.Calendar.TButton", background=PRIMARY, foreground=WHITE)
-        style.map("Selected.Calendar.TButton", background=[("active", PRIMARY_HOVER)],
-                  foreground=[("active", WHITE)])
-        style.map("Calendar.TButton", background=[("active", BUTTON_HOVER)])
-        style.configure("Calendar.TCombobox", padding=1, font=("Arial", 9))
+        style.configure("Calendar.TButton", padding=(2, 2), font=theme.font(self, "Arial", 9))
+        style.configure("Selected.Calendar.TButton", background=theme.PRIMARY, foreground=theme.ON_ACCENT)
+        style.map("Selected.Calendar.TButton", background=[("active", theme.PRIMARY_HOVER)],
+                  foreground=[("active", theme.WHITE)])
+        style.map("Calendar.TButton", background=[("active", theme.BUTTON_HOVER)])
+        style.configure("Calendar.TCombobox", padding=1, font=theme.font(self, "Arial", 9))
         body = ttk.Frame(self, padding=8, style="Card.TFrame", relief="solid", borderwidth=1)
         body.pack(fill="both", expand=True)
         head = ttk.Frame(body, style="Card.TFrame")
@@ -67,14 +67,14 @@ class CalendarPopup(tk.Toplevel):
         self.previous.pack(side="left")
         self.year = tk.StringVar(value=str(self.selected.year))
         self.month = tk.StringVar(value=f"{self.selected.month:02d}")
-        ttk.Label(head, text=tx("年", "Year"), style="Card.TLabel", font=("Arial", 8)).pack(side="left", padx=(4, 2))
+        ttk.Label(head, text=tx("年", "Year"), style="Card.TLabel", font=theme.font(self, "Arial", 8)).pack(side="left", padx=(4, 2))
         self.years = ttk.Combobox(head, textvariable=self.year, width=5, state="readonly",
-                                  style="Calendar.TCombobox", font=("Arial", 9),
+                                  style="Calendar.TCombobox", font=theme.font(self, "Arial", 9),
                                   values=tuple(str(y) for y in range(bounds.first.year, bounds.last.year + 1)))
         self.years.pack(side="left")
-        ttk.Label(head, text=tx("月", "Month"), style="Card.TLabel", font=("Arial", 8)).pack(side="left", padx=(4, 2))
+        ttk.Label(head, text=tx("月", "Month"), style="Card.TLabel", font=theme.font(self, "Arial", 8)).pack(side="left", padx=(4, 2))
         self.months = ttk.Combobox(head, textvariable=self.month, width=3, state="readonly",
-                                   style="Calendar.TCombobox", font=("Arial", 9))
+                                   style="Calendar.TCombobox", font=theme.font(self, "Arial", 9))
         self.months.pack(side="left")
         self.next = IconButton(head, kind="next", size=16, command=lambda: self.shift(1))
         self.next.pack(side="right", padx=(4, 0))
@@ -85,7 +85,7 @@ class CalendarPopup(tk.Toplevel):
         weekdays = tx("一 二 三 四 五 六 日", "Mon Tue Wed Thu Fri Sat Sun").split()
         for col, text in enumerate(weekdays):
             grid.columnconfigure(col, weight=1, uniform="day")
-            ttk.Label(grid, text=text, anchor="center", style="Card.TLabel", font=("Arial", 8)).grid(row=0, column=col, pady=(0, 3))
+            ttk.Label(grid, text=text, anchor="center", style="Card.TLabel", font=theme.font(self, "Arial", 8)).grid(row=0, column=col, pady=(0, 3))
         self.days = []
         for cell in range(42):
             button = ttk.Button(grid, width=3, style="Calendar.TButton")
@@ -93,7 +93,7 @@ class CalendarPopup(tk.Toplevel):
             self.days.append(button)
         ttk.Label(body, text=tx(f"可用資料：{bounds.first} – {bounds.last}",
                                 f"Available: {bounds.first} – {bounds.last}"),
-                  style="Card.TLabel", font=("Arial", 8)).pack(anchor="w", pady=(5, 0))
+                  style="Card.TLabel", font=theme.font(self, "Arial", 8)).pack(anchor="w", pady=(5, 0))
         self.bind("<Escape>", lambda _: self.destroy())
         self.render()
         self.update_idletasks()
@@ -207,9 +207,9 @@ class DateEntry(ttk.Frame):
         if not hasattr(root, "feedstock_calendars"):
             root.feedstock_calendars = CalendarSession(root)
         self.calendars = root.feedstock_calendars
-        ttk.Style(self).configure("Date.TButton", padding=(3, 4), font=("Arial", 10))
-        ttk.Style(self).map("Date.TEntry", bordercolor=[("invalid", DANGER)])
-        self.entry = ttk.Entry(self, textvariable=variable, width=10, font=("Arial", 9), style="Date.TEntry")
+        ttk.Style(self).configure("Date.TButton", padding=(3, 4), font=theme.font(self, "Arial", 10))
+        ttk.Style(self).map("Date.TEntry", bordercolor=[("invalid", theme.DANGER)])
+        self.entry = ttk.Entry(self, textvariable=variable, width=10, font=theme.font(self, "Arial", 9), style="Date.TEntry")
         self.entry.pack(side="left", fill="x", expand=True)
         self.entry.bind("<Return>", self._apply)
         if auto_apply:

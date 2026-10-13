@@ -2,7 +2,7 @@ English | [繁體中文](README.zh-TW.md)
 
 # MateriaRadar · 原料海巡雷達
 
-Current version: **0.3.20**. [Download the full-data Windows release](https://github.com/applehitmyhead-svg/MateriaRadar/releases/tag/v0.3.20).
+Current version: **0.3.20**. [Download the full-data Windows release](https://github.com/applehitmyhead-svg/MateriaRadar-Updates/releases/latest).
 
 A local-first price pipeline for petrochemicals, oleochemicals, and the commodity and
 customs data around them. Adapters fetch free public sources on a schedule, everything
@@ -17,7 +17,7 @@ free government and exchange channels instead.
 
 The 0.3.20 overview shows gainers, decliners, unchanged quotes and previous-period prices in four equally sized tables. Single-clicking a product highlights and scrolls to its matching quote in the other table; double-clicking opens commodity search. Daily changes compare the preceding actual quote, while weekly and monthly changes compare adjacent complete periods. The main window and settings open at the center of the screen.
 
-The private [v0.3.20 release](https://github.com/applehitmyhead-svg/MateriaRadar/releases/tag/v0.3.20) is available to authorized GitHub collaborators. It includes a Windows x64 installer, a portable package and a separate database snapshot containing 502,214 historical price records and revisions, created on 2026-10-08 at 10:56 Taiwan time. Quote dates vary by source. Existing databases remain intact during upgrades. The Python package, CLI, data directory and scheduler identifiers remain feedstock for upgrade compatibility. This release contains Windows packages; current macOS installers are not included.
+The public [full-data release](https://github.com/applehitmyhead-svg/MateriaRadar-Updates/releases/latest) includes a Windows x64 installer, portable package, complete database and eight Excel workbooks from the same snapshot. Downloads and in-app updates require no GitHub login or token. In Settings, Check for updates opens a progress window and automatically verifies and installs available updates. Existing databases, preferences and Excel output remain intact. Python package and scheduler identifiers remain feedstock for upgrade compatibility. Current macOS installers are not included.
 
 Commodity search provides full localized names, English item labels, favorites, bounded calendar inputs and automatic chart updates. Its table includes the change percentage and preserves manual resizing. Quotes older than six months are hidden in search and retained in Excel and history. Settings provide 1–5 daily time rows with editable dropdowns and individual switches; Save applies enabled times, with unique times at least one hour apart, including across midnight.
 

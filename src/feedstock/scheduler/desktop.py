@@ -239,10 +239,16 @@ def _restore_schedule(previous: str | bytes | None, enabled: bool) -> None:
 
 
 def save_preferences(preferences: settings.Settings, path: Path | None = None) -> None:
-    """Apply enabled times on Save, keeping the old settings and task on failure."""
+    """Persist preferences; update OS triggers only when enabled times change."""
     # Settings construction validates every row, including disabled times.
     if not isinstance(preferences, settings.Settings):
         raise settings.SettingsError("只能儲存有效的 Settings 設定。")
+    current = settings.load(path)
+    if sorted(preferences.active_schedule_times) == sorted(current.active_schedule_times):
+        # Appearance, language, output and disabled rows do not change OS triggers.
+        # In particular, a foreign task must not block saving these preferences.
+        settings.save(preferences, path)
+        return
     existing = status()
     if existing.exists and not existing.owned:
         raise ConfigError("已有 uv 或另一安裝版本的排程。請確認切換後再啟用桌面版。")

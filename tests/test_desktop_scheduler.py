@@ -6,6 +6,7 @@ import plistlib
 import subprocess
 import sys
 import xml.etree.ElementTree as ET
+from dataclasses import replace
 from pathlib import Path, PurePosixPath
 from types import SimpleNamespace
 
@@ -334,16 +335,20 @@ def test_os_failure_does_not_save_new_times(platform, request, monkeypatch):
     assert _registered_times(state, platform) == original.active_schedule_times
 
 
+@pytest.mark.parametrize("platform", ["windows", "mac"])
 @pytest.mark.parametrize("enabled", [True, False])
-def test_settings_save_preserves_foreign_tasks_and_preferences(windows, enabled):
-    settings.save(settings.Settings())
-    windows.xml = _foreign_xml(desktop.preview(["07:00"]))
-    before = windows.xml
+def test_settings_save_preserves_foreign_tasks_and_preferences(platform, enabled, request):
+    state = request.getfixturevalue(platform)
+    original = settings.Settings()
+    settings.save(original)
+    _foreign_schedule(state, platform, ["07:00"])
+    before = _schedule_state(state, platform)
     with pytest.raises(ConfigError, match="切換"):
-        desktop.save_preferences(settings.Settings(schedule_enabled=(enabled,) * 3))
-    assert windows.xml == before
-    assert settings.load() == settings.Settings()
-    assert all(args[1] == "/Query" for args in windows.calls)
+        desktop.save_preferences(settings.Settings(schedule_times=("08:00", "12:00", "16:00"),
+                                                   schedule_enabled=(enabled,) * 3))
+    assert _schedule_state(state, platform) == before
+    assert settings.load() == original
+    assert all(args[1] == ("/Query" if platform == "windows" else "print") for args in state.calls)
 
 
 @pytest.mark.parametrize("times", [[], ["07:00", "07:30"], ["23:30", "00:00"],
@@ -352,3 +357,104 @@ def test_invalid_or_all_off_install_cannot_register_a_task(windows, times):
     with pytest.raises(ConfigError):
         desktop.install(times)
     assert windows.calls == []
+
+
+def _schedule_state(state, platform):
+    if platform == "windows":
+        return state.xml
+    return (state.target.read_bytes() if state.target.exists() else None, state.loaded)
+
+
+def _foreign_schedule(state, platform, times):
+    if platform == "windows":
+        state.xml = _foreign_xml(desktop.preview(times))
+    else:
+        stored = {"Label": desktop.LABEL, "ProgramArguments": ["/other/feedstock-cli"],
+                  "StartCalendarInterval": [{"Hour": int(t[:2]), "Minute": int(t[3:])} for t in times]}
+        state.target.parent.mkdir(exist_ok=True)
+        state.target.write_bytes(plistlib.dumps(stored))
+        state.loaded = stored
+
+
+@pytest.mark.parametrize("platform", ["windows", "mac"])
+@pytest.mark.parametrize("owner", ["none", "owned", "foreign"])
+@pytest.mark.parametrize("change", ["theme", "other_preferences"])
+def test_non_schedule_preferences_save_without_touching_any_task(platform, owner, change, request):
+    state = request.getfixturevalue(platform)
+    original = settings.Settings()
+    settings.save(original)
+    if owner == "owned":
+        desktop.install(original.active_schedule_times)
+    elif owner == "foreign":
+        _foreign_schedule(state, platform, original.active_schedule_times)
+    before = _schedule_state(state, platform)
+    state.calls.clear()
+    changed = (replace(original, theme="dark") if change == "theme" else
+               replace(original, output_dir=str(settings.settings_path().parent / "new Excel"),
+                       language="en", daily=False))
+    desktop.save_preferences(changed)
+    assert settings.load() == changed
+    assert _schedule_state(state, platform) == before
+    assert state.calls == [], "appearance, language and output preferences must not contact the scheduler"
+
+
+@pytest.mark.parametrize("platform", ["windows", "mac"])
+def test_disabled_time_edits_and_row_order_preserve_foreign_task(platform, request):
+    state = request.getfixturevalue(platform)
+    original = settings.Settings(schedule_enabled=(True, False, True))
+    settings.save(original)
+    _foreign_schedule(state, platform, original.active_schedule_times)
+    before = _schedule_state(state, platform)
+    state.calls.clear()
+    changed = replace(original, schedule_times=("15:00", "12:00", "07:00"))
+    desktop.save_preferences(changed)
+    assert settings.load() == changed
+    assert _schedule_state(state, platform) == before
+    assert not state.calls
+
+
+def test_theme_save_compares_the_requested_settings_file(windows, tmp_path):
+    default = settings.Settings()
+    settings.save(default)
+    target = tmp_path / "alternate" / "settings.json"
+    original = settings.Settings(schedule_times=("08:00", "16:00"))
+    settings.save(original, target)
+    windows.xml = _foreign_xml(desktop.preview(original.active_schedule_times))
+    before = windows.xml
+    changed = replace(original, theme="dark")
+    desktop.save_preferences(changed, target)
+    assert settings.load(target) == changed
+    assert settings.load() == default
+    assert windows.xml == before
+    assert not windows.calls
+
+
+@pytest.mark.parametrize("platform", ["windows", "mac"])
+def test_failed_theme_write_keeps_preferences_and_foreign_schedule(platform, request, monkeypatch):
+    state = request.getfixturevalue(platform)
+    original = settings.Settings()
+    settings.save(original)
+    before_settings = settings.settings_path().read_bytes()
+    _foreign_schedule(state, platform, original.active_schedule_times)
+    before = _schedule_state(state, platform)
+    state.calls.clear()
+
+    def denied(*_args):
+        raise settings.SettingsError("locked settings")
+
+    monkeypatch.setattr(settings, "save", denied)
+    with pytest.raises(settings.SettingsError, match="locked settings"):
+        desktop.save_preferences(replace(original, theme="dark"))
+    assert settings.settings_path().read_bytes() == before_settings
+    assert _schedule_state(state, platform) == before
+    assert not state.calls
+
+
+@pytest.mark.parametrize("platform", ["windows", "mac"])
+def test_first_theme_save_does_not_create_a_background_schedule(platform, request):
+    state = request.getfixturevalue(platform)
+    assert not settings.settings_path().exists()
+    desktop.save_preferences(settings.Settings(theme="dark"))
+    assert settings.load().theme == "dark"
+    assert _schedule_state(state, platform) == (None if platform == "windows" else (None, None))
+    assert not state.calls

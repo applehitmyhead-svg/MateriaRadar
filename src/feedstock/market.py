@@ -583,17 +583,40 @@ class Comparison:
     base_dates: dict[str, str] = field(default_factory=dict)
     unavailable: dict[str, str] = field(default_factory=dict)
     native_fallback: bool = False
+    currency: str = "native"
+    prices: dict[str, list[Decimal]] = field(default_factory=dict)
+    missing_fx: dict[str, int] = field(default_factory=dict)
+
+    def unit(self, key: str) -> str:
+        points = self.series.get(key, [])
+        if not points:
+            return ""
+        unit = points[0][0].unit
+        return usd_unit(unit) if self.currency == "USD" else unit
+
+    def quote_price(self, key: str, index: int) -> Decimal:
+        # Indexed ordinates and quote prices are different values. Hover reports
+        # the real quote in the selected display currency.
+        values = self.prices.get(key)
+        return values[index] if values is not None else self.series[key][index][0].value
+
+
+def usd_unit(unit: str) -> str:
+    """Change the currency alone; never infer a mass/volume conversion."""
+    return "USD/" + unit.split("/", 1)[1] if "/" in unit else "USD"
 
 
 def compare(data: MarketData, keys: list[str], start: str, end: str,
-            mode: str = "absolute") -> Comparison:
+            mode: str = "absolute", *, currency: str = "native") -> Comparison:
     if not 1 <= len(keys) <= 4 or len(set(keys)) != len(keys):
         raise ValueError("Select one to four distinct series")
     if mode not in {"indexed", "absolute"}:
         raise ValueError("Unknown comparison mode")
+    if currency not in {"native", "USD"}:
+        raise ValueError("Unknown display currency")
     if date.fromisoformat(start) > date.fromisoformat(end):
         raise ValueError("Start date must precede end date")
-    history, unavailable = {}, {}
+    history, unavailable, prices, missing_fx = {}, {}, {}, {}
     for k in keys:
         if k not in data.series:
             unavailable[k] = "unknown_series"
@@ -601,30 +624,42 @@ def compare(data: MarketData, keys: list[str], start: str, end: str,
         pp = data.history(k, start, end)
         if not pp:
             unavailable[k] = "no_observations"
-        elif len({_quote_basis(p, data.series[k]) for p in pp}) != 1:
-            # A real unit/specification change must never become a false index.
+            continue
+        if len({_quote_basis(p, data.series[k]) for p in pp}) != 1:
             unavailable[k] = "basis_changed"
-        else:
-            history[k] = pp
-    fallback = mode == "absolute" and len({(pp[0].unit, pp[0].currency) for pp in history.values()}) > 1
+            continue
+        values = [(p, data.fx(p)[0] if currency == "USD" else p.value) for p in pp]
+        available = [(p, value) for p, value in values if value is not None]
+        if len(available) < len(values):
+            missing_fx[k] = len(values) - len(available)
+        if not available:
+            unavailable[k] = "missing_fx"
+            continue
+        # Original Points and lineage remain unchanged. Converted prices belong
+        # only to this read-only result, using each quote's historical as-of FX.
+        history[k] = [p for p, _ in available]
+        prices[k] = [value for _, value in available]
+    units = {(usd_unit(pp[0].unit), "USD") if currency == "USD" else
+             (pp[0].unit, pp[0].currency) for pp in history.values()}
+    fallback = mode == "absolute" and len(units) > 1
+    metadata = {"currency": currency, "prices": prices, "missing_fx": missing_fx}
     if fallback:
         mode = "indexed"
     if mode == "indexed":
         result, bases = {}, {}
         for k, pp in history.items():
-            # Each series starts at its first REAL quote within the chosen period.
-            # Report each baseline date; do not invent a shared daily observation.
-            base = pp[0]
-            if base.value == 0:
+            # Use the first real, convertible quote. No missing date/rate is invented.
+            base = prices[k][0]
+            if base == 0:
                 unavailable[k] = "zero_base"
                 continue
-            bases[k] = base.day
-            result[k] = [(p, p.value / base.value * 100) for p in pp]
+            bases[k] = pp[0].day
+            result[k] = [(p, value / base * 100) for p, value in zip(pp, prices[k], strict=True)]
         days = set(bases.values())
         return Comparison(mode, result, next(iter(days)) if len(days) == 1 else None,
-                          base_dates=bases, unavailable=unavailable, native_fallback=fallback)
-    # Native price overlays do not assert equivalence of products or trade terms.
-    # A numerical spread still requires an explicitly verified comparability group.
+                          base_dates=bases, unavailable=unavailable, native_fallback=fallback,
+                          **metadata)
+    # Display currency alone never establishes product or trade-term equivalence.
     signatures = {(_quote_basis(p, data.series[k]), p.frequency, p.price_type,
                    data.series[k].quote_type, data.series[k].config.get("comparison_group", k))
                   for k, pp in history.items() for p in pp}
@@ -633,10 +668,11 @@ def compare(data: MarketData, keys: list[str], start: str, end: str,
         common = set.intersection(*(set(p.day for p in pp) for pp in history.values()))
         if common:
             day = max(common)
-            a, b = [next(p.value for p in history[k] if p.day == day) for k in keys]
+            a, b = [next(value for p, value in zip(history[k], prices[k], strict=True) if p.day == day)
+                    for k in keys]
             spread = (day, a - b)
-    return Comparison(mode, {k: [(p, p.value) for p in pp] for k, pp in history.items()}, None,
-                      spread, unavailable=unavailable)
+    return Comparison(mode, {k: list(zip(pp, prices[k], strict=True)) for k, pp in history.items()},
+                      None, spread, unavailable=unavailable, **metadata)
 
 
 def _ranking_quotes(quotes: list[Quote], industry: str) -> list[Quote]:

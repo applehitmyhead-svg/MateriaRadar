@@ -63,6 +63,8 @@ chinesetraditional.DesktopShortcut=建立桌面捷徑
 english.DesktopShortcut=Create a desktop shortcut
 chinesetraditional.LaunchApp=開啟原料海巡雷達
 english.LaunchApp=Open MateriaRadar
+chinesetraditional.UpdateStillRunning=原料海巡雷達仍在執行。請關閉程式後再重試更新。
+english.UpdateStillRunning=MateriaRadar is still running. Close it and retry the update.
 
 [Files]
 Source: "{#BundleDir}\*"; DestDir: "{app}"; Excludes: "_internal\seed\*"; Flags: ignoreversion recursesubdirs createallsubdirs
@@ -75,6 +77,7 @@ Name: "{autodesktop}\{cm:ShortcutName}"; Filename: "{app}\Feedstock.exe"; IconFi
 
 [Run]
 Filename: "{app}\Feedstock.exe"; Description: "{cm:LaunchApp}"; Flags: nowait postinstall skipifsilent unchecked
+Filename: "{app}\Feedstock.exe"; Flags: nowait skipifnotsilent; Check: IsMateriaRadarUpdate
 
 [UninstallRun]
 Filename: "{app}\feedstock-cli.exe"; Parameters: "desktop-schedule remove --owned-only"; WorkingDir: "{app}"; Flags: runhidden waituntilterminated skipifdoesntexist; RunOnceId: "RemoveOwnedFeedstockSchedule"
@@ -83,6 +86,45 @@ Filename: "{app}\feedstock-cli.exe"; Parameters: "desktop-schedule remove --owne
 ; The installer never registers, replaces or starts a scheduled task.
 
 [Code]
+function OpenProcess(dwDesiredAccess: LongWord; bInheritHandle: Boolean; dwProcessId: LongWord): THandle;
+  external 'OpenProcess@kernel32.dll stdcall';
+function WaitForSingleObject(hHandle: THandle; dwMilliseconds: LongWord): LongWord;
+  external 'WaitForSingleObject@kernel32.dll stdcall';
+function CloseHandle(hObject: THandle): Boolean;
+  external 'CloseHandle@kernel32.dll stdcall';
+
+function IsMateriaRadarUpdate: Boolean;
+begin
+  Result := ExpandConstant('{param:MateriaRadarUpdate|0}') = '1';
+end;
+
+function InitializeSetup: Boolean;
+var
+  ProcessId: Integer;
+  ProcessHandle: THandle;
+  WaitResult: LongWord;
+begin
+  Result := True;
+  if not IsMateriaRadarUpdate then
+    Exit;
+  ProcessId := StrToIntDef(ExpandConstant('{param:UpdateProcessId|0}'), 0);
+  if ProcessId <= 0 then
+  begin
+    Result := False;
+    Exit;
+  end;
+  { Wait for the requesting app to exit; never terminate it or another user's app. }
+  ProcessHandle := OpenProcess($00100000, False, ProcessId);
+  if ProcessHandle <> 0 then
+  begin
+    WaitResult := WaitForSingleObject(ProcessHandle, 30000);
+    CloseHandle(ProcessHandle);
+    Result := WaitResult = 0;
+    if not Result then
+      MsgBox(ExpandConstant('{cm:UpdateStillRunning}'), mbError, MB_OK);
+  end;
+end;
+
 procedure RenameOwnedShortcut(const OldPath, NewPath: String);
 var
   Shell, OldLink, NewLink: Variant;

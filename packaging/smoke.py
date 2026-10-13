@@ -18,6 +18,7 @@ from build_support import (
     CONFIG_NAMES,
     ROOT,
     check_manifest,
+    check_workbooks,
     distributable_data,
     project_version,
     sha256,
@@ -78,7 +79,9 @@ def check_resources(bundle: Path, *, require_seed: bool) -> dict:
         if info["bundle_kind"] != "full-seed":
             raise ValueError("A no-seed test bundle cannot become an installer")
         manifest_path = resources / "seed/manifest.json"
-        check_manifest(manifest_path)
+        manifest = check_manifest(manifest_path)
+        if (bundle / "Excel").exists():
+            check_workbooks(bundle / "Excel", manifest)
         if sha256(manifest_path) != info["seed_manifest_sha256"]:
             raise ValueError("Bundled seed differs from the seed pinned at build time")
     elif info["bundle_kind"] == "test-no-seed":
@@ -165,7 +168,7 @@ def smoke(bundle: Path, *, require_seed: bool, https: bool) -> dict:
             book = load_workbook(path, read_only=True)
             try:
                 if name == "原物料價格總表.xlsx":
-                    required = {"跨產業總覽", "關注與漲跌", "比較圖表", "資料明細與來源"}
+                    required = {"跨產業總覽", "關注與漲跌", "比較圖表", "資料明細與來源", "產品識別碼"}
                     if not required.issubset(book.sheetnames):
                         raise ValueError("Cross-industry summary is missing required sheets")
                     continue

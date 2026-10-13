@@ -103,3 +103,22 @@ GitHub 草稿需要 push 存取權，因此只有手動完整建置的 `seed` �
 - [PyInstaller Mac code signing](https://pyinstaller.org/en/stable/feature-notes.html#macos-binary-code-signing)：未提供 identity 時使用 ad-hoc。
 - [Inno Setup per-user 權限](https://jrsoftware.org/ishelp/topic_setup_privilegesrequired.htm)及[解除安裝 RunOnceId](https://jrsoftware.org/ishelp/topic_runsection.htm)。
 - [GitHub runner 清單](https://github.com/actions/runner-images)、[artifact 權限與壓縮限制](https://github.com/actions/upload-artifact)。
+
+## 同版重封裝與內建更新（0.3.20 本機修改）
+
+build-info.json 新增每次封裝唯一的 build_id、built_utc、source_sha256（程式與 assets）及 configuration_sha256（配置／遷移）。既有 full-seed-smoke.json 的 build 區會包含這些欄位；發行時應同時上傳安裝檔及相符的驗證報告，維持現有完整發行的六份檔案。公開 latest.json 包含相符的建置資訊、版本化下載 URL、大小與 SHA-256；缺少必要校驗碼時不自動安裝。
+
+更新器固定使用 applehitmyhead-svg/MateriaRadar-Updates 的公開 stable manifest；先比較數字版本，再核對同版建置身分與 UTC 建立時間，避免重複安裝同一封裝或降回較舊封裝。歷史 Release 沒有可驗證建置資訊時，不由上傳日期推測同版更新。請勿手工沿用舊報告或舊 build_id 配上不同安裝檔。
+
+Windows 安裝更新參數為 /MateriaRadarUpdate=1、/UpdateProcessId、/SILENT、/NORESTART、/DIR 與 /LANG。安裝程式最多等待發出請求的 PID 結束 30 秒，不終止其他程式；只有成功的這類更新才自動重新開啟 GUI。原本安裝與使用者資料保留規則不變。更新請求均為匿名，已不讀取原有 github-access.json，也不將使用者授權或偏好包含於安裝包。
+
+設定功能的原始碼驗證先使用另一 AppId 與不可執行假 EXE 檢查 Inno 腳本；該測試安裝檔未執行或交付。後續已依使用者要求於 2026-10-13 13:22 以正式完整種子、原 AppId 和真正 Windows EXE 重新編譯，完成本機 dist/release-0.3.20 六份成品與桌面同名安裝檔覆蓋。實際軟體安裝及私人 GitHub 下載未執行，本次未發布 GitHub。驗證見 build/repack-0.3.20-settings-20261013/full-verification.json。
+
+
+## 獨立公開更新通道（0.3.20）
+
+終端使用者透過 applehitmyhead-svg/MateriaRadar-Updates 的 releases/latest/download/latest.json 讀取版本資訊，再從該公開 Repo 的版本化 Release 下載安裝檔。所有請求均匿名，沒有 GitHub API／權杖／私人授權讀取。HTTPS allowlist、固定 Repo／版本與檔名、SHA-256、大小、建置 ID、歷史防降版與安裝前 IngestLock 檢核保持有效。
+
+已驗證的六份成品完成後，使用 packaging/public_channel.py --release-dir dist/release-0.3.20 產生第七份 latest.json。先上傳成品至草稿 Release、核對完整校驗碼與 metadata，再發佈相符的 manifest。通道生成工具與 schema 在公開 Repo 以 MIT 開放；程式原始碼推送至 MateriaRadar。
+
+同版新封裝可使用唯一 v0.3.20-build.YYYYMMDD.BUILD_ID 標籤；manifest.version、安裝檔及應用程式版本仍是0.3.20。這避免改寫既有 Git 標籤或把不同建置的資產混在同一發行中。發布後必須匿名取得 latest.json 並下載校驗安裝檔，不能以維護者登入成功取代免權杖驗證。

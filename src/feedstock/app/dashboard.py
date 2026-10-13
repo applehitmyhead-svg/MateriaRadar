@@ -5,6 +5,7 @@ import queue
 import re
 import threading
 import tkinter as tk
+import weakref
 from contextlib import closing
 from dataclasses import replace
 from datetime import date, timedelta
@@ -12,31 +13,16 @@ from decimal import Decimal
 from tkinter import font as tkfont
 from tkinter import messagebox, simpledialog, ttk
 
-from .. import catalogs, db, market, market_periods, market_settings, paths
+from .. import catalogs, db, market, market_periods, market_settings, paths, product_identifiers
+from ..market import usd_unit
+from . import theme
 from .controls import IconButton, Switch, remove_button
 from .date_picker import DateBounds, DateEntry
 from .i18n import tr
-from .icons import pixels
+from .icons import photo, pixels
 from .market_views import ComparisonPicker, Rankings, display_unit, series_label, star_images
+from .preset_picker import PresetPicker
 from .progress_view import ProgressView
-from .theme import (
-    BORDER,
-    BUTTON,
-    BUTTON_HOVER,
-    CHART_COLORS,
-    DANGER,
-    INK,
-    NAVY,
-    NAVY_ELEVATED,
-    PAPER,
-    PRIMARY,
-    SELECTION,
-    SURFACE,
-    TEAL,
-    WHITE,
-)
-
-COLORS = CHART_COLORS
 
 
 def number(value: Decimal | None) -> str:
@@ -46,11 +32,6 @@ def number(value: Decimal | None) -> str:
 def item_label(value: str) -> str:
     """Hide the workbook's family marker in the interactive item filter."""
     return value.removeprefix("★").lstrip()
-
-
-def usd_unit(unit: str) -> str:
-    """Keep the quote quantity when showing the USD comparison price."""
-    return "USD/" + unit.split("/", 1)[1] if "/" in unit else "USD"
 
 
 def fx_label(basis: str, tx) -> str:
@@ -76,6 +57,14 @@ class Dashboard(ttk.Frame):
         self.by_key: dict[str, market.Quote] = {}
         self.history_limits: dict[str, tuple[str, str]] = {}
         self.detail_key = None
+        self.detail_display_usd = False
+        self.detail_payload = None
+        self.compare_payload = None
+        self.compare_display_usd = False
+        self.detail_native_point = None
+        self.detail_converted_price = None
+        self.quote_fx = {}
+        self.price_scrolls = []
         self.comparison_custom_dates = False
         self.source_health = {}
         self.summary_file_state = tk.StringVar()
@@ -95,47 +84,48 @@ class Dashboard(ttk.Frame):
                 self.prefs = market_settings.load()
             except (OSError, ValueError) as exc:
                 self.after(100, lambda error=str(exc): messagebox.showerror(self.owner.app_name, error, parent=self))
-        self.nav = tk.Frame(self, background=NAVY, width=185)
+        self.nav = tk.Frame(self, background=theme.NAVY, width=185)
         self.nav.pack(side="left", fill="y")
         self.nav.pack_propagate(False)
-        tk.Label(self.nav, text="MARKETS", background=NAVY, foreground="#81D3CA",
-                 font=("Arial", 10, "bold"), anchor="w", padx=19, pady=21).pack(fill="x")
+        tk.Label(self.nav, text="MARKETS", background=theme.NAVY, foreground=theme.NAV_ACCENT,
+                 font=theme.font(self, "Arial", 10, "bold"), anchor="w", padx=19, pady=21).pack(fill="x")
         content = ttk.Frame(self, padding=(20, 16))
         content.pack(side="left", fill="both", expand=True)
         self.pages = {name: ttk.Frame(content) for name in ("market", "search", "compare", "reports", "sources")}
         self.report_page = self.pages["reports"]
         ttk.Label(self.report_page, textvariable=self.summary_file_state, style="Muted.TLabel").pack(anchor="w")
         self.nav_buttons = {}
+        self.nav_icons = {key: photo(self, "nav_" + key, theme.NAV_TEXT, size=18)
+                          for key in ("market", "search", "compare", "reports", "sources")}
         for key, zh, en in (("market", "市場總覽", "Market overview"),
                             ("search", "商品查詢", "Find commodities"),
                             ("compare", "走勢比較", "Compare trends"),
                             ("reports", "Excel 報表", "Excel reports"),
                             ("sources", "來源管理", "Source management")):
             b = tk.Button(self.nav, text=self.tx(zh, en), command=lambda k=key: self.show(k),
-                          background=NAVY, foreground="#DDE7ED", activebackground=PRIMARY,
-                          activeforeground=WHITE, anchor="w", padx=19, pady=15,
+                          background=theme.NAVY, foreground=theme.NAV_TEXT, activebackground=theme.PRIMARY,
+                          activeforeground=theme.ON_ACCENT, anchor="w", padx=14, pady=15,
+                          image=self.nav_icons[key], compound="left",
                           relief="flat", borderwidth=0, cursor="hand2")
             b.pack(fill="x", padx=8, pady=3)
             b.bind("<Enter>", lambda _event, k=key: self._nav_hover(k, True))
             b.bind("<Leave>", lambda _event, k=key: self._nav_hover(k, False))
             self.nav_buttons[key] = b
-        self.sidebar_footer = tk.Frame(self.nav, background=NAVY)
+        # Accommodate translated labels and display scaling without clipping icons/text.
+        self.nav.configure(width=max(185, max(b.winfo_reqwidth() for b in self.nav_buttons.values()) + 16))
+        self.sidebar_footer = tk.Frame(self.nav, background=theme.NAVY)
         self.sidebar_footer.pack(side="bottom", fill="x")
+        self.settings_icon = photo(self, "settings", theme.NAV_TEXT, size=20)
         self.settings_button = tk.Button(
             self.sidebar_footer, text=self.tx("設定", "Settings"), command=self.owner._settings,
-            background=NAVY_ELEVATED, foreground="#DDE7ED", activebackground=PRIMARY,
-            activeforeground=WHITE, anchor="w", padx=19, pady=11,
+            background=theme.NAVY_ELEVATED, foreground=theme.NAV_TEXT, activebackground=theme.PRIMARY,
+            activeforeground=theme.ON_ACCENT, anchor="w", padx=14, pady=11,
             relief="flat", borderwidth=0, cursor="hand2",
+            image=self.settings_icon, compound="left",
         )
-        self.settings_button.pack(fill="x", padx=8, pady=(3, 0))
-        self.local_data_label = tk.Label(
-            self.sidebar_footer,
-            text=self.tx("本機資料 · 可追溯來源", "Local data · Source history"),
-            background=NAVY, foreground="#A2BAC8", wraplength=155, justify="left",
-            anchor="w", padx=18, pady=18,
-        )
-        self.local_data_label.pack(fill="x")
+        self.settings_button.pack(fill="x", padx=8, pady=(3, 12))
         self.owner.settings_button = self.settings_button
+        self.nav.bind("<Configure>", self._fit_navigation)
         self._market_page()
         self._search_page()
         self._comparison_page()
@@ -143,10 +133,73 @@ class Dashboard(ttk.Frame):
         self.show("market")
         self.after(90, self._poll)
 
+    def _fit_navigation(self, event):
+        # Keep every page and Settings reachable on short, highly scaled screens.
+        heading = self.nav.winfo_children()[0]
+        buttons = list(self.nav_buttons.values())
+        text_height = sum(button.winfo_reqheight() - 2 * int(button.cget("pady")) for button in buttons)
+        available = event.height - heading.winfo_reqheight() - self.sidebar_footer.winfo_reqheight()
+        padding = max(3, min(15, (available - text_height - 6 * len(buttons)) // (2 * len(buttons))))
+        for button in buttons:
+            if int(button.cget("pady")) != padding:
+                button.configure(pady=padding)
+
+    def refresh_theme(self, old):
+        previous_icons = self.nav_icons
+        self.nav_icons = {key: photo(self, "nav_" + key, theme.NAV_TEXT, size=18)
+                          for key in self.nav_buttons}
+        for key, button in self.nav_buttons.items():
+            button.configure(image=self.nav_icons[key])
+        del previous_icons
+        self.settings_icon = photo(self, "settings", theme.NAV_TEXT, size=20)
+        self.settings_button.configure(image=self.settings_icon)
+        self.stars = star_images(self.table)
+        for key in self.table.get_children():
+            self.table.item(key, image=self.stars[key in self.prefs.favorites])
+        for i, color in enumerate(theme.CHART_COLORS):
+            self.compare_details.tag_configure(f"line{i}", foreground=color)
+        picker = self.compare_picker
+        picker.selection_icons = photo(picker, "plus", theme.MUTED, size=18), photo(picker, "check", theme.TEAL, size=18)
+        for key in picker.table.get_children():
+            picker.table.item(key, image=picker.selection_icons[key in picker.selected])
+
+    def refresh_font_size(self):
+        self.nav.configure(width=max(185, max(b.winfo_reqwidth() for b in self.nav_buttons.values()) + 16))
+        sidebar_extra = max(0, self.nav.winfo_reqwidth() - 185)
+        width = max(270, 340 - sidebar_extra) if self.owner.root.winfo_screenwidth() <= 1440 else 340
+        self.compare_picker.configure(width=width)
+        self._fit_navigation(type("Dimensions", (), {"height": self.nav.winfo_height()})())
+        self._layout_comparison_modes()
+
+    def _layout_comparison_modes(self, _event=None):
+        row = self.comparison_date_row
+        if not row.winfo_ismapped() or row.winfo_width() <= 1:
+            return
+        modes = self.comparison_modes
+        children = [child for child in row.winfo_children() if child is not modes]
+        gap = pixels(self, 16)
+        required = modes.winfo_reqwidth() + gap
+        for child in children:
+            padding = child.pack_info().get("padx", 0)
+            values = child.tk.splitlist(padding)
+            extra = sum(int(v) for v in values) if len(values) > 1 else 2 * int(values[0]) if values else 0
+            required += child.winfo_reqwidth() + extra
+        wrap = row.winfo_width() < required
+        if wrap == getattr(self, "_comparison_modes_wrapped", None):
+            return
+        self._comparison_modes_wrapped = wrap
+        modes.pack_forget()
+        if wrap:
+            modes.pack(side="bottom", anchor="w", before=children[0], pady=(8, 0), padx=(gap, 0))
+        else:
+            modes.pack(side="left", padx=(gap, 0))
+
     def tx(self, zh: str, en: str) -> str:
         return en if self.language == "en" else zh
 
     def show(self, page: str) -> None:
+        if hasattr(self, "preset_combo"):
+            self.preset_combo.close()
         if hasattr(self.winfo_toplevel(), "feedstock_calendars"):
             self.winfo_toplevel().feedstock_calendars.close()
         self.current_page = page
@@ -154,7 +207,7 @@ class Dashboard(ttk.Frame):
             frame.pack_forget()
         self.pages[page].pack(fill="both", expand=True)
         for key, button in self.nav_buttons.items():
-            button.configure(background=PRIMARY if key == page else NAVY)
+            button.configure(background=theme.PRIMARY if key == page else theme.NAVY)
         if page == "search":
             self.search_entry.focus_set()
         elif page == "compare":
@@ -165,7 +218,7 @@ class Dashboard(ttk.Frame):
     def _nav_hover(self, page: str, entered: bool) -> None:
         if page == self.current_page:
             return
-        self.nav_buttons[page].configure(background=NAVY_ELEVATED if entered else NAVY)
+        self.nav_buttons[page].configure(background=theme.NAVY_ELEVATED if entered else theme.NAVY)
 
     def _market_page(self):
         page = self.pages["market"]
@@ -183,16 +236,14 @@ class Dashboard(ttk.Frame):
     def _search_page(self):
         page = self.pages["search"]
         title = ttk.Frame(page)
-        title.pack(fill="x", pady=(0, 8))
+        title.pack(fill="x", pady=(0, 6))
         ttk.Label(title, text=self.tx("商品查詢", "Find commodities"), style="PageTitle.TLabel").pack(side="left")
         self.search = tk.StringVar()
-        self.search_entry = ttk.Entry(page, textvariable=self.search)
-        self.search_entry.pack(fill="x", ipady=6)
-        ttk.Label(page, text=self.tx("搜尋中英文商品、別名、品項或來源 · 點選星星收藏", "Search names, aliases, items or sources · Click a star to save"),
-                  style="Muted.TLabel").pack(anchor="w", pady=(4, 12))
+        self.search_entry = ttk.Entry(title, textvariable=self.search)
+        self.search_entry.pack(side="left", fill="x", expand=True, padx=(14, 0), ipady=4)
         self.search.trace_add("write", self._debounce)
         filters = ttk.Frame(page)
-        filters.pack(fill="x", pady=(0, 12))
+        filters.pack(fill="x", pady=(0, 6))
         self.filters = {}
         self.filter_values = {}
         for key, zh, en in (("industry", "產業", "Industry"), ("region", "地區", "Region"),
@@ -218,10 +269,25 @@ class Dashboard(ttk.Frame):
         split.pack(fill="both", expand=True)
         table_frame = ttk.Frame(split, width=664)
         table_frame.pack_propagate(False)
-        detail = ttk.Frame(split, style="Card.TFrame", padding=14, width=574)
-        detail.pack_propagate(False)
+        detail_shell = ttk.Frame(split, style="Card.TFrame", width=574)
+        detail_shell.pack_propagate(False)
+        self.detail_scroll = tk.Canvas(
+            detail_shell, background=theme.WHITE, borderwidth=0, highlightthickness=0)
+        self.price_scrolls.append(self.detail_scroll)
+        detail_bar = ttk.Scrollbar(detail_shell, command=self.detail_scroll.yview)
+        self.detail_scroll.configure(yscrollcommand=detail_bar.set)
+        detail_bar.pack(side="right", fill="y")
+        self.detail_scroll.pack(side="left", fill="both", expand=True)
+        detail = ttk.Frame(self.detail_scroll, style="Card.TFrame", padding=14)
+        detail_window = self.detail_scroll.create_window(0, 0, anchor="nw", window=detail)
+        detail.bind("<Configure>", lambda _event:
+                    self.detail_scroll.configure(scrollregion=self.detail_scroll.bbox("all")))
+        self.detail_scroll.bind("<Configure>", lambda event:
+                                self.detail_scroll.itemconfigure(detail_window, width=event.width))
+        for event in ("<MouseWheel>", "<Button-4>", "<Button-5>"):
+            self.detail_scroll.bind_all(event, self._scroll_price_panel, add="+")
         split.add(table_frame, weight=0)
-        split.add(detail, weight=1)
+        split.add(detail_shell, weight=1)
         cols = (("name", "商品\n品項", "Commodity\nItem", 180),
                 ("price", "價格", "Price", 110), ("unit", "單位", "Unit", 100),
                 ("date", "報價日期", "Quote date", 105), ("change", "漲跌", "Change", 90),
@@ -244,23 +310,68 @@ class Dashboard(ttk.Frame):
         self.table.pack(fill="both", expand=True)
         self.search_ybar = ybar
         split.bind("<Configure>", self._initial_search_width)
-        self.table.tag_configure("even", background=WHITE)
-        self.table.tag_configure("odd", background="#F3F7F8")
-        self.table.tag_configure("up", foreground=DANGER)
-        self.table.tag_configure("down", foreground=TEAL)
+        self.table.tag_configure("even", background=theme.WHITE)
+        self.table.tag_configure("odd", background=theme.ROW_ALT)
+        self.table.tag_configure("up", foreground=theme.DANGER)
+        self.table.tag_configure("down", foreground=theme.TEAL)
         self.table.bind("<<TreeviewSelect>>", self._select)
         self.table.bind("<Button-1>", self._star_clicked)
         self.table.bind("<space>", lambda _: self._favorite())
         self.detail_title = tk.StringVar(value=self.tx("選取商品查看走勢", "Select a commodity"))
-        ttk.Label(detail, textvariable=self.detail_title, style="Value.TLabel", wraplength=325).pack(anchor="w")
+        self.detail_title_label = ttk.Label(
+            detail, textvariable=self.detail_title, style="Value.TLabel", wraplength=325)
+        self.detail_title_label.pack(fill="x", anchor="w")
+        self.detail_title_label.bind("<Configure>", lambda event:
+                                     self.detail_title_label.configure(wraplength=max(80, event.width)))
         self.detail_price = tk.StringVar(value="—")
-        ttk.Label(detail, textvariable=self.detail_price, style="Value.TLabel").pack(anchor="w", pady=10)
-        buttons = ttk.Frame(detail, style="Card.TFrame")
-        buttons.pack(fill="x")
-        ttk.Button(buttons, text=self.tx("收藏／取消", "Toggle favorite"), command=self._favorite).pack(side="left")
-        ttk.Button(buttons, text=self.tx("加入比較", "Compare"), command=self._add_compare).pack(side="right")
+        price_row = ttk.Frame(detail, style="Card.TFrame")
+        price_row.pack(fill="x", pady=(6, 2))
+        price_row.columnconfigure(0, weight=1)
+        price_group = ttk.Frame(price_row, style="Card.TFrame")
+        price_group.grid(row=0, column=0, sticky="w")
+        self.detail_price_label = ttk.Label(
+            price_group, textvariable=self.detail_price, style="Value.TLabel", wraplength=280)
+        self.detail_price_label.grid(row=0, column=0, sticky="w")
+        self.detail_price_switch = IconButton(
+            price_group, kind="price_swap", command=self._toggle_detail_price,
+            color=theme.TEAL, size=20, text=self.tx("切換價格幣別", "Switch price currency"), state="disabled")
+        self.detail_price_switch.grid(row=0, column=1, sticky="w", padx=(4, 0))
+        self.detail_compare_button = ttk.Button(
+            price_row, text=self.tx("加入比較", "Compare"), width=8, command=self._add_compare)
+        self.detail_compare_button.grid(row=0, column=1, sticky="e", padx=(8, 0))
+        price_row.bind("<Configure>", lambda event: self.detail_price_label.configure(
+            wraplength=max(80, event.width - self.detail_price_switch.winfo_reqwidth()
+                           - self.detail_compare_button.winfo_reqwidth() - 16)))
+        self.detail_identifiers = tk.StringVar()
+        self.detail_identifiers_label = ttk.Frame(detail, style="Card.TFrame")
+        self.detail_identifiers_label.pack(fill="x", anchor="w", pady=(8, 4))
+        self.detail_identifiers_label.columnconfigure(1, weight=1)
+        self.detail_identifier_values = {}
+        self.detail_identifier_labels = {}
+        self.detail_hs_font = theme.bold_font(self, ttk.Style(self).lookup("Card.TLabel", "font"))
+        headings = []
+        for row, (field, heading) in enumerate((("hs8", "HS CODE:"), ("cas", "CAS:"), ("un", "UN:"))):
+            label = ttk.Label(self.detail_identifiers_label, text=heading, style="Card.TLabel")
+            label.grid(row=row, column=0, sticky="nw", pady=1)
+            headings.append(label)
+            value = tk.StringVar()
+            label = ttk.Label(
+                self.detail_identifiers_label, textvariable=value, style="Card.TLabel",
+                justify="left", wraplength=250)
+            if field == "hs8":
+                label.configure(font=self.detail_hs_font)
+            label.grid(row=row, column=1, sticky="ew", padx=(6, 0), pady=1)
+            self.detail_identifier_values[field] = value
+            self.detail_identifier_labels[field] = label
+
+        def resize_identifiers(event):
+            width = max(80, event.width - max(label.winfo_reqwidth() for label in headings) - 6)
+            for label in self.detail_identifier_labels.values():
+                label.configure(wraplength=width)
+
+        self.detail_identifiers_label.bind("<Configure>", resize_identifiers)
         tabs = ttk.Frame(detail, style="Card.TFrame")
-        tabs.pack(fill="x", pady=(12, 0))
+        tabs.pack(fill="x", pady=(6, 0))
         self.detail_tab_buttons = {}
         for col, (key, zh, en) in enumerate((("trend", "價格走勢", "Trend"),
                                             ("source", "報價與來源", "Quote & source"))):
@@ -283,7 +394,7 @@ class Dashboard(ttk.Frame):
         self.detail_start = tk.StringVar()
         self.detail_end = tk.StringVar()
         period_row = ttk.Frame(trend, style="Card.TFrame")
-        period_row.pack(fill="x", pady=(12, 2))
+        period_row.pack(fill="x", pady=(6, 2))
         for period in ("30", "90", "365"):
             ttk.Radiobutton(period_row, text=period + self.tx(" 日", " days"), value=period,
                             variable=self.detail_period, command=self._detail_period_changed,
@@ -296,9 +407,9 @@ class Dashboard(ttk.Frame):
             custom.columnconfigure(col, weight=1, uniform="detail-dates")
             group = ttk.Frame(custom, style="Card.TFrame")
             group.grid(row=0, column=col, sticky="ew", padx=(0, 6 if col == 0 else 0))
-            ttk.Label(group, text=self.tx(zh, en), style="Card.TLabel").pack(anchor="w")
+            ttk.Label(group, text=self.tx(zh, en), style="Card.TLabel").pack(side="left", padx=(0, 5))
             picker = DateEntry(group, var, self.tx, self._select, style="Card.TFrame", auto_apply=True)
-            picker.pack(fill="x", pady=2)
+            picker.pack(side="left", fill="x", expand=True, pady=2)
             self.detail_dates.append(picker)
         self.detail_plot = ttk.Frame(trend, style="Card.TFrame", height=210)
         self.detail_plot.pack(fill="both", expand=True, pady=5)
@@ -306,6 +417,25 @@ class Dashboard(ttk.Frame):
         self.detail_info = tk.StringVar()
         ttk.Label(provenance, textvariable=self.detail_info, style="Card.TLabel", wraplength=310,
                   justify="left").pack(anchor="w", pady=8)
+        self.detail_identifier_note = tk.StringVar()
+        ttk.Label(provenance, textvariable=self.detail_identifier_note, style="Card.TLabel",
+                  wraplength=310, justify="left").pack(anchor="w", pady=(0, 8))
+
+    def _scroll_price_panel(self, event):
+        widget = str(event.widget)
+        for panel in self.price_scrolls:
+            canvas = str(panel)
+            if widget != canvas and not widget.startswith(canvas + "."):
+                continue
+            delta = getattr(event, "delta", 0)
+            if delta:
+                steps = -int(delta / 120) if abs(delta) >= 120 else (-1 if delta > 0 else 1)
+            else:
+                steps = -1 if getattr(event, "num", 0) == 4 else 1 if getattr(event, "num", 0) == 5 else 0
+            if steps:
+                panel.yview_scroll(steps * 3, "units")
+                return "break"
+        return None
 
     def _comparison_page(self):
         page = self.pages["compare"]
@@ -317,11 +447,28 @@ class Dashboard(ttk.Frame):
         split = ttk.Panedwindow(page, orient="horizontal")
         split.pack(fill="both", expand=True)
         self.compare_picker = ComparisonPicker(split, self.tx, self.language, self._toggle_compare)
-        self.compare_picker.configure(width=340)
+        # Keep the date/mode row usable when scaled navigation labels need more room.
+        sidebar_extra = max(0, self.nav.winfo_reqwidth() - 185)
+        picker_width = max(270, 340 - sidebar_extra) if self.owner.root.winfo_screenwidth() <= 1440 else 340
+        self.compare_picker.configure(width=picker_width)
         self.compare_picker.pack_propagate(False)
         split.add(self.compare_picker, weight=1)
-        body = ttk.Frame(split, width=760)
-        split.add(body, weight=3)
+        compare_shell = ttk.Frame(split, width=760)
+        compare_shell.pack_propagate(False)
+        self.compare_scroll = tk.Canvas(
+            compare_shell, background=theme.PAPER, borderwidth=0, highlightthickness=0)
+        self.price_scrolls.append(self.compare_scroll)
+        compare_bar = ttk.Scrollbar(compare_shell, command=self.compare_scroll.yview)
+        self.compare_scroll.configure(yscrollcommand=compare_bar.set)
+        compare_bar.pack(side="right", fill="y")
+        self.compare_scroll.pack(side="left", fill="both", expand=True)
+        body = ttk.Frame(self.compare_scroll)
+        body_window = self.compare_scroll.create_window(0, 0, anchor="nw", window=body)
+        body.bind("<Configure>", lambda _event:
+                  self.compare_scroll.configure(scrollregion=self.compare_scroll.bbox("all")))
+        self.compare_scroll.bind("<Configure>", lambda event:
+                                 self.compare_scroll.itemconfigure(body_window, width=event.width))
+        split.add(compare_shell, weight=3)
         controls = ttk.Frame(body, style="Panel.TFrame", padding=(12, 8))
         controls.pack(fill="x", pady=(0, 8))
         row = ttk.Frame(controls, style="Panel.TFrame")
@@ -337,32 +484,47 @@ class Dashboard(ttk.Frame):
         dates.pack(fill="x", pady=(4, 6))
         self.comparison_dates = []
         for var, zh, en in ((self.start, "開始", "From"), (self.end, "結束", "To")):
-            ttk.Label(dates, text=self.tx(zh, en), style="Panel.TLabel").pack(side="left", padx=(0, 5))
+            ttk.Label(dates, text=self.tx(zh, en), style="Panel.TLabel").pack(side="left", padx=(0, 4))
             picker = DateEntry(dates, var, self.tx, self._comparison_dates_changed, style="Panel.TFrame", auto_apply=True)
-            picker.pack(side="left", padx=(0, 10))
+            picker.pack(side="left", padx=(0, 8))
             self.comparison_dates.append(picker)
         self.preferred_comparison_mode = "absolute"
         self.mode = tk.StringVar(value="absolute")
-        ttk.Radiobutton(row, text=self.tx("起點＝100", "Start = 100"), value="indexed", variable=self.mode,
-                        command=self._comparison_mode_changed, style="Panel.TRadiobutton").pack(side="right", padx=8)
-        ttk.Radiobutton(row, text=self.tx("原價走勢", "Native prices"), value="absolute", variable=self.mode,
-                        command=self._comparison_mode_changed, style="Panel.TRadiobutton").pack(side="right")
+        self.comparison_date_row = dates
+        modes = ttk.Frame(dates, style="Panel.TFrame")
+        modes.pack(side="left", padx=(pixels(self, 16), 0))
+        self.comparison_modes = modes
+        self.comparison_price_mode = ttk.Radiobutton(
+            modes, text=self.tx("原價走勢", "Native prices"), value="absolute", variable=self.mode,
+            command=self._comparison_mode_changed, style="Comparison.TRadiobutton")
+        self.comparison_price_mode.pack(side="left")
+        self.compare_currency_switch = IconButton(
+            modes, kind="price_swap", command=self._toggle_comparison_currency, color=theme.TEAL,
+            size=20, text=self.tx("切換價格幣別", "Switch price currency"), state="disabled")
+        self.compare_currency_switch.pack(side="left", padx=(4, 4))
+        self.comparison_index_mode = ttk.Radiobutton(modes, text=self.tx("起點＝100", "Start = 100"), value="indexed", variable=self.mode,
+                        command=self._comparison_mode_changed, style="Comparison.TRadiobutton")
+        self.comparison_index_mode.pack(side="left")
+        dates.bind("<Configure>", self._layout_comparison_modes, add="+")
         actions = ttk.Frame(controls, style="Panel.TFrame")
         actions.pack(fill="x")
-        ttk.Button(actions, text=self.tx("儲存組合", "Save group"), command=self._save_comparison).pack(side="left", padx=(0, 6))
-        ttk.Button(actions, text=self.tx("清空選取", "Clear selection"), command=self._clear_compare).pack(side="left")
         self.preset = tk.StringVar()
-        self.preset_combo = ttk.Combobox(actions, textvariable=self.preset, state="readonly",
-                                         values=[p.name for p in self.prefs.comparisons], width=18)
-        self.preset_combo.pack(side="right")
-        self.preset_combo.bind("<<ComboboxSelected>>", self._load_comparison)
-        ttk.Label(actions, text=self.tx("已儲存：", "Saved: "), style="Panel.TLabel").pack(side="right")
+        self.preset_combo = PresetPicker(
+            actions, variable=self.preset, values=[p.name for p in self.prefs.comparisons],
+            command=self._load_comparison, remove=self._delete_preset, tx=self.tx, width=18)
+        self.preset_combo.pack(side="left")
+        self.save_comparison_button = ttk.Button(
+            actions, text=self.tx("儲存組合", "Save group"), command=self._save_comparison)
+        self.save_comparison_button.pack(side="left", padx=(8, 0))
+        self.clear_comparison_button = ttk.Button(
+            actions, text=self.tx("清空選取", "Clear selection"), command=self._clear_compare)
+        self.clear_comparison_button.pack(side="right")
         self.compare_details = ttk.Treeview(body, columns=("name", "market", "count", "base", "unit", "remove"),
                                             show="headings", height=4, selectmode="browse", style="Compact.Treeview")
         for key, zh, en, width in (("name", "已選商品", "Commodity", 230),
                                   ("market", "地區／類型", "Market / type", 145),
                                   ("count", "筆數", "Count", 55), ("base", "起點日期／狀態", "Base / status", 140),
-                                  ("unit", "原始單位", "Native unit", 95), ("remove", "移除", "Remove", 60)):
+                                  ("unit", "單位", "Unit", 95), ("remove", "移除", "Remove", 60)):
             self.compare_details.heading(key, text=self.tx(zh, en))
             self.compare_details.column(key, width=width, minwidth=100 if key == "name" else width, stretch=key == "name")
         self.compare_details.pack(fill="x", pady=(0, 8))
@@ -373,21 +535,26 @@ class Dashboard(ttk.Frame):
         self.compare_details.bind("<<TreeviewSelect>>", self._position_remove_buttons, add="+")
         self.compare_details.bind("<Motion>", self._compare_preview)
         self.compare_details.bind("<Leave>", lambda _: self.compare_info.set(getattr(self, "compare_note", "")))
-        self.compare_details.tag_configure("unavailable", foreground=DANGER)
+        self.compare_details.tag_configure("unavailable", foreground=theme.DANGER)
         self.compare_info = tk.StringVar()
-        ttk.Label(body, textvariable=self.compare_info, wraplength=730, style="Muted.TLabel").pack(anchor="w")
+        self.compare_info_label = ttk.Label(
+            body, textvariable=self.compare_info, wraplength=730, style="Muted.TLabel")
+        self.compare_info_label.pack(fill="x", anchor="w")
+        self.compare_info_label.bind("<Configure>", lambda event:
+                                     self.compare_info_label.configure(wraplength=max(80, event.width)))
         self.compare_card = ttk.Frame(body, style="Chart.TFrame", padding=(14, 10, 14, 14))
         self.compare_card.pack(fill="both", expand=True, pady=(12, 0))
         chart_header = ttk.Frame(self.compare_card, style="Chart.TFrame")
         chart_header.pack(fill="x", pady=(0, 8))
         ttk.Label(chart_header, text=self.tx("價格走勢", "Price trend"),
                   style="ChartTitle.TLabel").pack(side="left")
-        self.zoom_button = IconButton(chart_header, kind="magnify", size=24, color=PRIMARY,
+        self.zoom_button = IconButton(chart_header, kind="magnify", size=24, color=theme.PRIMARY,
                                       text=self.tx("放大圖表", "Expand chart"),
                                       command=self._zoom_comparison, state="disabled")
         self.zoom_icon = self.zoom_button.normal_image
         self.zoom_button.pack(side="right")
-        self.compare_plot = ttk.Frame(self.compare_card, style="Card.TFrame")
+        self.compare_plot = ttk.Frame(self.compare_card, style="Card.TFrame", height=300)
+        self.compare_plot.pack_propagate(False)
         self.compare_plot.pack(fill="both", expand=True)
         self._comparison_empty()
 
@@ -430,7 +597,7 @@ class Dashboard(ttk.Frame):
         self.source_pause_button, self.source_cancel_button = self.owner.job_controls(actions)
         progress_row = ttk.Frame(page)
         progress_row.pack(fill="x", pady=(0, 10))
-        ttk.Label(progress_row, textvariable=self.owner.status_text, font=("Arial", 11, "bold")).pack(side="left")
+        ttk.Label(progress_row, textvariable=self.owner.status_text, font=theme.font(self, "Arial", 11, "bold")).pack(side="left")
         self.source_progress = ProgressView(progress_row, self.owner.progress_value, self.owner.elapsed_text)
         self.source_progress.pack(side="right", padx=(20, 0))
         self.source_note = tk.StringVar()
@@ -457,7 +624,9 @@ class Dashboard(ttk.Frame):
                 conn.execute("BEGIN")
                 data = market.MarketData(conn)
                 quotes = data.quotes()
-                return quotes, data.snapshot_id, data.source_health, data.history_bounds(), data.period_averages(quotes)
+                quote_fx = {q.series.key: (q.latest, *data.fx(q.latest)) for q in quotes if q.latest}
+                return (quotes, data.snapshot_id, data.source_health, data.history_bounds(),
+                        data.period_averages(quotes), quote_fx)
         self._work("quotes", generation, work)
 
     def _work(self, kind, generation, operation):
@@ -486,7 +655,7 @@ class Dashboard(ttk.Frame):
                     self._empty_plot(container, message)
                 continue
             if kind == "quotes":
-                self.quotes, self.snapshot_id, self.source_health, self.history_limits, averages = value
+                self.quotes, self.snapshot_id, self.source_health, self.history_limits, averages, self.quote_fx = value
                 self.by_key = {q.series.key: q for q in self.quotes}
                 self._fill_filters()
                 self._filter()
@@ -510,7 +679,7 @@ class Dashboard(ttk.Frame):
         width = sum(self.table.column(key, "width") for key in ("#0", "name", "price", "unit", "date", "change"))
         # Keep both date fields visible on small screens; the table can scroll.
         dates_width = self.detail_dates[0].master.master.winfo_reqwidth()
-        available = max(200, self.search_split.winfo_width() - dates_width - 48)
+        available = max(200, self.search_split.winfo_width() - dates_width - 72)
         self.search_split.sashpos(0, min(width + self.search_ybar.winfo_reqwidth() + 4, available))
         self._search_width_set = True
 
@@ -594,7 +763,11 @@ class Dashboard(ttk.Frame):
     def _detail_tab(self, key):
         for name, button in self.detail_tab_buttons.items():
             button.configure(style="DetailTabActive.TButton" if name == key else "DetailTab.TButton")
-        self.detail_pages[key].tkraise()
+        for name, page in self.detail_pages.items():
+            if name == key:
+                page.grid(row=0, column=0, sticky="nsew")
+            else:
+                page.grid_remove()
 
     def _date_bounds(self, keys):
         limits = [self.history_limits[k] for k in keys if k in self.history_limits]
@@ -652,22 +825,38 @@ class Dashboard(ttk.Frame):
             self._select()
 
     def _select(self, *_):
+        self.detail_payload = None
+        self.detail_canvas = None
         q = self._current()
         if not q:
             self.detail_key = None
             self.detail_generation += 1
             self._sync_dates([], self.detail_dates, self.detail_start, self.detail_end, self.detail_period.get())
             self.detail_title.set(self.tx("選取商品查看走勢", "Select a commodity"))
-            self.detail_price.set("—")
+            self.detail_native_point = None
+            self.detail_converted_price = None
+            self.detail_display_usd = False
+            self._render_detail_price()
+            self.detail_identifiers.set("")
+            for value in self.detail_identifier_values.values():
+                value.set("")
+            self.detail_identifier_note.set("")
             self.detail_info.set("")
             self._empty_plot(self.detail_plot, self.detail_title.get())
             return
         p = q.latest
+        if self.detail_key != q.series.key:
+            self.detail_scroll.yview_moveto(0)
         bounds = self._sync_dates([q.series.key], self.detail_dates, self.detail_start, self.detail_end,
                                   self.detail_period.get(), reset=self.detail_key != q.series.key)
-        self.detail_key = q.series.key
+        self._set_detail_price_context(q.series.key, p)
         self.detail_title.set(self._quote_name(q))
-        self.detail_price.set(f"{number(p.value)}  {display_unit(p.unit)}" if p else "—")
+        identifiers = product_identifiers.for_series(q.series)
+        self.detail_identifiers.set(identifiers.caption(self.language, compact=True))
+        for field, value in self.detail_identifier_values.items():
+            value.set(identifiers.text(field) or "—")
+        self.detail_identifier_note.set(
+            identifiers.caption(self.language) + "\n\n" + identifiers.description(self.language))
         basis = market.trade_basis(p, q.series) if p else q.series.basis
         if self.language == "en" and any("\u4e00" <= c <= "\u9fff" for c in basis):
             terms = " / ".join(t for t in ("EXW", "FOB", "CFR", "CIF", "DAP") if t in basis)
@@ -680,6 +869,11 @@ class Dashboard(ttk.Frame):
                       self.tx("來源：", "Source: ") + market.label(market.SOURCE_NAMES, q.source, self.language)]
             if p.confirmed_on:
                 lines += [self.tx(f"不調價公告確認：{p.confirmed_on}", f"Unchanged-price confirmation: {p.confirmed_on}")]
+        cached = self.quote_fx.get(q.series.key)
+        if p and cached and cached[0] == p and cached[1] is not None:
+            lines.append(f"USD: {number(cached[1])} {usd_unit(p.unit)}")
+            if rate := fx_label(cached[2], self.tx):
+                lines.append(rate)
         self.detail_info.set("\n".join(lines))
         self.detail_generation += 1
         generation = self.detail_generation
@@ -699,12 +893,42 @@ class Dashboard(ttk.Frame):
             with closing(db.connect(readonly=True)) as conn:
                 conn.execute("BEGIN")
                 data = market.MarketData(conn)
-                points = data.history(q.series.key, start, end)
+                native = market.compare(data, [q.series.key], start, end)
+                usd = market.compare(data, [q.series.key], start, end, currency="USD")
                 converted, fx = data.fx(p) if p else (None, "")
-                return (market.Comparison("absolute", {q.series.key: [(p, p.value) for p in points]}, None),
-                        fx, converted, p.unit if p else "")
+                return native, fx, converted, p.unit if p else "", usd
         if not self.owner.smoke:
             self._work("detail", generation, work)
+
+    def _set_detail_price_context(self, key, point):
+        if self.detail_key != key or self.detail_native_point != point:
+            self.detail_display_usd = False
+            self.detail_converted_price = None
+        self.detail_key = key
+        self.detail_native_point = point
+        cached = self.quote_fx.get(key)
+        if cached and cached[0] == point:
+            self.detail_converted_price = cached[1]
+        self._render_detail_price()
+
+    def _render_detail_price(self):
+        p = self.detail_native_point
+        can_convert = bool(p and (p.currency != "USD" or p.unit.startswith("UScent/"))
+                           and self.detail_converted_price is not None)
+        self.detail_price_switch.configure(state="normal" if can_convert else "disabled")
+        if not can_convert:
+            self.detail_display_usd = False
+        value = self.detail_converted_price if self.detail_display_usd else p.value if p else None
+        unit = usd_unit(p.unit) if self.detail_display_usd else display_unit(p.unit) if p else ""
+        self.detail_price.set(f"{number(value)}  {unit}" if p else "—")
+
+    def _toggle_detail_price(self):
+        if str(self.detail_price_switch.cget("state")) == "disabled":
+            return
+        self.detail_display_usd = not self.detail_display_usd
+        self._render_detail_price()
+        if self.detail_payload is not None:
+            self._plot(self.detail_payload, detail=True)
 
     def _star_clicked(self, event):
         key = self.table.identify_row(event.y)
@@ -775,7 +999,7 @@ class Dashboard(ttk.Frame):
                 button.place_forget()
                 continue
             x, y, width, height = bounds
-            button.set_background(SELECTION if key in self.compare_details.selection() else WHITE)
+            button.set_background(theme.SELECTION if key in self.compare_details.selection() else theme.WHITE)
             button.place(x=x + 2, y=y + 2, width=width - 4, height=height - 4)
 
     def _compare_preview(self, event):
@@ -790,6 +1014,8 @@ class Dashboard(ttk.Frame):
                   wraplength=480).pack(expand=True, padx=18, pady=16)
 
     def _comparison_empty(self):
+        self.compare_display_usd = False
+        self._render_comparison_currency()
         self.mode.set(self.preferred_comparison_mode)
         self.compare_info.set(self.tx("在左側點選商品即可開始，選取清單可逐項移除。",
                                       "Click commodities on the left to begin. Remove individual items from the selection."))
@@ -823,9 +1049,36 @@ class Dashboard(ttk.Frame):
         self.preferred_comparison_mode = self.mode.get()
         self._draw_comparison()
 
+    def _render_comparison_currency(self):
+        payload = self.compare_payload
+        usd = payload[4] if payload and len(payload) > 4 else None
+        convertible = bool(usd and any(
+            p.currency != "USD" or p.unit.startswith("UScent/")
+            for values in usd.series.values() for p, _ in values))
+        self.compare_currency_switch.configure(
+            state="normal" if convertible or self.compare_display_usd else "disabled")
+        self.comparison_price_mode.configure(
+            text=self.tx("美金走勢", "USD prices") if self.compare_display_usd else
+            self.tx("原價走勢", "Native prices"))
+
+    def _toggle_comparison_currency(self):
+        if str(self.compare_currency_switch.cget("state")) == "disabled":
+            return
+        self.compare_display_usd = not self.compare_display_usd
+        self._render_comparison_currency()
+        if self.compare_payload is not None:
+            self._plot(self.compare_payload, detail=False)
+
+    def _displayed_comparison(self, payload, *, detail):
+        usd = self.detail_display_usd if detail else self.compare_display_usd
+        return payload[4] if usd and len(payload) > 4 else payload[0]
+
     def _draw_comparison(self):
         self.compare_generation += 1
+        self.compare_payload = None
+        self.chart_canvas = None
         self.zoom_button.configure(state="disabled")
+        self.compare_currency_switch.configure(state="disabled")
         self.compare_picker.update_quotes(self.quotes, self.selected, self.prefs.favorites)
         self._comparison_rows()
         bounds = self._sync_dates(self.selected, self.comparison_dates, self.start, self.end, self.period.get(),
@@ -856,7 +1109,10 @@ class Dashboard(ttk.Frame):
         def work():
             with closing(db.connect(readonly=True)) as conn:
                 conn.execute("BEGIN")
-                return market.compare(market.MarketData(conn), keys, start, end, mode), "", None
+                data = market.MarketData(conn)
+                native = market.compare(data, keys, start, end, mode)
+                usd = market.compare(data, keys, start, end, mode, currency="USD")
+                return native, "", None, "", usd
         if not self.owner.smoke:
             self._work("compare", self.compare_generation, work)
 
@@ -865,7 +1121,8 @@ class Dashboard(ttk.Frame):
                    "unknown_series": self.tx("來源已移除", "Series unavailable"),
                    "basis_changed": self.tx("報價口徑改變", "Basis changed"),
                    "invalid_period": self.tx("期間無效", "Invalid dates"),
-                   "zero_base": self.tx("起點價格為零", "Zero base price")}
+                   "zero_base": self.tx("起點價格為零", "Zero base price"),
+                   "missing_fx": self.tx("無對應歷史匯率", "No historical exchange rate")}
         self.compare_details.delete(*self.compare_details.get_children())
         for i, key in enumerate(self.selected):
             q = self.by_key.get(key)
@@ -875,13 +1132,16 @@ class Dashboard(ttk.Frame):
             if result and points and not base:
                 base = points[0][0].day
             tag = f"line{i}"
-            self.compare_details.tag_configure(tag, foreground=COLORS[i])
+            self.compare_details.tag_configure(tag, foreground=theme.CHART_COLORS[i])
             self.compare_details.insert("", "end", iid=key, values=(
                 f"{i + 1}. " + (self._quote_name(q) if q else key),
                 (market.label(market.REGIONS, q.series.region, self.language) + " / " +
                  market.label(market.QUOTE_TYPES, q.series.quote_type, self.language)) if q else "—",
                 len(points) if result else "…",
-                status or base, display_unit(q.latest.unit) if q and q.latest else "—", ""),
+                status or base,
+                display_unit(result.unit(key)) if result and points else
+                display_unit(usd_unit(q.latest.unit) if self.compare_display_usd else q.latest.unit)
+                if q and q.latest else "—", ""),
                 tags=("unavailable" if status and result else tag,))
         self._refresh_remove_buttons()
 
@@ -890,9 +1150,20 @@ class Dashboard(ttk.Frame):
         from matplotlib.dates import AutoDateLocator, ConciseDateFormatter, date2num
         from matplotlib.figure import Figure
 
-        result, fx, converted = payload[:3]
+        native, fx, converted = payload[:3]
+        if detail and target is None:
+            self.detail_payload = payload
+            self.detail_canvas = None
+            self.detail_converted_price = converted
+            self._render_detail_price()
+        elif not detail and target is None:
+            self.compare_payload = payload
+            self.chart_canvas = None
+            self.zoom_button.configure(state="disabled")
+            self._render_comparison_currency()
+        result = self._displayed_comparison(payload, detail=detail)
         native_unit = payload[3] if len(payload) > 3 else next(
-            (p.unit for pp in result.series.values() for p, _ in pp), "")
+            (p.unit for pp in native.series.values() for p, _ in pp), "")
         container = target if target is not None else self.detail_plot if detail else self.compare_plot
         if not detail and target is None:
             self._comparison_rows(result)
@@ -902,6 +1173,9 @@ class Dashboard(ttk.Frame):
         if not any(result.series.values()):
             message = self.tx("所選期間沒有可繪製的同口徑報價。\n請延長期間，或移除清單中無資料的商品。",
                               "No comparable quotes to plot in this period.\nExtend the period or remove unavailable commodities.")
+            if result.missing_fx:
+                message = self.tx("所選期間缺少對應歷史匯率，無法繪製美金走勢。",
+                                  "Historical exchange rates are unavailable for USD prices in this period.")
             self._empty_plot(container, message)
             if not detail:
                 self.compare_info.set(message)
@@ -911,12 +1185,12 @@ class Dashboard(ttk.Frame):
             return
         for child in container.winfo_children():
             child.destroy()
-        fig = Figure(figsize=(4, 2.6) if detail else (9, 4.5), dpi=100, facecolor=WHITE,
+        fig = Figure(figsize=(4, 2.6) if detail else (9, 4.5), dpi=100, facecolor=theme.WHITE,
                      layout="constrained")
-        ax = fig.add_subplot()
+        ax = fig.add_subplot(facecolor=theme.WHITE)
         ax.spines[["top", "right"]].set_visible(False)
-        ax.spines[["left", "bottom"]].set_color("#DCE5E9")
-        ax.grid(axis="y", color="#EAF0F3")
+        ax.spines[["left", "bottom"]].set_color(theme.SPINE)
+        ax.grid(axis="y", color=theme.GRID)
         hover = []
         for i, (key, values) in enumerate(result.series.items()):
             if not values:
@@ -927,27 +1201,34 @@ class Dashboard(ttk.Frame):
             index = self.selected.index(key) if not detail and key in self.selected else i
             q = self.by_key.get(key)
             name = series_label(q, "en") if q else key
-            ax.plot(x, y, color=COLORS[index], linewidth=1.8, label=f"{index + 1}. {name}",
+            ax.plot(x, y, color=theme.CHART_COLORS[index], linewidth=1.8, label=f"{index + 1}. {name}",
                     marker="o" if len(x) < 25 else None, markersize=4)
-            for d, v, (p, _) in zip(x, y, values, strict=True):
-                hover.append((date2num(d), v, p.day, f"{number(p.value)} {display_unit(p.unit)}".strip()))
+            for j, (d, v, (p, _)) in enumerate(zip(x, y, values, strict=True)):
+                unit = display_unit(result.unit(key))
+                price = result.quote_price(key, j)
+                hover.append((date2num(d), v, p.day, f"{number(price)} {unit}".strip()))
         locator = AutoDateLocator(minticks=3, maxticks=5 if detail else 9)
         ax.xaxis.set_major_locator(locator)
         ax.xaxis.set_major_formatter(ConciseDateFormatter(locator))
-        ax.tick_params(labelsize=8 if detail else 10, colors=INK)
+        ax.tick_params(labelsize=8 if detail else 10, colors=theme.INK)
         ax.set_ylabel("Index (start = 100)" if result.mode == "indexed" else
-                      display_unit(next((p.unit for pp in result.series.values() for p, _ in pp), "Price")), fontsize=9)
+                      display_unit(next((result.unit(key) for key, pp in result.series.items() if pp), "Price")), fontsize=9, color=theme.INK)
         # The colored, numbered selection table is the legend and stays readable
         # even when several markets have identical commodity names.
         tooltip_width = max((len(line) for point in hover for line in point[2:]), default=0)
         annotation = ax.annotate("", xy=(0, 0), xytext=(10, 10), textcoords="offset points",
-                                 bbox={"boxstyle": "round,pad=0.4", "fc": WHITE, "ec": "#CADADB"},
-                                 fontsize=8, fontfamily="monospace", zorder=10)
+                                 bbox={"boxstyle": "round,pad=0.4", "fc": theme.WHITE, "ec": theme.TOOLTIP_BORDER},
+                                 fontsize=8, color=theme.INK, fontfamily="monospace", zorder=10)
         annotation.set_visible(False)
         # Hover text must not participate in constrained-layout measurements. A changing
         # text box would otherwise resize the axes while the pointer crosses data points.
         annotation.set_in_layout(False)
         canvas = FigureCanvasTkAgg(fig, master=container)
+        root = self._root()
+        if not hasattr(root, "feedstock_charts"):
+            root.feedstock_charts = weakref.WeakSet()
+        root.feedstock_charts.add(canvas)
+        theme.figure_fonts(canvas)
         canvas.draw()
         canvas.get_tk_widget().pack(fill="both", expand=True)
         hover_state = {"point": None, "position": None}
@@ -984,7 +1265,7 @@ class Dashboard(ttk.Frame):
             return canvas
         if detail:
             self.detail_canvas = canvas
-            if fx and converted is not None:
+            if fx and converted is not None and not self.quote_fx.get(self.detail_key):
                 details = [f"USD: {number(converted)} {usd_unit(native_unit)}"]
                 if rate := fx_label(fx, self.tx):
                     details.append(rate)
@@ -997,11 +1278,19 @@ class Dashboard(ttk.Frame):
             if result.mode == "indexed":
                 note += self.tx(" 每項首筆報價＝100，起點日期列於上表。", " Each first quote = 100; baseline dates are listed above.")
             else:
-                note += self.tx(" 原價同單位疊圖；不同規格或條件不計價差。", " Native prices share units; different specifications or terms have no spread.")
+                note += (self.tx(" 美金價格同單位疊圖；不同規格或條件不計價差。",
+                                 " USD prices share units; different specifications or terms have no spread.")
+                         if result.currency == "USD" else
+                         self.tx(" 原價同單位疊圖；不同規格或條件不計價差。",
+                                 " Native prices share units; different specifications or terms have no spread."))
             if result.native_fallback:
                 note = self.tx("單位或幣別不同，已自動改用起點＝100。 ", "Different units or currencies: switched to Start = 100. ") + note
             if any(len(pp) == 1 for pp in result.series.values()):
                 note += self.tx(" 單筆報價以圓點表示，可延長期間。", " A single quote appears as a dot; extend the period for more history.")
+            if result.missing_fx:
+                count = sum(result.missing_fx.values())
+                note += self.tx(f" {count} 筆缺少對應歷史匯率，未納入美金走勢。",
+                                f" {count} quotes without historical exchange rates are omitted from USD trends.")
             if result.spread:
                 note += self.tx(f"  價差（前者－後者）：{number(result.spread[1])} · {result.spread[0]}",
                                 f"  Spread (first − second): {number(result.spread[1])} · {result.spread[0]}")
@@ -1012,21 +1301,21 @@ class Dashboard(ttk.Frame):
     def _zoom_comparison(self):
         from matplotlib.backends.backend_tkagg import NavigationToolbar2Tk
 
-        if not hasattr(self, "compare_payload"):
+        if self.compare_payload is None:
             return None
         window = tk.Toplevel(self)
         window.title(self.tx("走勢比較圖表", "Trend comparison chart"))
-        window.configure(background=PAPER)
+        window.configure(background=theme.PAPER)
         window.geometry(f"{min(1150, window.winfo_screenwidth() - 80)}x{min(760, window.winfo_screenheight() - 100)}")
         window.minsize(720, 480)
         legend = ttk.Frame(window, padding=12)
         legend.pack(fill="x")
-        result = self.compare_payload[0]
+        result = self._displayed_comparison(self.compare_payload, detail=False)
         for i, key in enumerate(self.selected):
             if key in result.series:
                 q = self.by_key.get(key)
                 ttk.Label(legend, text=f"{i + 1}. " + (series_label(q, self.language) if q else key),
-                          foreground=COLORS[i], wraplength=1050).pack(anchor="w")
+                          foreground=theme.CHART_COLORS[i], wraplength=1050).pack(anchor="w")
         plot = ttk.Frame(window, style="Card.TFrame")
         plot.pack(fill="both", expand=True)
         canvas = self._plot(self.compare_payload, detail=False, target=plot)
@@ -1050,7 +1339,7 @@ class Dashboard(ttk.Frame):
                     self.canvas.draw_idle()
 
         toolbar = Toolbar(canvas, window, pack_toolbar=False)
-        toolbar.configure(background=SURFACE, borderwidth=0)
+        toolbar.configure(background=theme.SURFACE, borderwidth=0)
         translations = {"Home": self.tx("重設", "Reset"), "Pan": self.tx("移動", "Pan"),
                         "Zoom": self.tx("縮放", "Zoom"), "Save": self.tx("存圖", "Save image")}
         for child in toolbar.winfo_children():
@@ -1058,11 +1347,11 @@ class Dashboard(ttk.Frame):
             if "text" in options and child.cget("text") in translations:
                 child.configure(text=translations[child.cget("text")])
             if "background" in options:
-                child.configure(background=BUTTON)
+                child.configure(background=theme.BUTTON)
             if "activebackground" in options:
-                child.configure(activebackground=BUTTON_HOVER)
+                child.configure(activebackground=theme.BUTTON_HOVER)
             if "highlightbackground" in options:
-                child.configure(highlightbackground=BORDER)
+                child.configure(highlightbackground=theme.BORDER)
             if "relief" in options:
                 child.configure(relief="flat")
         toolbar.pack(side="bottom", fill="x")
@@ -1087,10 +1376,24 @@ class Dashboard(ttk.Frame):
                                             "" if rolling else self.start.get(), "" if rolling else self.end.get())
             comparisons = (*(p for p in self.prefs.comparisons if p.name != preset.name), preset)
             self._save_preferences(replace(self.prefs, comparisons=comparisons))
-            self.preset_combo.configure(values=[p.name for p in comparisons])
+            self.preset_combo.set_values([p.name for p in comparisons])
             self.preset.set(preset.name)
         except (ValueError, OSError) as exc:
             messagebox.showerror(self.owner.app_name, str(exc), parent=self)
+
+    def _delete_preset(self, name):
+        comparisons = tuple(p for p in self.prefs.comparisons if p.name != name)
+        if comparisons == self.prefs.comparisons:
+            return
+        try:
+            self._save_preferences(replace(self.prefs, comparisons=comparisons))
+        except (ValueError, OSError) as exc:
+            messagebox.showerror(self.owner.app_name, str(exc), parent=self)
+            return
+        if self.preset.get() == name:
+            self.preset.set("")
+        self.preset_combo.set_values([p.name for p in comparisons])
+        # Removing a saved name does not change the active selection or its chart.
 
     def _load_comparison(self, *_):
         preset = next((p for p in self.prefs.comparisons if p.name == self.preset.get()), None)
@@ -1127,13 +1430,13 @@ class Dashboard(ttk.Frame):
             enabled = market_settings.source_enabled(source, specs, set(keys), self.prefs)
             self.sources.insert("", "end", iid=source, values=(market.label(market.SOURCE_NAMES, source, self.language), len(group), last[:19] or "—",
                                                                health.get("failed", 0), ""))
-            frame = tk.Frame(self.sources, background=WHITE, borderwidth=0, highlightthickness=0)
+            frame = tk.Frame(self.sources, background=theme.WHITE, borderwidth=0, highlightthickness=0)
             variable = tk.BooleanVar(master=self, value=enabled)
             switch = Switch(frame, variable=variable, command=lambda key=source: self._toggle_source(key))
             switch.pack(side="left", padx=(8, 4))
             label = tk.Label(frame, text=self.tx("(需要金鑰)", "(API key required)")
                              if any(s.adapter_config.get("api_key_name") for s in group) else "",
-                             background=WHITE, foreground=NAVY, borderwidth=0, font=("Arial", 9))
+                             background=theme.WHITE, foreground=theme.INK, borderwidth=0, font=theme.font(self, "Arial", 9))
             label.pack(side="left")
             self.source_controls[source] = frame, variable, switch, label
         if selected and self.sources.exists(selected[0]):
@@ -1163,7 +1466,7 @@ class Dashboard(ttk.Frame):
                 frame.place_forget()
                 continue
             x, y, width, height = bounds
-            background = SELECTION if source in selected else WHITE
+            background = theme.SELECTION if source in selected else theme.WHITE
             frame.configure(background=background)
             label.configure(background=background)
             switch.set_background(background)
@@ -1234,14 +1537,15 @@ class Dashboard(ttk.Frame):
             raise RuntimeError("Widget verification requires smoke mode")
         self.update_idletasks()
         if (self.owner.settings_button is not self.settings_button
-                or self.settings_button.master is not self.sidebar_footer
-                or self.settings_button.winfo_y() >= self.local_data_label.winfo_y()):
-            raise ValueError("Settings must be in the sidebar above the local-data note")
+                or self.settings_button.master is not self.sidebar_footer):
+            raise ValueError("Settings must be in the sidebar")
+        if len(self.sidebar_footer.winfo_children()) != 1:
+            raise ValueError("The note below Settings must stay removed")
         if hasattr(self, "summary") or hasattr(self, "search_summary"):
             raise ValueError("Overview and search count subtitles must stay removed")
         if self.mode.get() != "absolute" or self.preferred_comparison_mode != "absolute":
             raise ValueError("Comparisons must initially use native prices")
-        if any(isinstance(child, ttk.Button) for child in self.search_entry.master.winfo_children()[0].winfo_children()):
+        if any(isinstance(child, ttk.Button) for child in self.search_entry.master.winfo_children()):
             raise ValueError("Commodity search header must not contain an update button")
         today = date.today()
         today_iso = today.isoformat()
@@ -1539,7 +1843,7 @@ class Dashboard(ttk.Frame):
         initial_sash = self.search_split.sashpos(0)
         dates_width = self.detail_dates[0].master.master.winfo_reqwidth()
         full_table = change_edge + self.search_ybar.winfo_reqwidth() + 4
-        if (self.search_split.winfo_width() >= full_table + dates_width + 48
+        if (self.search_split.winfo_width() >= full_table + dates_width + 72
                 and abs(initial_sash - full_table) > 2):
             raise ValueError("The initial commodity table must include Change percent")
         manual_sash = max(200, initial_sash - 32)
@@ -1569,7 +1873,7 @@ class Dashboard(ttk.Frame):
             if not allowed:
                 raise ValueError("A calendar with history must offer selectable dates")
             self.update_idletasks()
-            if popup.winfo_width() >= 310 or popup.winfo_height() >= 275:
+            if popup.winfo_width() >= pixels(self, 310) or popup.winfo_height() >= pixels(self, 275):
                 raise ValueError("Calendars must use compact controls")
             popup.destroy()
         first = self.detail_dates[0].open()

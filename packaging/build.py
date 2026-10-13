@@ -10,7 +10,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from build_support import ROOT, project_version, sha256
+from build_support import ROOT, check_manifest, check_workbooks, project_version, sha256
 
 
 def main() -> int:
@@ -19,6 +19,7 @@ def main() -> int:
     mode.add_argument("--require-seed", action="store_true", help="default: bundle build/seed")
     mode.add_argument("--no-seed", action="store_true", help="test-only ZIP; excludes all seed files")
     parser.add_argument("--installer", action="store_true", help="also compile Inno Setup / create DMG")
+    parser.add_argument("--workbooks", type=Path, help="include eight reports from the bundled seed")
     parser.add_argument("--https", action="store_true", help="add the live HTTPS smoke check")
     parser.add_argument("--iscc", type=Path, help="explicit path to the Inno Setup compiler")
     args = parser.parse_args()
@@ -26,6 +27,11 @@ def main() -> int:
         parser.error("Build on the target Windows or macOS platform")
     if args.no_seed and args.installer:
         parser.error("No-seed builds are test ZIPs only; installers require the complete seed")
+    if args.no_seed and args.workbooks:
+        parser.error("Price workbooks require the complete database seed")
+    if args.workbooks:
+        check_workbooks(args.workbooks, check_manifest(ROOT / "build/seed/manifest.json"))
+
     env = dict(os.environ)
     env["FEEDSTOCK_REQUIRE_SEED"] = "0" if args.no_seed else "1"
     env["PYTHONUTF8"] = "1"
@@ -38,6 +44,11 @@ def main() -> int:
     run(sys.executable, "-m", "PyInstaller", "packaging/feedstock.spec", "--noconfirm",
         "--distpath", "dist", "--workpath", "build/pyinstaller")
     bundle = ROOT / "dist" / ("MateriaRadar.app" if sys.platform == "darwin" else "Feedstock")
+    if args.workbooks:
+        # App-contained reference copies do not replace a user's Excel output or
+        # interfere with first-run exports from an existing local database.
+        check_workbooks(args.workbooks, check_manifest(ROOT / "build/seed/manifest.json"))
+        shutil.copytree(args.workbooks, bundle / "Excel")
     output = ROOT / "dist/artifacts"
     output.mkdir(parents=True, exist_ok=True)
     system = "macos" if sys.platform == "darwin" else "windows"

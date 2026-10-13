@@ -45,8 +45,14 @@ class Settings:
     schedule_times: tuple[str, ...] = ("07:00", "11:00", "15:00")
     language: str = "auto"
     schedule_enabled: tuple[bool, ...] | None = None
+    theme: str = "light"
+    font_size: str = "medium"
 
     def __post_init__(self) -> None:
+        if not isinstance(self.font_size, str) or self.font_size not in {"small", "medium", "large"}:
+            raise SettingsError("Unsupported font size.")
+        if not isinstance(self.theme, str) or self.theme not in {"light", "dark"}:
+            raise SettingsError("Unsupported appearance.")
         if not isinstance(self.language, str) or self.language not in {"auto", "zh-TW", "en"}:
             raise SettingsError("Unsupported interface language.")
         if not isinstance(self.output_dir, str) or "\x00" in self.output_dir:
@@ -101,7 +107,7 @@ def load(path: Path | None = None) -> Settings:
         raise SettingsError(f"無法讀取設定 {target}：{exc}") from exc
     if not isinstance(raw, dict):
         raise SettingsError("設定內容必須是 JSON 物件。")
-    unknown = set(raw) - {"output_dir", "daily", "schedule_times", "language", "schedule_enabled"}
+    unknown = set(raw) - {"output_dir", "daily", "schedule_times", "language", "schedule_enabled", "theme", "font_size"}
     if unknown:
         raise SettingsError(f"設定含有無法辨識的欄位：{', '.join(sorted(unknown))}")
     values = dict(raw)

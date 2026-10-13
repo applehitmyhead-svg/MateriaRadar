@@ -14,7 +14,7 @@ TIME_OPTIONS = tuple(f"{hour:02d}:{minute:02d}" for hour in range(24) for minute
 
 class ScheduleRow(ttk.Frame):
     def __init__(self, master: ttk.Frame, time: str, enabled: bool,
-                 remove: Callable[[ScheduleRow], None]) -> None:
+                 remove: Callable[[ScheduleRow], None], hint: str = "") -> None:
         super().__init__(master)
         self.time = tk.StringVar(self, value=time)
         self.enabled = tk.BooleanVar(self, value=enabled)
@@ -26,12 +26,15 @@ class ScheduleRow(ttk.Frame):
         self.remove_button.pack(side="left", padx=(10, 0))
         self.toggle = Switch(self, variable=self.enabled)
         self.toggle.pack(side="right")
+        self.hint = ttk.Label(self, text=hint, style="Muted.TLabel", justify="left", wraplength=280)
+        self.hint.bind("<Configure>", lambda event: self.hint.configure(wraplength=max(80, event.width)))
 
 
 class ScheduleEditor(ttk.Frame):
-    def __init__(self, master: ttk.Frame, preferences: settings.Settings) -> None:
+    def __init__(self, master: ttk.Frame, preferences: settings.Settings, *, hint: str = "") -> None:
         super().__init__(master)
         self.rows: list[ScheduleRow] = []
+        self.hint_text = hint
         self.time_rows = ttk.Frame(self)
         self.time_rows.pack(fill="x")
         self.add_button = AddTimeButton(self, command=self.add)
@@ -44,7 +47,7 @@ class ScheduleEditor(ttk.Frame):
                 tuple(row.enabled.get() for row in self.rows))
 
     def _append(self, time: str, enabled: bool = True) -> None:
-        row = ScheduleRow(self.time_rows, time, enabled, self.remove)
+        row = ScheduleRow(self.time_rows, time, enabled, self.remove, self.hint_text)
         row.pack(fill="x", pady=3)
         self.rows.append(row)
         self._limits()
@@ -53,6 +56,10 @@ class ScheduleEditor(ttk.Frame):
         self.add_button.set_enabled(len(self.rows) < settings.MAX_SCHEDULE_TIMES)
         for row in self.rows:
             row.remove_button.configure(state="disabled" if len(self.rows) == 1 else "normal")
+            if self.hint_text and row is self.rows[-1]:
+                row.hint.pack(side="left", fill="x", expand=True, padx=(8, 8), before=row.toggle)
+            else:
+                row.hint.pack_forget()
 
     def add(self) -> None:
         if len(self.rows) >= settings.MAX_SCHEDULE_TIMES:

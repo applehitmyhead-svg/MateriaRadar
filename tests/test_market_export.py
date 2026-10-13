@@ -24,7 +24,7 @@ def test_summary_has_original_units_real_history_and_hidden_data_charts(conn, tm
     market_export.build_summary(data, target)
     with closing(load_workbook(target)) as wb:
         assert [s.title for s in wb if s.sheet_state == "visible"] == [
-            "跨產業總覽", "關注與漲跌", "比較圖表", "資料明細與來源"]
+            "跨產業總覽", "關注與漲跌", "比較圖表", "資料明細與來源", "產品識別碼"]
         summary = wb["跨產業總覽"]
         assert (summary["F4"].value, summary["G4"].value, summary["J4"].value) == (3, "USD/gal", "2026-09-11")
         assert summary["L4"].value == 0.5

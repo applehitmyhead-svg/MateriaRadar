@@ -11,7 +11,7 @@ from openpyxl.formatting.rule import ColorScaleRule
 from openpyxl.styles import Alignment, Font, PatternFill
 from openpyxl.utils import get_column_letter
 
-from . import catalogs, market, market_settings
+from . import catalogs, market, market_settings, product_identifiers
 from .commodity_names import NAME_REFERENCE_URLS, display_names
 
 SUMMARY_NAME = "原物料價格總表.xlsx"
@@ -294,6 +294,66 @@ def comparison_sheet(ws, data, *, allowed=None):
     ws.auto_filter.ref = None
 
 
+IDENTIFIER_SHEET = "產品識別碼"
+
+
+def identifier_sheet(ws, entries):
+    """Reference codes for every quote, without modifying observations or currencies."""
+    _header(ws, "產品識別碼 · HS／CCC／CAS／UN", (
+        "產業", "商品中文名稱", "商品英文名稱", "品項",
+        "HS CODE（國際 6 碼）", "CCC（台灣 11 碼）", "CAS", "UN 號碼",
+        "適用條件／核對狀態", "HS 分類來源", "CCC 分類來源", "CAS／UN 來源",
+        "查核日期", "序列代碼", "查核連結（完整）"),
+        note="依產品成分、濃度與形態對應；不同規格不共用未確認號碼。UN 空白原因列於核對狀態。")
+    for entry in entries:
+        if ".fx." in entry["key"]:
+            continue
+        codes = product_identifiers.lookup(
+            entry["key"], entry["chinese"], entry["english"])
+        hs_url = codes.hs_sources[0] if codes.hs_sources else ""
+        ccc_url = codes.ccc_sources[0] if codes.ccc_sources else ""
+        identity_url = codes.identity_sources[0] if codes.identity_sources else ""
+        references = "\n".join(dict.fromkeys(
+            (*codes.hs_sources, *codes.ccc_sources, *codes.identity_sources)))
+        status = codes.note
+        if not codes.un and (codes.transport_status == "non_dangerous" or "UN" not in status):
+            reason = ("參考 SDS 屬非危險品運輸，UN 留空。" if codes.transport_status == "non_dangerous"
+                      else "運輸 UN 待相應規格 SDS 確認。")
+            if reason not in status:
+                status = (status + " " + reason).strip()
+        values = (
+            entry["industry"], entry["chinese"], entry["english"], entry["item"],
+            codes.text("hs"), codes.text("ccc"), codes.text("cas"), codes.text("un"),
+            status, "分類查核" if hs_url else "", "官方 CCC" if ccc_url else "",
+            "識別查核" if identity_url else "", codes.reviewed_on,
+            entry["key"], references)
+        row = ws.max_row + 1
+        for column, value in enumerate(values, 1):
+            _put(ws, row, column, value)
+        for column, url in ((10, hs_url), (11, ccc_url), (12, identity_url)):
+            _link(ws.cell(row, column), url)
+    _style(ws, freeze="E4")
+    widths = {1: 15, 2: 32, 3: 44, 4: 15, 5: 19, 6: 24,
+              7: 27, 8: 15, 9: 62, 10: 16, 11: 16, 12: 16, 13: 16}
+    for column, width in widths.items():
+        ws.column_dimensions[get_column_letter(column)].width = width
+    ws.column_dimensions["N"].hidden = True
+    ws.column_dimensions["O"].hidden = True
+    ws.print_area = f"A1:M{max(ws.max_row, 3)}"
+    for row in ws.iter_rows(min_row=4):
+        for cell in row[4:8]:
+            cell.number_format = "@"
+        # Long classifications and conditions stay visible; never shrink the font.
+        height = 36
+        for cell in row[:13]:
+            if not isinstance(cell.value, str):
+                continue
+            width = widths[cell.column]
+            length = sum(2 if east_asian_width(c) in {"W", "F"} else 1 for c in cell.value)
+            height = max(height, 10 + ceil(length / max(width - 2, 1)) * 14)
+        ws.row_dimensions[row[0].row].height = height
+
+
 def build_summary(data: market.MarketData, path, *, window_days=400):
     wb = Workbook()
     ws = wb.active
@@ -358,5 +418,10 @@ def build_summary(data: market.MarketData, path, *, window_days=400):
             # avoid tens of thousands of duplicate Excel hyperlink relationships.
             detail_row += 1
     _style(detail, freeze="D4")
+    identifier_sheet(wb.create_sheet(IDENTIFIER_SHEET), (
+        {"key": q.series.key, "industry": catalogs.book(q.series.industry).label,
+         "chinese": q.series.names.chinese, "english": q.series.names.english,
+         "item": q.series.names.abbreviation}
+        for q in quotes))
     wb.save(path)
     wb.close()

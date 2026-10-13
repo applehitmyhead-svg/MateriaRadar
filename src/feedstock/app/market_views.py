@@ -7,9 +7,9 @@ from decimal import Decimal
 from tkinter import ttk
 
 from .. import catalogs, market, market_periods
+from . import theme
 from .i18n import tr
 from .icons import photo
-from .theme import DANGER, MUTED, SELECTION, TEAL
 
 FREQUENCIES = {"daily": ("日報價", "Daily quotes"), "W": ("週報價", "Weekly quotes"),
                "M": ("月報價", "Monthly quotes")}
@@ -43,7 +43,7 @@ def display_unit(unit: str) -> str:
 
 
 def star_images(master) -> tuple[tk.PhotoImage, tk.PhotoImage]:
-    return tuple(photo(master, "star", "#CB9418" if selected else "#6F8895", size=22, selected=selected)
+    return tuple(photo(master, "star", theme.STAR if selected else theme.STAR_EMPTY, size=22, selected=selected)
                  for selected in (False, True))
 
 
@@ -116,9 +116,9 @@ class Rankings(ttk.Frame):
             ybar.pack(side="right", fill="y")
             xbar.pack(side="bottom", fill="x")
             table.pack(fill="both", expand=True)
-            table.tag_configure("gain", foreground=DANGER, background="#FFF6F7")
-            table.tag_configure("loss", foreground=TEAL, background="#F1FAF9")
-            table.tag_configure("flat", foreground=MUTED, background="#F3F7F8")
+            table.tag_configure("gain", foreground=theme.DANGER, background=theme.ROW_GAIN)
+            table.tag_configure("loss", foreground=theme.TEAL, background=theme.ROW_LOSS)
+            table.tag_configure("flat", foreground=theme.MUTED, background=theme.ROW_ALT)
             table.bind("<<TreeviewSelect>>", lambda _e, t=table: self._selection_changed(t))
             table.bind("<ButtonRelease-1>", lambda e, t=table: self._click(e, t))
             table.bind("<Double-1>", lambda e, t=table: self._open(e, t))
@@ -239,7 +239,7 @@ class ComparisonPicker(ttk.Frame):
         self.tx, self.language, self.toggle = tx, language, toggle
         self.quotes, self.selected, self.favorites = [], [], set()
         self.by_key = {}
-        ttk.Label(self, text=tx("選擇比較商品", "Choose commodities"), font=("Arial", 14, "bold")).pack(anchor="w")
+        ttk.Label(self, text=tx("選擇比較商品", "Choose commodities"), font=theme.font(self, "Arial", 14, "bold")).pack(anchor="w")
         self.search = tk.StringVar()
         self.entry = ttk.Entry(self, textvariable=self.search)
         self.entry.pack(fill="x", ipady=5, pady=(10, 4))
@@ -260,7 +260,7 @@ class ComparisonPicker(ttk.Frame):
         frame = ttk.Frame(self)
         frame.pack(fill="both", expand=True)
         self.table = ttk.Treeview(frame, columns=("name",), show="tree headings", selectmode="browse", style="Picker.Treeview")
-        self.selection_icons = photo(self, "plus", MUTED, size=18), photo(self, "check", TEAL, size=18)
+        self.selection_icons = photo(self, "plus", theme.MUTED, size=18), photo(self, "check", theme.TEAL, size=18)
         for key, title, width in (("#0", tx("選取", "Add"), 40), ("name", tx("商品與報價", "Commodity & quote"), 285)):
             self.table.heading(key, text=title)
             self.table.column(key, width=width, minwidth=160 if key == "name" else width, stretch=key == "name")
@@ -270,8 +270,8 @@ class ComparisonPicker(ttk.Frame):
         ybar.pack(side="right", fill="y")
         xbar.pack(side="bottom", fill="x")
         self.table.pack(fill="both", expand=True)
-        self.table.tag_configure("chosen", foreground=TEAL, background=SELECTION)
-        self.table.tag_configure("empty", foreground=MUTED)
+        self.table.tag_configure("chosen", foreground=theme.TEAL, background=theme.SELECTION)
+        self.table.tag_configure("empty", foreground=theme.MUTED)
         self.table.bind("<ButtonRelease-1>", self._toggle)
         self.table.bind("<space>", self._toggle)
         self.preview = tk.StringVar(value=tx("游標指向商品，可查看完整名稱與來源。", "Point at an item to see its full name and source."))

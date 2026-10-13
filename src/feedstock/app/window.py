@@ -16,6 +16,7 @@ from tkinter import filedialog, messagebox, ttk
 from typing import Any
 
 from .. import __version__, catalogs, settings
+from . import theme
 from .branding import asset, window_images
 from .controller import AppController, AppEvent, ExcelCloseRequest
 from .i18n import message, resolve_language, set_language
@@ -23,27 +24,6 @@ from .i18n import tr as _t
 from .icons import photo, pixels
 from .job_progress import JobProgress
 from .progress_view import ProgressView
-from .theme import (
-    BORDER,
-    BUTTON,
-    BUTTON_HOVER,
-    BUTTON_PRESSED,
-    DISABLED,
-    DISABLED_TEXT,
-    INK,
-    MUTED,
-    NAVY,
-    PAPER,
-    PRIMARY,
-    PRIMARY_HOVER,
-    PRIMARY_PRESSED,
-    SELECTION,
-    SURFACE,
-    SURFACE_TINT,
-    TEAL,
-    TEAL_HOVER,
-    WHITE,
-)
 
 CHECKBOX_STYLE = "Large.TCheckbutton"
 
@@ -118,6 +98,7 @@ class DesktopWindow:
         self.language = resolve_language(self.preferences.language)
         set_language(self.language)
         self.app_name = _t('原料海巡雷達')
+        theme.initialize_fonts(root, self.preferences.font_size)
         self.ready = smoke
         self.closing = False
         self.schedule: Any = None
@@ -130,7 +111,11 @@ class DesktopWindow:
         self.status_text = tk.StringVar(master=root, value=_t('準備中'))
         self.stage_text = tk.StringVar(master=root, value=_t('正在準備使用者資料與八份報表…'))
         self.pause_buttons, self.cancel_buttons = [], []
+        theme.set_mode("light")
+        root.feedstock_theme = "light"
         self._build()
+        self._apply_theme(self.preferences.theme)
+        self._apply_font_size(self.preferences.font_size)
         root.deiconify()
         self.root.protocol("WM_DELETE_WINDOW", self._close)
         self.root.after(80, self._poll)
@@ -154,14 +139,15 @@ class DesktopWindow:
         height = min(900, self.root.winfo_screenheight() - 100)
         _center_window(self.root, width=width, height=height)
         self.root.minsize(min(1180, width), min(740, height))
-        self.root.configure(background=PAPER)
+        self.root.configure(background=theme.PAPER)
         font = "Microsoft JhengHei UI" if self.root.tk.call("tk", "windowingsystem") == "win32" else "PingFang TC"
         if self.language == "en":
             font = "Segoe UI" if sys.platform == "win32" else "Helvetica Neue"
-        self.root.option_add("*Font", (font, 10))
+        self.root.option_add("*Font", theme.font(self.root, font, 10))
         style = ttk.Style(self.root)
         style.theme_use("clam")
         self.checkbox_images = _checkbox_images(self.root)
+        self.root.feedstock_checkbox_images = self.checkbox_images
         self.pause_images = {kind: photo(self.root, kind, size=16) for kind in ("pause", "play")}
         style.element_create(
             "LargeCheck.indicator",
@@ -185,6 +171,7 @@ class DesktopWindow:
                              for name, selected, state in (
                                  ("off", False, "normal"), ("on", True, "normal"),
                                  ("disabled_off", False, "disabled"), ("disabled_on", True, "disabled"))}
+        self.root.feedstock_radio_images = self.radio_images
         style.element_create("MateriaRadio.indicator", "image", self.radio_images["off"],
                              ("disabled", "selected", self.radio_images["disabled_on"]),
                              ("disabled", self.radio_images["disabled_off"]),
@@ -192,147 +179,151 @@ class DesktopWindow:
         style.layout("TRadiobutton", [("Radiobutton.padding", {"sticky": "nswe", "children": [
             ("MateriaRadio.indicator", {"side": "left", "sticky": ""}),
             ("Radiobutton.label", {"side": "left", "sticky": "w"})]})])
-        style.configure(CHECKBOX_STYLE, padding=(2, 5), background=PAPER, foreground=INK)
-        style.map(CHECKBOX_STYLE, background=[("active", PAPER)], foreground=[("disabled", DISABLED_TEXT)])
-        style.configure("TFrame", background=PAPER)
-        style.configure("TLabel", background=PAPER, foreground=INK)
-        style.configure("Muted.TLabel", foreground=MUTED)
-        style.configure("Card.TFrame", background=WHITE)
-        style.configure("Card.TLabel", background=WHITE, foreground=INK)
-        style.configure("CardTitle.TLabel", background=WHITE, foreground=NAVY,
-                        font=(font, 14, "bold"))
-        style.configure("Caption.TLabel", background=WHITE, foreground=MUTED, font=(font, 9))
-        style.configure("Value.TLabel", background=WHITE, foreground=NAVY, font=(font, 13, "bold"))
-        style.configure("Panel.TFrame", background=SURFACE_TINT)
-        style.configure("Panel.TLabel", background=SURFACE_TINT, foreground=INK)
-        style.configure("Chart.TFrame", background=SURFACE)
-        style.configure("ChartTitle.TLabel", background=SURFACE, foreground=NAVY,
-                        font=(font, 11, "bold"))
-        style.configure("PageTitle.TLabel", foreground=NAVY, font=(font, 22, "bold"))
-        style.configure("SectionTitle.TLabel", foreground=NAVY, font=(font, 17, "bold"))
+        style.configure(CHECKBOX_STYLE, padding=(2, 5), background=theme.PAPER, foreground=theme.INK)
+        style.map(CHECKBOX_STYLE, background=[("active", theme.PAPER)], foreground=[("disabled", theme.DISABLED_TEXT)])
+        style.configure("TFrame", background=theme.PAPER)
+        style.configure("TLabel", background=theme.PAPER, foreground=theme.INK)
+        style.configure("Muted.TLabel", foreground=theme.MUTED)
+        style.configure("Card.TFrame", background=theme.WHITE)
+        style.configure("Card.TLabel", background=theme.WHITE, foreground=theme.INK)
+        style.configure("CardTitle.TLabel", background=theme.WHITE, foreground=theme.INK,
+                        font=theme.font(self.root, font, 14, "bold"))
+        style.configure("Caption.TLabel", background=theme.WHITE, foreground=theme.MUTED, font=theme.font(self.root, font, 9))
+        style.configure("Value.TLabel", background=theme.WHITE, foreground=theme.INK, font=theme.font(self.root, font, 13, "bold"))
+        style.configure("Panel.TFrame", background=theme.SURFACE_TINT)
+        style.configure("Panel.TLabel", background=theme.SURFACE_TINT, foreground=theme.INK)
+        style.configure("Chart.TFrame", background=theme.SURFACE)
+        style.configure("ChartTitle.TLabel", background=theme.SURFACE, foreground=theme.INK,
+                        font=theme.font(self.root, font, 11, "bold"))
+        style.configure("PageTitle.TLabel", foreground=theme.INK, font=theme.font(self.root, font, 22, "bold"))
+        style.configure("SectionTitle.TLabel", foreground=theme.INK, font=theme.font(self.root, font, 17, "bold"))
         style.configure(
-            "TButton", padding=(15, 9), background=BUTTON, foreground=INK,
-            bordercolor=BORDER, lightcolor=BUTTON, darkcolor=BUTTON,
-            borderwidth=1, relief="flat", focusthickness=2, focuscolor=PRIMARY,
+            "TButton", padding=(15, 9), background=theme.BUTTON, foreground=theme.INK,
+            bordercolor=theme.BORDER, lightcolor=theme.BUTTON, darkcolor=theme.BUTTON,
+            borderwidth=1, relief="flat", focusthickness=2, focuscolor=theme.PRIMARY,
         )
         style.map(
             "TButton",
-            background=[("disabled", DISABLED), ("pressed", BUTTON_PRESSED), ("active", BUTTON_HOVER)],
-            foreground=[("disabled", DISABLED_TEXT), ("pressed", NAVY), ("active", NAVY)],
-            bordercolor=[("disabled", DISABLED), ("pressed", PRIMARY), ("active", PRIMARY)],
-            lightcolor=[("pressed", BUTTON_PRESSED), ("active", BUTTON_HOVER)],
-            darkcolor=[("pressed", BUTTON_PRESSED), ("active", BUTTON_HOVER)],
+            background=[("disabled", theme.DISABLED), ("pressed", theme.BUTTON_PRESSED), ("active", theme.BUTTON_HOVER)],
+            foreground=[("disabled", theme.DISABLED_TEXT), ("pressed", theme.NAVY), ("active", theme.NAVY)],
+            bordercolor=[("disabled", theme.DISABLED), ("pressed", theme.PRIMARY), ("active", theme.PRIMARY)],
+            lightcolor=[("pressed", theme.BUTTON_PRESSED), ("active", theme.BUTTON_HOVER)],
+            darkcolor=[("pressed", theme.BUTTON_PRESSED), ("active", theme.BUTTON_HOVER)],
         )
         style.configure(
-            "Primary.TButton", background=PRIMARY, foreground=WHITE, padding=(17, 10),
-            bordercolor=PRIMARY, lightcolor=PRIMARY, darkcolor=PRIMARY,
+            "Primary.TButton", background=theme.PRIMARY, foreground=theme.ON_ACCENT, padding=(17, 10),
+            bordercolor=theme.PRIMARY, lightcolor=theme.PRIMARY, darkcolor=theme.PRIMARY,
         )
         style.map(
             "Primary.TButton",
-            background=[("disabled", "#A9BDD0"), ("pressed", PRIMARY_PRESSED), ("active", PRIMARY_HOVER)],
-            foreground=[("disabled", "#EFF4F7"), ("pressed", WHITE), ("active", WHITE)],
-            bordercolor=[("disabled", "#A9BDD0"), ("pressed", PRIMARY_PRESSED), ("active", PRIMARY_HOVER)],
-            lightcolor=[("pressed", PRIMARY_PRESSED), ("active", PRIMARY_HOVER)],
-            darkcolor=[("pressed", PRIMARY_PRESSED), ("active", PRIMARY_HOVER)],
+            background=[("disabled", theme.PRIMARY_DISABLED), ("pressed", theme.PRIMARY_PRESSED), ("active", theme.PRIMARY_HOVER)],
+            foreground=[("disabled", theme.PRIMARY_DISABLED_TEXT), ("pressed", theme.WHITE), ("active", theme.WHITE)],
+            bordercolor=[("disabled", theme.PRIMARY_DISABLED), ("pressed", theme.PRIMARY_PRESSED), ("active", theme.PRIMARY_HOVER)],
+            lightcolor=[("pressed", theme.PRIMARY_PRESSED), ("active", theme.PRIMARY_HOVER)],
+            darkcolor=[("pressed", theme.PRIMARY_PRESSED), ("active", theme.PRIMARY_HOVER)],
         )
-        style.configure("ChartAction.TButton", padding=(14, 7), font=(font, 9, "bold"))
-        style.configure("Industry.TButton", padding=(7, 9), font=(font, 9))
+        style.configure("ChartAction.TButton", padding=(14, 7), font=theme.font(self.root, font, 9, "bold"))
+        style.configure("Industry.TButton", padding=(7, 9), font=theme.font(self.root, font, 9))
         for name in ("DetailTab.TButton", "DetailTabActive.TButton"):
-            style.configure(name, padding=(7, 9), font=(font, 9, "bold"))
-        style.configure("DetailTabActive.TButton", background=TEAL, foreground=WHITE,
-                        bordercolor=TEAL, lightcolor=TEAL, darkcolor=TEAL)
-        style.map("DetailTabActive.TButton", background=[("pressed", TEAL_HOVER), ("active", TEAL_HOVER)],
-                  foreground=[("pressed", WHITE), ("active", WHITE)])
+            style.configure(name, padding=(7, 9), font=theme.font(self.root, font, 9, "bold"))
+        style.configure("DetailTabActive.TButton", background=theme.TEAL, foreground=theme.ON_ACCENT,
+                        bordercolor=theme.TEAL, lightcolor=theme.TEAL, darkcolor=theme.TEAL)
+        style.map("DetailTabActive.TButton", background=[("pressed", theme.TEAL_HOVER), ("active", theme.TEAL_HOVER)],
+                  foreground=[("pressed", theme.WHITE), ("active", theme.WHITE)])
         style.configure(
-            "IndustryActive.TButton", background=TEAL, foreground=WHITE,
-            bordercolor=TEAL, lightcolor=TEAL, darkcolor=TEAL,
-            padding=(7, 9), font=(font, 9, "bold"),
+            "IndustryActive.TButton", background=theme.TEAL, foreground=theme.ON_ACCENT,
+            bordercolor=theme.TEAL, lightcolor=theme.TEAL, darkcolor=theme.TEAL,
+            padding=(7, 9), font=theme.font(self.root, font, 9, "bold"),
         )
         style.map(
             "IndustryActive.TButton",
-            background=[("pressed", TEAL_HOVER), ("active", TEAL_HOVER)],
-            foreground=[("pressed", WHITE), ("active", WHITE)],
-            bordercolor=[("pressed", TEAL_HOVER), ("active", TEAL_HOVER)],
-            lightcolor=[("pressed", TEAL_HOVER), ("active", TEAL_HOVER)],
-            darkcolor=[("pressed", TEAL_HOVER), ("active", TEAL_HOVER)],
+            background=[("pressed", theme.TEAL_HOVER), ("active", theme.TEAL_HOVER)],
+            foreground=[("pressed", theme.WHITE), ("active", theme.WHITE)],
+            bordercolor=[("pressed", theme.TEAL_HOVER), ("active", theme.TEAL_HOVER)],
+            lightcolor=[("pressed", theme.TEAL_HOVER), ("active", theme.TEAL_HOVER)],
+            darkcolor=[("pressed", theme.TEAL_HOVER), ("active", theme.TEAL_HOVER)],
         )
         style.configure(
-            "TMenubutton", padding=(14, 9), background=BUTTON, foreground=INK,
-            bordercolor=BORDER, lightcolor=BUTTON, darkcolor=BUTTON, relief="flat",
+            "TMenubutton", padding=(14, 9), background=theme.BUTTON, foreground=theme.INK,
+            bordercolor=theme.BORDER, lightcolor=theme.BUTTON, darkcolor=theme.BUTTON, relief="flat",
         )
         style.map(
             "TMenubutton",
-            background=[("pressed", BUTTON_PRESSED), ("active", BUTTON_HOVER)],
-            bordercolor=[("pressed", PRIMARY), ("active", PRIMARY)],
-            lightcolor=[("pressed", BUTTON_PRESSED), ("active", BUTTON_HOVER)],
-            darkcolor=[("pressed", BUTTON_PRESSED), ("active", BUTTON_HOVER)],
+            background=[("pressed", theme.BUTTON_PRESSED), ("active", theme.BUTTON_HOVER)],
+            bordercolor=[("pressed", theme.PRIMARY), ("active", theme.PRIMARY)],
+            lightcolor=[("pressed", theme.BUTTON_PRESSED), ("active", theme.BUTTON_HOVER)],
+            darkcolor=[("pressed", theme.BUTTON_PRESSED), ("active", theme.BUTTON_HOVER)],
         )
         style.configure(
-            "TCombobox", padding=6, fieldbackground=WHITE, background=BUTTON,
-            foreground=INK, arrowcolor=NAVY, bordercolor=BORDER,
-            lightcolor=WHITE, darkcolor=WHITE,
+            "TCombobox", padding=6, fieldbackground=theme.WHITE, background=theme.BUTTON,
+            foreground=theme.INK, arrowcolor=theme.NAVY, bordercolor=theme.BORDER,
+            lightcolor=theme.WHITE, darkcolor=theme.WHITE,
         )
         style.map(
             "TCombobox",
-            fieldbackground=[("readonly", WHITE), ("disabled", DISABLED)],
-            background=[("readonly", BUTTON), ("active", BUTTON_HOVER)],
-            arrowcolor=[("disabled", DISABLED_TEXT), ("active", PRIMARY)],
-            bordercolor=[("focus", PRIMARY), ("active", PRIMARY)],
+            fieldbackground=[("readonly", theme.WHITE), ("disabled", theme.DISABLED)],
+            background=[("readonly", theme.BUTTON), ("active", theme.BUTTON_HOVER)],
+            arrowcolor=[("disabled", theme.DISABLED_TEXT), ("active", theme.PRIMARY)],
+            bordercolor=[("focus", theme.PRIMARY), ("active", theme.PRIMARY)],
         )
-        style.configure("TEntry", padding=7, fieldbackground=WHITE, foreground=INK,
-                        bordercolor=BORDER, lightcolor=WHITE, darkcolor=WHITE)
-        style.map("TEntry", bordercolor=[("focus", PRIMARY)])
-        style.configure("TRadiobutton", padding=(8, 6), background=PAPER, foreground=INK)
-        style.map("TRadiobutton", background=[("active", PAPER)], foreground=[("selected", PRIMARY)])
-        style.configure("Panel.TRadiobutton", padding=(8, 6), background=SURFACE_TINT, foreground=INK)
-        style.map("Panel.TRadiobutton", background=[("active", SURFACE_TINT)],
-                  foreground=[("selected", PRIMARY)])
-        style.configure("Card.TRadiobutton", padding=(7, 5), background=WHITE, foreground=INK)
-        style.map("Card.TRadiobutton", background=[("active", WHITE)],
-                  foreground=[("selected", PRIMARY)])
-        style.configure("TNotebook", background=WHITE, borderwidth=0, tabmargins=(0, 0, 0, 0))
-        style.configure("TNotebook.Tab", padding=(13, 8), background=BUTTON, foreground=INK,
-                        borderwidth=0, lightcolor=BUTTON, darkcolor=BUTTON)
+        style.configure("TEntry", padding=7, fieldbackground=theme.WHITE, foreground=theme.INK,
+                        bordercolor=theme.BORDER, lightcolor=theme.WHITE, darkcolor=theme.WHITE)
+        style.map("TEntry", bordercolor=[("focus", theme.PRIMARY)])
+        style.configure("TRadiobutton", padding=(8, 6), background=theme.PAPER, foreground=theme.INK)
+        style.map("TRadiobutton", background=[("active", theme.PAPER)], foreground=[("selected", theme.PRIMARY_TEXT)])
+        style.configure("Panel.TRadiobutton", padding=(8, 6), background=theme.SURFACE_TINT, foreground=theme.INK)
+        style.map("Panel.TRadiobutton", background=[("active", theme.SURFACE_TINT)],
+                  foreground=[("selected", theme.PRIMARY_TEXT)])
+        style.configure("Comparison.TRadiobutton", padding=(0, 5), background=theme.SURFACE_TINT,
+                        foreground=theme.INK, font=theme.font(self.root, font, 9))
+        style.map("Comparison.TRadiobutton", background=[("active", theme.SURFACE_TINT)],
+                  foreground=[("selected", theme.PRIMARY_TEXT)])
+        style.configure("Card.TRadiobutton", padding=(7, 5), background=theme.WHITE, foreground=theme.INK)
+        style.map("Card.TRadiobutton", background=[("active", theme.WHITE)],
+                  foreground=[("selected", theme.PRIMARY_TEXT)])
+        style.configure("TNotebook", background=theme.WHITE, borderwidth=0, tabmargins=(0, 0, 0, 0))
+        style.configure("TNotebook.Tab", padding=(13, 8), background=theme.BUTTON, foreground=theme.INK,
+                        borderwidth=0, lightcolor=theme.BUTTON, darkcolor=theme.BUTTON)
         style.map(
             "TNotebook.Tab",
-            background=[("selected", PRIMARY), ("active", BUTTON_HOVER)],
-            foreground=[("selected", WHITE), ("active", NAVY)],
-            lightcolor=[("selected", PRIMARY), ("active", BUTTON_HOVER)],
-            darkcolor=[("selected", PRIMARY), ("active", BUTTON_HOVER)],
+            background=[("selected", theme.PRIMARY), ("active", theme.BUTTON_HOVER)],
+            foreground=[("selected", theme.WHITE), ("active", theme.NAVY)],
+            lightcolor=[("selected", theme.PRIMARY), ("active", theme.BUTTON_HOVER)],
+            darkcolor=[("selected", theme.PRIMARY), ("active", theme.BUTTON_HOVER)],
         )
-        style.configure("Treeview", rowheight=39, background=WHITE, fieldbackground=WHITE,
-                        foreground=INK, borderwidth=0)
+        style.configure("Treeview", rowheight=39, background=theme.WHITE, fieldbackground=theme.WHITE,
+                        foreground=theme.INK, borderwidth=0)
         style.configure("Compact.Treeview", rowheight=30)
         style.configure("Picker.Treeview", rowheight=56)
         style.configure("Commodity.Treeview", rowheight=58)
         style.configure("Ranking.Treeview", rowheight=26)
-        style.configure("Treeview.Heading", background=SURFACE_TINT, foreground=NAVY, padding=8,
+        style.configure("Treeview.Heading", background=theme.SURFACE_TINT, foreground=theme.INK, padding=8,
                         relief="flat", borderwidth=0)
-        style.map("Treeview.Heading", background=[("active", BUTTON_HOVER)])
-        style.map("Treeview", background=[("selected", SELECTION)],
-                  foreground=[("selected", NAVY)])
-        style.configure("Horizontal.TProgressbar", background=PRIMARY, troughcolor=BUTTON)
+        style.map("Treeview.Heading", background=[("active", theme.BUTTON_HOVER)])
+        style.map("Treeview", background=[("selected", theme.SELECTION)],
+                  foreground=[("selected", theme.NAVY)])
+        style.configure("Horizontal.TProgressbar", background=theme.PRIMARY, troughcolor=theme.BUTTON)
 
-        header = tk.Frame(self.root, background=NAVY, padx=26, pady=12)
+        header = tk.Frame(self.root, background=theme.NAVY, padx=26, pady=12)
         header.pack(fill="x")
-        title_row = tk.Frame(header, background=NAVY)
+        title_row = tk.Frame(header, background=theme.NAVY)
         title_row.pack(fill="x")
-        tk.Label(title_row, image=self.brand_logo, background=WHITE, borderwidth=0).pack(
+        tk.Label(title_row, image=self.brand_logo, background=theme.WHITE, borderwidth=0).pack(
             side="left", padx=(0, 14))
-        identity = tk.Frame(title_row, background=NAVY)
+        identity = tk.Frame(title_row, background=theme.NAVY)
         identity.pack(side="left", fill="x", expand=True)
-        tk.Label(identity, text=self.app_name, font=(font, 21, "bold"),
-                 foreground=WHITE, background=NAVY).pack(anchor="w")
-        tk.Label(identity, text=_t('市場價格資訊中心'), foreground="#C9DDE7",
-                 background=NAVY).pack(anchor="w", pady=(4, 0))
-        tk.Frame(self.root, height=4, background=PRIMARY).pack(fill="x")
+        tk.Label(identity, text=self.app_name, font=theme.font(self.root, font, 21, "bold"),
+                 foreground=theme.ON_ACCENT, background=theme.NAVY).pack(anchor="w")
+        tk.Label(identity, text=_t('市場價格資訊中心'), foreground=theme.HEADER_SUBTITLE,
+                 background=theme.NAVY).pack(anchor="w", pady=(4, 0))
+        tk.Frame(self.root, height=4, background=theme.PRIMARY).pack(fill="x")
 
         from .dashboard import Dashboard
         self.dashboard = Dashboard(self.root, self)
         self.dashboard.pack(fill="both", expand=True)
         viewport = ttk.Frame(self.dashboard.report_page)
         viewport.pack(fill="both", expand=True)
-        canvas = tk.Canvas(viewport, background=PAPER, highlightthickness=0)
+        canvas = tk.Canvas(viewport, background=theme.PAPER, highlightthickness=0)
         scrollbar = ttk.Scrollbar(viewport, orient="vertical", command=canvas.yview)
         canvas.configure(yscrollcommand=scrollbar.set)
         scrollbar.pack(side="right", fill="y")
@@ -361,7 +352,7 @@ class DesktopWindow:
 
         selection = ttk.Frame(body)
         selection.pack(fill="x", pady=(19, 8))
-        ttk.Label(selection, text=_t('選擇更新範圍'), font=(font, 11, "bold")).pack(side="left")
+        ttk.Label(selection, text=_t('選擇更新範圍'), font=theme.font(self.root, font, 11, "bold")).pack(side="left")
         self.scope = tk.StringVar(value=_t('全套報表'))
         self.scope_combo = ttk.Combobox(selection, state="readonly", textvariable=self.scope,
                                        values=[_t('全套報表'), *(_t(b.label) for b in catalogs.BOOKS)], width=32)
@@ -377,8 +368,8 @@ class DesktopWindow:
         for book in catalogs.BOOKS:
             self.books.insert("", "end", iid=book.name, values=(_t(book.label), _t('待檢查'), "—"),
                               tags=("even" if len(self.books.get_children()) % 2 == 0 else "odd",))
-        self.books.tag_configure("even", background=WHITE)
-        self.books.tag_configure("odd", background="#F5F8F8")
+        self.books.tag_configure("even", background=theme.WHITE)
+        self.books.tag_configure("odd", background=theme.ROW_ALT)
         self.books.pack(fill="x")
         self.books.bind("<<TreeviewSelect>>", self._book_selected)
         self.books.bind("<Double-1>", lambda _event: self._open_selected())
@@ -403,7 +394,7 @@ class DesktopWindow:
 
         progress_row = ttk.Frame(body)
         progress_row.pack(fill="x")
-        ttk.Label(progress_row, textvariable=self.status_text, font=(font, 11, "bold")).pack(side="left")
+        ttk.Label(progress_row, textvariable=self.status_text, font=theme.font(self.root, font, 11, "bold")).pack(side="left")
         self.progress = ProgressView(progress_row, self.progress_value, self.elapsed_text)
         self.progress.pack(side="right", fill="x", padx=(20, 0))
         ttk.Label(body, textvariable=self.stage_text, style="Muted.TLabel", wraplength=900).pack(
@@ -412,8 +403,8 @@ class DesktopWindow:
         log_frame = ttk.Frame(body)
         ttk.Label(body, text=_t("活動紀錄"), style="Muted.TLabel").pack(anchor="w", pady=(0, 5))
         log_frame.pack(fill="both", expand=True)
-        self.log = tk.Text(log_frame, height=5, wrap="word", state="disabled", background=WHITE,
-                           foreground=INK, relief="flat", padx=12, pady=9, font=(font, 9))
+        self.log = tk.Text(log_frame, height=5, wrap="word", state="disabled", background=theme.WHITE,
+                           foreground=theme.INK, relief="flat", padx=12, pady=9, font=theme.font(self.root, font, 9))
         scroll = ttk.Scrollbar(log_frame, command=self.log.yview)
         self.log.configure(yscrollcommand=scroll.set)
         scroll.pack(side="right", fill="y")
@@ -524,6 +515,9 @@ class DesktopWindow:
     def _poll(self) -> None:
         for event in self.controller.poll():
             self._handle(event)
+        panel = getattr(self, "update_panel", None)
+        if panel is not None and panel.winfo_exists():
+            panel.tick()
         elapsed = _t('已運行 {v0}').format(v0=self.job_progress.elapsed_text)
         if self.elapsed_text.get() != elapsed:
             self.elapsed_text.set(elapsed)
@@ -533,6 +527,23 @@ class DesktopWindow:
         self.root.after(80, self._poll)
 
     def _handle(self, event: AppEvent) -> None:
+        if event.name.startswith("app-update-"):
+            if event.kind == "started":
+                self._set_busy(True, bool(event.value))
+            elif event.kind in {"finished", "error"}:
+                self._set_busy(False)
+            button = getattr(self, "settings_save_button", None)
+            if button is not None and button.winfo_exists():
+                button.configure(state="disabled" if self.controller.busy else "normal")
+            panel = getattr(self, "update_panel", None)
+            if panel is not None:
+                panel.handle(event)
+            for attribute in ("settings_save_button", "settings_rebuild_button"):
+                control = getattr(self, attribute, None)
+                if control is not None and control.winfo_exists():
+                    enabled = not self.controller.busy and (attribute != "settings_rebuild_button" or self.ready)
+                    control.configure(state="normal" if enabled else "disabled")
+            return
         if event.kind == "started":
             if event.name in {"startup", "refresh", "export"}:
                 self.job_progress.start()
@@ -633,6 +644,8 @@ class DesktopWindow:
 
     def _apply_details(self, result: dict[str, Any]) -> None:
         self.preferences = result["preferences"]
+        self._apply_theme(self.preferences.theme)
+        self._apply_font_size(self.preferences.font_size)
         self.output_dir = result["output_dir"]
         self.folder_text.set(_t('Excel 資料夾：{v0}').format(v0=self.output_dir))
         state = result["snapshot"]
@@ -712,19 +725,92 @@ class DesktopWindow:
 
         self.controller.submit("open", operation, cancellable=False)
 
+    def _apply_theme(self, mode) -> None:
+        if getattr(self, "_theme_ready", False) and self.root.feedstock_theme == mode:
+            return
+        theme.apply(self.root, mode)
+        self._theme_ready = True
+
+    def _apply_font_size(self, level) -> None:
+        if getattr(self, "_font_ready", False) and self.root.feedstock_font_size == level:
+            return
+        theme.apply_font_size(self.root, level)
+        self._font_ready = True
+        # Named-font notifications run at idle; measure navigation after those updates.
+        self.root.after_idle(self.dashboard.refresh_font_size)
+
+    def _install_update(self, download) -> None:
+        from .. import updates
+        if self.smoke or self.closing:
+            raise updates.UpdateError("cancelled")
+
+        def operation(_cancel, _emit):
+            updates.launch_installer(download, language=self.language)
+            return True
+
+        if not self.controller.submit("app-update-install", operation, cancellable=False):
+            raise updates.UpdateError("install_start")
+
     def _settings(self) -> None:
         from .controls import Switch
         from .schedule_editor import ScheduleEditor
+        from .update_panel import AppearanceToggle, UpdatePanel
 
         if self.controller.busy:
             return
+        existing = getattr(self, "settings_dialog", None)
+        if existing is not None and existing.winfo_exists():
+            existing.lift()
+            return
         dialog = tk.Toplevel(self.root)
+        self.settings_dialog = dialog
         dialog.withdraw()
         dialog.title(_t('原料海巡雷達設定'))
         dialog.transient(self.root)
         dialog.resizable(False, False)
-        frame = ttk.Frame(dialog, padding=24)
-        frame.pack(fill="both", expand=True)
+        dialog.configure(background=theme.PAPER)
+        viewport = ttk.Frame(dialog)
+        viewport.pack(fill="both", expand=True)
+        canvas = tk.Canvas(viewport, background=theme.PAPER, borderwidth=0, highlightthickness=0)
+        bar = ttk.Scrollbar(viewport, command=canvas.yview)
+        canvas.configure(yscrollcommand=bar.set)
+        bar.pack(side="right", fill="y")
+        canvas.pack(side="left", fill="both", expand=True)
+        frame = ttk.Frame(canvas, padding=(24, 18, 24, 14))
+        window = canvas.create_window(0, 0, anchor="nw", window=frame)
+        frame.columnconfigure(0, weight=1)
+        frame.bind("<Configure>", lambda _: canvas.configure(scrollregion=canvas.bbox("all")))
+        canvas.bind("<Configure>", lambda e: canvas.itemconfigure(window, width=e.width))
+        self.settings_canvas = canvas
+        footer = ttk.Frame(dialog, padding=(24, 10, 24, 14))
+        footer.pack(fill="x")
+
+        def wheel(event):
+            if isinstance(event.widget, ttk.Combobox):
+                return
+            canvas.yview_scroll(-1 if event.delta > 0 or event.num == 4 else 1, "units")
+            return "break"
+
+        for sequence in ("<MouseWheel>", "<Button-4>", "<Button-5>"):
+            dialog.bind(sequence, wheel)
+        mode = tk.StringVar(value=self.preferences.theme)
+        initial_mode = self.preferences.theme
+        font_size = tk.StringVar(value=self.preferences.font_size)
+        initial_font_size = self.preferences.font_size
+        dialog.appearance_accepted = False
+
+        def restore_preview():
+            with contextlib.suppress(tk.TclError):
+                if self.root.winfo_exists() and not self.closing:
+                    self._apply_theme(initial_mode)
+                    self._apply_font_size(initial_font_size)
+
+        def dismissed(event):
+            if event.widget is dialog and not dialog.appearance_accepted and not self.closing:
+                # Restore after Toplevel destruction, avoiding a nested Tk redraw.
+                self.root.after_idle(restore_preview)
+
+        dialog.bind("<Destroy>", dismissed, add=True)
         folder = tk.StringVar(value=str(self.output_dir or self.preferences.output_dir))
         daily = tk.BooleanVar(value=self.preferences.daily)
         language = tk.StringVar(value="English" if self.language == "en" else "繁體中文")
@@ -743,11 +829,13 @@ class DesktopWindow:
             from dataclasses import replace
 
             try:
-                preferences = replace(self.preferences, output_dir=folder.get().strip())
+                preferences = replace(self.preferences, output_dir=folder.get().strip(),
+                                      theme=mode.get(), font_size=font_size.get())
             except settings.SettingsError as exc:
                 messagebox.showerror(_t('設定需要修正'), message(str(exc)), parent=dialog)
                 return
             if self._start_job("export", False, preferences=preferences, save_preferences=True):
+                dialog.appearance_accepted = True
                 dialog.destroy()
                 self.dashboard.show("reports")
 
@@ -760,11 +848,10 @@ class DesktopWindow:
                   style="Muted.TLabel", wraplength=355).pack(side="left", padx=(10, 0))
         ttk.Label(frame, text=_t('每日排程時間（24 小時制）')).grid(
             row=3, column=0, columnspan=2, sticky="w")
-        self.settings_schedule_editor = ScheduleEditor(frame, self.preferences)
+        self.settings_schedule_editor = ScheduleEditor(
+            frame, self.preferences,
+            hint=_t('可輸入或下拉選擇時間；保留一至五行，時間間隔至少一小時。'))
         self.settings_schedule_editor.grid(row=4, column=0, columnspan=2, sticky="ew", pady=(6, 10))
-        ttk.Label(frame, text=_t('可輸入或下拉選擇時間；保留一至五行，時間間隔至少一小時。'),
-                  style="Muted.TLabel", wraplength=520).grid(row=5, column=0, columnspan=2,
-                                                             sticky="w", pady=(0, 8))
         daily_row = ttk.Frame(frame)
         daily_row.grid(row=6, column=0, columnspan=2, sticky="ew")
         ttk.Label(daily_row, text=_t('背景排程略過剛已成功檢查的來源')).pack(side="left")
@@ -779,7 +866,8 @@ class DesktopWindow:
                 preferences = settings.Settings(output_dir=folder.get().strip(), daily=daily.get(),
                                                 schedule_times=values,
                                                 schedule_enabled=enabled,
-                                                language="en" if language.get() == "English" else "zh-TW")
+                                                language="en" if language.get() == "English" else "zh-TW",
+                                                theme=mode.get(), font_size=font_size.get())
             except settings.SettingsError as exc:
                 messagebox.showerror(_t('設定需要修正'), message(str(exc)), parent=dialog)
                 return
@@ -791,14 +879,43 @@ class DesktopWindow:
                 return _details(preferences)
 
             if self.controller.submit("settings-save", operation, cancellable=False):
+                dialog.appearance_accepted = True
                 dialog.destroy()
 
         ttk.Label(frame, text=_t("介面語言（重新開啟後套用）")).grid(row=8, column=0, sticky="w")
         ttk.Combobox(frame, textvariable=language, values=["繁體中文", "English"], state="readonly",
                      width=18).grid(row=8, column=1, sticky="e", pady=(0, 16))
-        self.settings_save_button = ttk.Button(frame, text=_t('儲存設定'), command=commit, style="Primary.TButton")
-        self.settings_save_button.grid(row=9, column=0, columnspan=2, sticky="e")
-        _center_window(dialog)
+        text_size_row = ttk.Frame(frame)
+        text_size_row.grid(row=9, column=0, columnspan=2, sticky="ew", pady=(0, 14))
+        self.settings_font_row = text_size_row
+        ttk.Label(text_size_row, text=_t("字體大小")).pack(side="left")
+        choices = ttk.Frame(text_size_row)
+        choices.pack(side="right")
+        self.settings_font_choices = {}
+        for value, caption in (("small", "小"), ("medium", "中"), ("large", "大")):
+            button = ttk.Radiobutton(choices, text=_t(caption), value=value, variable=font_size,
+                                    command=lambda: self._apply_font_size(font_size.get()))
+            button.pack(side="left", padx=(8, 0))
+            self.settings_font_choices[value] = button
+        self.settings_font_size = font_size
+        self.settings_language_combo = next(child for child in frame.winfo_children()
+                                             if isinstance(child, ttk.Combobox))
+        appearance = ttk.Frame(frame)
+        appearance.grid(row=10, column=0, columnspan=2, sticky="ew", pady=(0, 4))
+        ttk.Label(appearance, text=_t("介面外觀")).pack(side="left")
+        self.settings_theme_toggle = AppearanceToggle(
+            appearance, mode, self._apply_theme, self.dashboard.tx)
+        self.settings_theme_toggle.pack(side="right")
+        self.settings_theme_mode = mode
+        ttk.Label(frame, text=_t("立即預覽；儲存設定後保留選擇。"), style="Muted.TLabel").grid(
+            row=11, column=0, columnspan=2, sticky="w", pady=(0, 16))
+        self.update_panel = UpdatePanel(frame, self)
+        self.update_panel.grid(row=12, column=0, columnspan=2, sticky="ew")
+        self.settings_save_button = ttk.Button(footer, text=_t('儲存設定'), command=commit, style="Primary.TButton")
+        self.settings_save_button.pack(side="right")
+        width = min(pixels(dialog, 670), self.root.winfo_screenwidth() - 70)
+        height = min(pixels(dialog, 740), self.root.winfo_screenheight() - 90)
+        _center_window(dialog, width=width, height=height)
         dialog.deiconify()
         dialog.grab_set()
         entry.focus_set()

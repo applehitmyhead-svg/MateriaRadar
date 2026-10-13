@@ -9,6 +9,8 @@ import platform
 import re
 import sys
 import tomllib
+import uuid
+from datetime import UTC, datetime
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -116,6 +118,43 @@ def check_manifest(path: Path, *, require_observations: bool = True) -> dict:
     return manifest
 
 
+
+WORKBOOK_NAMES = frozenset({
+    "石油化學.xlsx", "油脂化工.xlsx", "煤化工.xlsx", "氯鹼氟矽.xlsx",
+    "化肥農化.xlsx", "鋰電光伏.xlsx", "無機鹽氣體.xlsx", "原物料價格總表.xlsx",
+})
+
+
+def check_workbooks(folder: Path, seed_manifest: dict) -> dict:
+    """Accept only eight checksummed reports made from the bundled seed."""
+    folder = Path(folder)
+    if folder.is_symlink() or not folder.is_dir():
+        raise ValueError("Price workbook folder is missing or is a symbolic link")
+    manifest_path = folder / "price-workbooks.json"
+    if manifest_path.is_symlink() or not manifest_path.is_file():
+        raise ValueError("Price workbook manifest is missing")
+    info = json.loads(manifest_path.read_text(encoding="utf-8"))
+    if (info.get("manifest_version") != 1
+            or info.get("version") != project_version()
+            or info.get("seed_id") != seed_manifest["seed_id"]
+            or info.get("database_raw_sha256") != seed_manifest["raw_sha256"]):
+        raise ValueError("Price workbook snapshot differs from the bundled seed")
+    files = info.get("files")
+    if not isinstance(files, list) or len(files) != len(WORKBOOK_NAMES):
+        raise ValueError("Price workbook manifest must list eight reports")
+    if {item.get("name") for item in files} != WORKBOOK_NAMES:
+        raise ValueError("Price workbook names differ from the approved eight reports")
+    if {item.name for item in folder.iterdir()} != WORKBOOK_NAMES | {"price-workbooks.json"}:
+        raise ValueError("Unexpected file in the price workbook folder")
+    for item in files:
+        path = folder / item["name"]
+        if (path.is_symlink() or not path.is_file()
+                or path.stat().st_size != item.get("bytes")
+                or sha256(path) != item.get("sha256")):
+            raise ValueError(f"Price workbook checksum differs: {item['name']}")
+    return info
+
+
 def metadata_files() -> list[tuple[str, str]]:
     """Retain versions/licenses, excluding editable-install machine information."""
     result = []
@@ -151,7 +190,18 @@ def build_assets(*, require_seed: bool) -> list[tuple[str, str]]:
     ])
     result.extend(metadata_files())
 
+    from feedstock.updates import source_fingerprint
+
+    config_identity = hashlib.sha256()
+    for source in sorted([*(ROOT / name for name in CONFIG_NAMES), *(ROOT / "migrations").glob("*.sql")]):
+        config_identity.update(source.relative_to(ROOT).as_posix().encode())
+        config_identity.update(bytes.fromhex(sha256(source)))
+
     info = {
+        "build_id": uuid.uuid4().hex,
+        "built_utc": datetime.now(UTC).isoformat(),
+        "source_sha256": source_fingerprint(ROOT / "src/feedstock"),
+        "configuration_sha256": config_identity.hexdigest(),
         "version": version,
         "product_name": "MateriaRadar",
         "product_name_zh": "原料海巡雷達",

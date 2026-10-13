@@ -6,9 +6,9 @@ from tkinter import ttk
 
 from PIL import Image, ImageDraw, ImageTk
 
+from . import theme
 from .controls import surface_color
 from .icons import pixels
-from .theme import BUTTON, NAVY, PRIMARY, WHITE
 
 
 class ProgressView(ttk.Frame):
@@ -20,14 +20,21 @@ class ProgressView(ttk.Frame):
                                 highlightthickness=0, background=surface_color(self))
         self.canvas.pack(fill="x")
         self.image_id = self.canvas.create_image(0, 0, anchor="nw")
-        self.outlines = [self.canvas.create_text(0, 0, font=("Arial", 9, "bold"), fill=WHITE)
+        self.outlines = [self.canvas.create_text(0, 0, font=theme.font(self, "Arial", 9, "bold"), fill=theme.WHITE)
                          for _ in range(4)]
-        self.text_id = self.canvas.create_text(0, 0, font=("Arial", 9, "bold"), fill=NAVY)
+        self.text_id = self.canvas.create_text(0, 0, font=theme.font(self, "Arial", 9, "bold"), fill=theme.INK)
         self.elapsed_label = ttk.Label(self, textvariable=elapsed, style="Muted.TLabel")
         self.elapsed_label.pack(anchor="e", pady=(3, 0))
         self.trace = value.trace_add("write", lambda *_: self.redraw())
         self.canvas.bind("<Configure>", lambda _: self.redraw())
         self.bind("<Destroy>", self._destroy, add=True)
+        self.redraw()
+
+    def refresh_theme(self, old):
+        self.canvas.configure(background=surface_color(self))
+        for item in self.outlines:
+            self.canvas.itemconfigure(item, fill=theme.WHITE)
+        self.canvas.itemconfigure(self.text_id, fill=theme.INK)
         self.redraw()
 
     def redraw(self):
@@ -36,12 +43,12 @@ class ProgressView(ttk.Frame):
         image = Image.new("RGBA", (width*4, height*4))
         draw = ImageDraw.Draw(image)
         bounds = (0, 0, width*4-1, height*4-1)
-        draw.rounded_rectangle(bounds, radius=height*2, fill=BUTTON)
+        draw.rounded_rectangle(bounds, radius=height*2, fill=theme.BUTTON)
         mask = Image.new("L", image.size)
         ImageDraw.Draw(mask).rounded_rectangle(bounds, radius=height*2, fill=255)
         fill = Image.new("RGBA", image.size)
         if percent:
-            ImageDraw.Draw(fill).rectangle((0, 0, width*4*percent/100, height*4), fill=PRIMARY)
+            ImageDraw.Draw(fill).rectangle((0, 0, width*4*percent/100, height*4), fill=theme.PRIMARY)
         fill.putalpha(Image.composite(fill.getchannel("A"), Image.new("L", image.size), mask))
         image.alpha_composite(fill)
         self.bar_image = ImageTk.PhotoImage(image.resize((width, height), Image.Resampling.LANCZOS), master=self)

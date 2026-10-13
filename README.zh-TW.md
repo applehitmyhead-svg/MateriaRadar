@@ -2,7 +2,7 @@
 
 # 原料海巡雷達（MateriaRadar）
 
-目前版本：**0.3.20**。[下載 Windows 完整資料版](https://github.com/applehitmyhead-svg/MateriaRadar/releases/tag/v0.3.20)。
+目前版本：**0.3.20**。[下載 Windows 完整資料版](https://github.com/applehitmyhead-svg/MateriaRadar-Updates/releases/latest)。
 
 一套 local-first 的價格抓取管線，涵蓋石化、油脂化工，以及周邊的大宗商品與海關統計數字。各來源
 adapter 定時抓取免費公開資料，全部落地到一個雙時態（bitemporal）的 SQLite 資料庫；`feedstock why`
@@ -15,7 +15,7 @@ adapter 定時抓取免費公開資料，全部落地到一個雙時態（bitemp
 
 0.3.20 市場總覽提供四張等寬表格：上漲、下跌、持平及前期報價。單擊商品會在另一張表同步反白並捲動到對應報價；雙擊開啟商品查詢。日報價與前一個實際報價日比較，週／月報價比較相鄰完整期間的平均價。主程式與設定視窗開啟時置中。
 
-[v0.3.20 私人下載頁](https://github.com/applehitmyhead-svg/MateriaRadar/releases/tag/v0.3.20)供授權 GitHub 協作者使用，提供 Windows x64 安裝檔、可攜完整包與獨立資料庫。資料快照建立於台灣 2026-10-08 10:56，包含 502,214 筆歷史價格與修訂；各商品報價日依來源不同。升級保留既有資料庫，核心套件、CLI、資料目錄及排程識別沿用 feedstock。本次提供 Windows 套件，未附新版 macOS 安裝檔。
+[0.3.20 公開下載頁](https://github.com/applehitmyhead-svg/MateriaRadar-Updates/releases/latest)提供 Windows x64 完整安裝檔、可攜包、完整資料庫與八份同快照 Excel。下載及程式內更新不需 GitHub 登入或權杖；設定按「檢查最新版本」即可檢查、下載、驗證並開啟安裝。升級保留既有資料庫、偏好與 Excel 輸出；核心套件、CLI、資料位置及排程識別沿用 feedstock。本次提供 Windows 套件，未附新版 macOS 安裝檔。
 
 商品查詢提供完整中英文商品名稱、英文品項、收藏、小日曆及圖表自動套用，表格顯示至漲跌百分比並保留手動拖曳調整。超過半年未更新的商品從查詢隱藏，Excel 與歷史仍保留。每日排程可設定一至五行，提供手動輸入、下拉時間及各行開關；儲存即套用。時間不得重複，包含跨午夜的間隔均至少一小時。
 
@@ -327,3 +327,8 @@ uv run feedstock-app               # 啟動桌面介面；使用既有資料位�
   就直接丟例外，讓 `feedstock status` 顯示這個序列失敗，而不是悄悄記到錯的價格。
 - 七本 `docs/*-price.xlsm` 自 2026-09-08 起依使用者要求納入 Git；更新用 `feedstock export`。
   本機備份與 `.xlsx` 匯出仍排除於版控（見 `.gitignore`）。
+
+
+## 公開下載與免權杖更新
+
+[MateriaRadar-Updates 公開通道](https://github.com/applehitmyhead-svg/MateriaRadar-Updates/releases/latest)提供完整 Windows 安裝版、可攜版、資料庫及八份同快照 Excel。請先安裝本次新版；之後設定的「檢查最新版本」可直接檢查、下載並驗證更新，不需 GitHub 登入或權杖。通道工具與 schema 以 MIT 開放。

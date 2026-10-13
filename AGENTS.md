@@ -14,6 +14,12 @@
 - 確認當前環境的 `feedstock.db.db_path()` 再操作資料；預設正式資料在 `%LOCALAPPDATA%\Feedstock\feedstock.db`，repo 根另有舊 DB，不能混用。
 - Windows 資料操作用 PowerShell。正式資料庫寫入工作串行；狀態檢查用唯讀連線。不因舊 Claude Bash 的 MSIX 路徑問題就假定目前環境也被重導。
 
+### Windows 實際版面檢查的專案持續授權（2026-10-12）
+
+- 使用者已明確授權本專案後續使用既有 Windows Python 3.14／uv，執行實際介面啟動、版面與互動檢查及其必要測試；此授權持續有效，直到使用者撤回，不需每次再次詢問。
+- 上述檢查可透過 Windows 終端啟動既有工具，使用隔離測試資料、測試視窗與必要截圖。Local Workspace MCP 的 Docker 缺少 Python 3.14／Tk 時，直接沿用此項授權。
+- 其他檔案修改與資料處理仍走 Feedstock Local Workspace MCP；其他操作依其既有授權與原規則執行。這項專案授權優先於先前僅限當次的版面檢查例外紀錄。
+
 ## 資料與價格口徑
 
 - 保留雙時間、append-only 設計及完整修訂鏈。knowledge time 取 fetch 時間；不可覆寫歷史、虛構價格或用今天匯率代替歷史 as-of 匯率。
