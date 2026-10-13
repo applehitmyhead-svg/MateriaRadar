@@ -111,10 +111,12 @@ def raster(kind: str, size: tuple[int, int], color=None, *, selected=False, stat
         line([(9, 9), (23, 23)], width=3)
         line([(23, 9), (9, 23)], width=3)
     elif kind == "pause":
-        for x in (9, 20):
-            draw.rounded_rectangle(box((x, 7, x+4, 25)), radius=sx, fill=color)
+        for x in (8, 19):
+            draw.rounded_rectangle(box((x, 7, x+5, 25)), radius=sx, fill=color)
     elif kind == "play":
         draw.polygon([(10*sx, 6*sy), (26*sx, 16*sy), (10*sx, 26*sy)], fill=color)
+    elif kind == "stop":
+        draw.rounded_rectangle(box((7, 7, 25, 25)), radius=2*sx, fill=color)
     elif kind == "price_swap":
         line([(10, 25), (10, 7)], width=2.2)
         line([(5, 12), (10, 7), (15, 12)], width=2.2)

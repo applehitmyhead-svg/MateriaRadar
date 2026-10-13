@@ -1,5 +1,5 @@
 #ifndef AppVersion
-  #define AppVersion "0.3.12"
+  #error "AppVersion must be supplied by packaging/build.py."
 #endif
 #ifndef BundleDir
   #define BundleDir "..\..\dist\Feedstock"
@@ -198,12 +198,68 @@ begin
   end;
 end;
 
+procedure RemoveObsoleteAppMetadata;
+var
+  RootPath, CurrentName, VersionPart, TargetPath: String;
+  FindRec, RootRec: TFindRec;
+  Index, Dots: Integer;
+  ValidVersion: Boolean;
+begin
+  RootPath := ExpandFileName(ExpandConstant('{app}\_internal'));
+  CurrentName := 'feedstock-{#AppVersion}.dist-info';
+  if not FindFirst(RootPath, RootRec) then
+    Exit;
+  try
+    if (RootRec.Attributes and FILE_ATTRIBUTE_REPARSE_POINT) <> 0 then
+      Exit;
+  finally
+    FindClose(RootRec);
+  end;
+  if not DirExists(RootPath + '\' + CurrentName) then
+    Exit;
+  if FindFirst(RootPath + '\feedstock-*.dist-info', FindRec) then
+  begin
+    try
+      repeat
+        if ((FindRec.Attributes and FILE_ATTRIBUTE_DIRECTORY) <> 0) and
+           ((FindRec.Attributes and FILE_ATTRIBUTE_REPARSE_POINT) = 0) and
+           (CompareText(FindRec.Name, CurrentName) <> 0) then
+        begin
+          VersionPart := Copy(FindRec.Name, Length('feedstock-') + 1,
+                              Length(FindRec.Name) - Length('feedstock-') - Length('.dist-info'));
+          ValidVersion := (VersionPart <> '') and (Pos('..', VersionPart) = 0) and
+                          (Copy(VersionPart, 1, 1) <> '.') and
+                          (Copy(VersionPart, Length(VersionPart), 1) <> '.');
+          Dots := 0;
+          for Index := 1 to Length(VersionPart) do
+          begin
+            if VersionPart[Index] = '.' then
+              Dots := Dots + 1
+            else if (VersionPart[Index] < '0') or (VersionPart[Index] > '9') then
+              ValidVersion := False;
+          end;
+          if ValidVersion and (Dots = 2) then
+          begin
+            TargetPath := ExpandFileName(RootPath + '\' + FindRec.Name);
+            if CompareText(ExtractFileDir(TargetPath), RootPath) = 0 then
+              if not DelTree(TargetPath, True, True, True) then
+                Log('Retained obsolete app metadata: ' + TargetPath);
+          end;
+        end;
+      until not FindNext(FindRec);
+    finally
+      FindClose(FindRec);
+    end;
+  end;
+end;
+
 procedure CurStepChanged(CurStep: TSetupStep);
 var
   LanguageCode: String;
 begin
   if CurStep = ssPostInstall then
   begin
+    RemoveObsoleteAppMetadata;
     if ActiveLanguage = 'english' then
       LanguageCode := 'en'
     else

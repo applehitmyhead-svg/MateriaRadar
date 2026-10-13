@@ -148,7 +148,11 @@ class DesktopWindow:
         style.theme_use("clam")
         self.checkbox_images = _checkbox_images(self.root)
         self.root.feedstock_checkbox_images = self.checkbox_images
-        self.pause_images = {kind: photo(self.root, kind, size=16) for kind in ("pause", "play")}
+        self.job_images = {(kind, state): photo(
+            self.root, kind, theme.MUTED if state == "disabled" else theme.DANGER if kind == "stop" else theme.INK,
+            size=20) for kind in ("pause", "play", "stop") for state in ("normal", "disabled")}
+        self.root.feedstock_job_images = self.job_images
+        self.pause_images = {kind: self.job_images[kind, "normal"] for kind in ("pause", "play")}
         style.element_create(
             "LargeCheck.indicator",
             "image",
@@ -411,8 +415,10 @@ class DesktopWindow:
         self.log.pack(side="left", fill="both", expand=True)
         footer = ttk.Frame(body)
         footer.pack(fill="x", pady=(10, 0))
-        ttk.Label(footer, text=_t('原料海巡雷達 {v0} · 資料與 Excel 保存在此電腦').format(v0=__version__),
-                  style="Muted.TLabel").pack(side="left")
+        self.version_label = ttk.Label(
+            footer, text=_t('原料海巡雷達 {v0} · 資料與 Excel 保存在此電腦').format(v0=__version__),
+            style="Muted.TLabel")
+        self.version_label.pack(side="left")
         self.schedule_button = ttk.Button(footer, text=_t('排程設定'), command=self._schedule_dialog)
         self.schedule_button.pack(side="right")
         statusbar = ttk.Frame(self.root, padding=(18, 8))
@@ -432,13 +438,17 @@ class DesktopWindow:
             button.configure(state="normal" if busy and cancellable else "disabled")
         for button in self.pause_buttons:
             button.configure(state="normal" if busy and cancellable and pausable else "disabled",
-                             text=_t('暫停'), image=self.pause_images["pause"])
+                             text=_t('暫停'), image=self._job_image("pause"))
         self.dashboard.set_sources_busy(busy or not self.ready)
 
+    def _job_image(self, kind):
+        return (self.job_images[kind, "normal"], "disabled", self.job_images[kind, "disabled"])
+
     def job_controls(self, parent):
-        cancel = ttk.Button(parent, text=_t('取消'), command=self._cancel, state="disabled")
+        cancel = ttk.Button(parent, text=_t('取消'), image=self._job_image("stop"), compound="left",
+                            command=self._cancel, state="disabled", width=10)
         cancel.pack(side="right")
-        pause = ttk.Button(parent, text=_t('暫停'), image=self.pause_images["pause"], compound="left",
+        pause = ttk.Button(parent, text=_t('暫停'), image=self._job_image("pause"), compound="left",
                            command=self._pause_resume, state="disabled", width=10)
         pause.pack(side="right", padx=(0, 8))
         self.pause_buttons.append(pause)
@@ -558,7 +568,7 @@ class DesktopWindow:
             waiting = event.kind != "resumed"
             for button in self.pause_buttons:
                 button.configure(text=_t('繼續') if waiting else _t('暫停'),
-                                 image=self.pause_images["play" if waiting else "pause"])
+                                 image=self._job_image("play" if waiting else "pause"))
             labels = {"pausing": _t('暫停中'), "paused": _t('已暫停'), "resumed": _t('處理中')}
             self.status_text.set(labels[event.kind])
             descriptions = {
@@ -1155,7 +1165,8 @@ def run(*, smoke: bool = False, smoke_output: Path | None = None) -> int:
                 raise ValueError("Application icons are missing display sizes")
             if app.language == "en" and any(re.search(r"[\u4e00-\u9fff]", text) for text in texts):
                 raise ValueError("Untranslated English interface text")
-            result = {"ok": True, "catalogs": [book.label for book in catalogs.BOOKS],
+            result = {"ok": True, "version": __version__, "version_label": str(app.version_label.cget("text")),
+                      "catalogs": [book.label for book in catalogs.BOOKS],
                       "dashboard_checked": dashboard_checks,
                       "tk": root.tk.call("info", "patchlevel"), "title": root.title(),
                       "language": app.language, "dialogs_checked": ["settings", "schedule"],

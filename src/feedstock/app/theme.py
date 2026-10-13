@@ -243,6 +243,11 @@ def apply(root, mode):
             bitmap = raster(kind, (picture.width(), picture.height()), selected=selected, state=state)
             picture.paste(bitmap)
             picture.raster = bitmap
+    for (kind, state), picture in getattr(root, "feedstock_job_images", {}).items():
+        color = MUTED if state == "disabled" else DANGER if kind == "stop" else INK
+        bitmap = raster(kind, (picture.width(), picture.height()), color=color)
+        picture.paste(bitmap)
+        picture.raster = bitmap
     for canvas in list(getattr(root, "feedstock_charts", ())):
         with contextlib.suppress(tk.TclError):
             if canvas.get_tk_widget().winfo_exists():

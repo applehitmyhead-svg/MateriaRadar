@@ -210,6 +210,9 @@ def smoke(bundle: Path, *, require_seed: bool, https: bool) -> dict:
         gui_result = json.loads(gui_report.read_text(encoding="utf-8"))
         if gui_result.get("ok") is not True or gui_result.get("catalogs") != list(BOOK_NAMES):
             raise ValueError("GUI smoke did not confirm a working window with all seven books")
+        if (gui_result.get("version") != info["version"]
+                or info["version"] not in gui_result.get("version_label", "")):
+            raise ValueError("Frozen GUI displays a version different from its build")
         dashboard_required = {"four-series-chart", "completed-period-averages", "simplified-quote-frequencies",
                                "due-update-action", "full-update-action", "sidebar-settings",
                                "clean-page-headings", "stable-chart-hover", "concise-price-copy",
