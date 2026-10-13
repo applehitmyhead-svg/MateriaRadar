@@ -1,5 +1,7 @@
 # MateriaRadar 0.3.20 交付與 GitHub 發行
 
+**最新交付：2026-10-13 的 0.3.20 完整版已發布至[公開更新通道](https://github.com/applehitmyhead-svg/MateriaRadar-Updates/releases/tag/v0.3.20)，下載不需帳號或權杖。** 本文件保留先前交付與回復證據，最後一節記錄目前公開成品。
+
 交付日期：2026-10-08，同版覆蓋更新。Windows 封裝程式來源：`afd2433b00e4b32ba913eaa44d8bcbc47d8b8185`。原始碼與完整套件位於私人儲存庫 [applehitmyhead-svg/MateriaRadar](https://github.com/applehitmyhead-svg/MateriaRadar)，下載頁為 [v0.3.20](https://github.com/applehitmyhead-svg/MateriaRadar/releases/tag/v0.3.20)。
 
 ## 市場總覽與前期報價
@@ -143,6 +145,16 @@ Windows Python 3.14.2／uv：最終1017項測試，0錯誤／失敗／略過，R
 本次僅本機完整版交付，未實際安裝、改寫正式 DB／Excel／使用者偏好／OS排程、重跑爬蟲或推送 GitHub，Mac未重建。既有七本正式價格修改、八項保護搬移及其他工作保留。
 
 
-## 2026-10-13：公開免權杖更新通道
+## 2026-10-13：0.3.20 公開免權杖更新與完整版發行完成
 
-使用者授權推送最新版並建立獨立公開通道。更新器已改讀 MateriaRadar-Updates 的公開 latest.json，所有檢查／下載均匿名，不讀取或提示 GitHub 權杖；維持 SHA-256、版本／建置 ID、防降版及安全安裝。通道工具與 schema 已以 MIT 開放；完整新版安裝檔仍在驗證與待上傳。全套1026 tests、Ruff及四組雙語／縮放各22項情境通過。原始碼將推送 MateriaRadar main，既有八項保護搬移、私有憑證及本機備份不納入。發行資產及匿名下載須在上線後另行核對，不能將此段原始碼進度當成完整發行完成。
+最新程式已推送至 [MateriaRadar main](https://github.com/applehitmyhead-svg/MateriaRadar/tree/main)。此次封裝程式來源為 b54f6d874ccb25eac5b208826c85a24619b422e0；更新器固定讀取獨立公開 [MateriaRadar-Updates 的 0.3.20 發行](https://github.com/applehitmyhead-svg/MateriaRadar-Updates/releases/tag/v0.3.20) 與 releases/latest/download/latest.json，檢查及下載均匿名，不讀取或提示 GitHub 權杖。通道工具與 schema 以 MIT 開放，原應用程式儲存庫維持私人。原私人 v0.3.20 發行頁已加上新版公開下載指引，舊資產保留為歷史。
+
+桌面 MateriaRadar-0.3.20-Windows-x64-Full-Data-Setup.exe 已於台灣 2026-10-13 17:51 備份後覆蓋，版本仍 0.3.20，107,873,240 bytes，SHA-256：45f6afd735a5cb9b2b4a28cdc8677ce4a06ce6c745d95c78d4547822dfee1785。建置 ID 19125495e10d4d429763125f1047c317，UTC 建置時間 2026-10-13T09:40:31.425133+00:00，程式 SHA-256 fa16f5d59d94e53da6ba91971075ff5a4adaac5bf0f539ca61e9e763989c46e3。公開發行共七份資產：Windows 完整安裝檔、可攜完整包、獨立資料庫、資料庫 manifest、封裝驗證、SHA256SUMS 與 latest.json；GitHub 的大小與 SHA-256 均和本地相符。
+
+完整種子 a2bd27946e4b4345a6bafad98ffb039c、schema 9、快照 476404，505,556 筆價格歷史與修訂、708 條資料庫序列。正式資料庫於封裝前與交付時以唯讀備份核對一致；最近成功取得資料為台灣 **2026-10-13 15:44:05**（UTC 2026-10-13T07:44:05.774Z）。七本明細與價格總表共八份 Excel 使用相同快照，收錄在安裝位置的 Excel 資料夾；產品識別碼分頁 695 列，HS6／完整 CCC 各 693、CAS 552、UN 249。各商品報價日依來源保留，未補造當日報價。
+
+完整 1,026 項 pytest、Ruff、四組雙語／縮放版面、封裝 CLI／doctor／八份凍結匯出、三輪 GUI、GUI 與 CLI 各 97 個內嵌模組與來源 bytecode、ZIP CRC、獨立資料庫匯入／完整性、全部 observation 欄位與來源快照逐列雜湊，以及既有資料／設定保留驗證通過。三組封裝內介面各 56 項基礎檢查及 22 項功能情境，沒有 callback 或版面警告。GitHub 原生 [驗證 38377865043](https://github.com/applehitmyhead-svg/MateriaRadar/actions/runs/38377865043) 的 Windows x64、Mac ARM、Mac Intel 全數成功；本次發行只提供 Windows 完整安裝檔，Mac 未重新封裝。Aqua 的置中檢查容許原生內容座標八像素取整差異，實際置中行為未改；Windows 仍按兩像素核對。
+
+公開上線後以實際更新器、不附 Authorization、未呼叫 GitHub API 的連線驗證：同封裝回報「已是最新版本」；前一個 0.3.20 封裝辨識為可更新的同版新建置。完整匿名下載 107,873,240 bytes 的安裝檔，SHA-256 與桌面及已發布資產完全相同，沒有殘留 partial。初次請手動下載安裝本版一次，之後在設定按「檢查最新版本」即可免權杖更新。防降版、版本／建置 ID、固定資產 URL、下載大小與雜湊，以及更新前工作鎖與資料保留規則均保留。
+
+證據與舊版備份位於 build/repack-0.3.20-public-final-20261013/，包含 delivery.json、publication.json、anonymous-verification.json、github-ci.json、full-verification.json 及 compiled-ui-summary.json；七份成品同步於 dist/release-0.3.20/。沒有實際啟動安裝檔或寫入正式資料庫、使用者設定、排程及既有工作活頁簿；八項保護文件搬移與本機未追蹤內容保持原狀。

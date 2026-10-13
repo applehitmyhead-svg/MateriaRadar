@@ -107,7 +107,7 @@ Mac 移除前，先在 Feedstock 的「排程設定」**停用此版本管理的
 
 使用者不需 GitHub 帳號或權杖。舊的 GitHub 授權不再讀取，也不包含在安裝檔內。第一次請從[公開更新通道](https://github.com/applehitmyhead-svg/MateriaRadar-Updates/releases/latest)下載安裝本次新版，之後即可使用程式內免權杖更新。Windows 更新保留既有資料庫、使用者設定與 Excel；其他系統若尚無適用安裝檔則顯示原因。
 
-本節功能已於 2026-10-13 13:22 封裝進本機 Windows x64 0.3.20 完整版，桌面同名安裝檔已備份後覆蓋。含最新正式資料快照及八份 Excel 價格表；本次未推送或替換 GitHub 線上安裝檔。
+本節功能已於 **2026-10-13 17:51** 重新封裝進 Windows x64 0.3.20 完整版，桌面同名安裝檔已備份後覆蓋，並發布至[公開更新通道](https://github.com/applehitmyhead-svg/MateriaRadar-Updates/releases/tag/v0.3.20)。內含最近成功取得時間為當日 15:44 的完整資料快照及八份 Excel；未登入的版本檢查與完整安裝檔下載已實測通過。
 
 
 ## 字體大小與排程設定分開儲存（0.3.20 本機更新）
