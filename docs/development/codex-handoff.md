@@ -636,3 +636,18 @@ Windows Python 3.14.2／uv：最終1017項測試，0錯誤／失敗／略過，R
 最終1078 pytest、Ruff、正式只讀doctor通過；四組中英／日夜／96與144 DPI的小中大字級及自動儲存重開、兩語真正UI的一年價格線240點與Y軸USD/MT／識別碼通過，無Tk回呼錯誤。四份Excel ZIP、來源／日期／價格／單位／HS／CAS／UN、巨集雜湊及原生Excel視覺核對通過，無待重建檔案。證據與修改前備份在 exports/ethylene-settings-20261013/。
 
 本次為本機程式、正式 DB 和Excel修改。版本保持0.3.20；尚未重新封裝桌面安裝檔、更新實際已安裝程式、推送GitHub或變更公開更新通道。原有八項保護搬移及其他本機內容保留。
+
+
+## 2026-10-14：乙烯日價與設定自動儲存完整版已公開發行
+
+版本維持0.3.20，最新[公開更新通道](https://github.com/applehitmyhead-svg/MateriaRadar-Updates/releases/tag/v0.3.20-build.20261014.1)以v0.3.20-build.20261014.1識別這次封裝；原程式來源 `0fdfbfbdec16032135e3d906a0f1e6d273fe28ad` 已推送 MateriaRadar main。新增乙烯 CFR 東北亞公開日價、472個有效報價日（2024-10-14～2026-10-12，最新1,130 USD/MT），並包含設定關閉自動儲存、確認後重置及簡化排程提示。
+
+桌面 `MateriaRadar-0.3.20-Windows-x64-Full-Data-Setup.exe` 已於台灣2026-10-14 02:51備份後覆蓋，108,218,270 bytes，SHA-256 `cd5e1505ee2975d27362ce42c05a82ab08b934f5552f018d9b4dc987e8c69666`。公開七份資產、桌面與dist/release-0.3.20皆相同；舊桌面安裝檔及資料保留於本次before/native。
+
+正式資料庫唯讀快照476851，完整506,055筆價格歷史與修訂、709條序列；最近成功取得資料為台灣2026-10-14 00:08:49，各商品的報價日依來源保留。內附七本明細及價格總表共八份同快照Excel，識別碼分頁696列。種子983e1407c7cf40b9af0ccede47ffb585，建置ID b469317fa0b64c68b1b6016242472f69。既有安裝升級保留使用者DB、設定與Excel，不以種子覆蓋。
+
+1,078項來源測試及Ruff、GUI/CLI各98個實際內嵌模組比對、完整種子獨立匯入、全部價格／修訂欄位雜湊、ZIP CRC、八份報表與既有資料保留通過。封裝內程式碼三組中英／日夜／96與144 DPI設定版面、43項乙烯與設定功能測試、兩語240點一年乙烯圖表通過；故意加入舊0.3.13 metadata後，真正GUI及CLI仍顯示0.3.20。原生[GitHub檢查](https://github.com/applehitmyhead-svg/MateriaRadar/actions/runs/38448683730)的Windows、Mac ARM、Mac Intel全數成功，本次正式安裝檔只發布Windows x64。
+
+上線後用實際更新器匿名驗證，舊0.3.13辨識為新版本、上一0.3.20辨識為同版新封裝、本次封裝為已是最新版本；完整匿名下載108,218,270 bytes並核對SHA-256與桌面相同，無Authorization或GitHub API，也無殘留partial。未執行真正安裝或改動正式資料庫、使用者設定及排程。
+
+本機證據與備份：build/repack-0.3.20-ethylene-settings-20261014/，包含snapshot、workbook-verification、full-verification、compiled-ui-summary、frozen-overlay-verification、delivery、publication、anonymous-verification與github-ci。原八項保護文件搬移保留。
