@@ -623,3 +623,16 @@ Windows Python 3.14.2／uv：最終1017項測試，0錯誤／失敗／略過，R
 程式來源 43357b2991e448a308ee45feec1d5f7c796f1e31 已推送 main；[GitHub原生驗證 38392286497](https://github.com/applehitmyhead-svg/MateriaRadar/actions/runs/38392286497) 的Windows、Mac ARM、Mac Intel全數通過。上線後匿名檢查：舊0.3.13判為新版本、前一0.3.20判為同版新建置、目前封裝判為最新；完整下載108,023,703 bytes，SHA-256與桌面及發行資產一致，全程無權杖或GitHub API。正式安裝、原有排程與工作資料並未由測試操作；用戶可從設定再次更新，或關閉程式後執行桌面修正版安裝檔。
 
 封裝／備份與線上證據在 build/repack-0.3.20-upgrade-fix-20261013/，包括 delivery.json、publication.json、anonymous-verification.json、github-ci.json、frozen-overlay-verification.json、full-verification.json 與 compiled-ui-summary.json。來源檔與價格資料不混用 repo 舊資料庫；既有八項保護搬移及本機未追蹤內容保留。
+
+
+## 2026-10-14：乙烯公開日價、設定關閉自動儲存與重置
+
+新增隆眾公開晨報的乙烯 CFR 東北亞獨立日價序列（USD/MT、C2H4），專用乙烯日報需會員而未採用。已核對 389 篇文章、57 個日期窗，回填 472 個有效報價日（2024-10-14～2026-10-12），最新 1,130 USD/MT。parser_version=3；價格日期取表格明列日期，週末、休市、空白與不明單位不補造，疑似錯植月份留提示。原韓國海關 FOB 月價與中國域內價保持獨立，沒有跨口徑 HISTORY_FILL。[來源與方法](ethylene-daily-source.md)。
+
+正式 DB 已先備份，再用同一批原始回應與真正取得 UTC 寫回，新增 487 筆價格／修訂，合計 506055 筆、709 序列，快照476851。既有505568筆全部欄位雜湊相同；使用者設定、排程與金鑰保留。石油化學 xlsm、價格總表及 Documents/原物料價格 的兩份 xlsx 使用同快照更新。保留近400日 Excel 呈現與完整 DB 歷史，既有比較圖、隱藏資料分頁及VBA均保留。
+
+設定的排程提示縮成「保留一至五行」，移除外觀預覽敘述。關閉設定視窗與 Escape 自動儲存有變動的欄位；無變動不寫入，保留 auto 語言與預設路徑語義。寫入或排程失敗保留視窗和草稿供修正／重試；背景更新中關閉會等待後儲存。重建 Excel 也先提交所有設定再執行。底部改為「重置設定」，透過確認／取消二次確認恢復 Settings() 原始預設，保留價格、Excel、收藏、比較組合和來源金鑰。設定變更仍沿用 OS 排程管理權檢查及失敗還原。
+
+最終1078 pytest、Ruff、正式只讀doctor通過；四組中英／日夜／96與144 DPI的小中大字級及自動儲存重開、兩語真正UI的一年價格線240點與Y軸USD/MT／識別碼通過，無Tk回呼錯誤。四份Excel ZIP、來源／日期／價格／單位／HS／CAS／UN、巨集雜湊及原生Excel視覺核對通過，無待重建檔案。證據與修改前備份在 exports/ethylene-settings-20261013/。
+
+本次為本機程式、正式 DB 和Excel修改。版本保持0.3.20；尚未重新封裝桌面安裝檔、更新實際已安裝程式、推送GitHub或變更公開更新通道。原有八項保護搬移及其他本機內容保留。

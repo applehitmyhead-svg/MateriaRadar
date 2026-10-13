@@ -84,7 +84,7 @@ _SOURCE_LABEL = {
     "czce_daily": "中國期交所", "shfe_daily": "中國期交所",
     "sina_futures": "中國期交所",              # DCE/CZCE settlements via Sina's free k-line feed
     "icc_weekly": "ICC週報", "baiinfo_lead": "百川盈孚", "oilchem_channel": "隆众資訊",
-    "sci99_infolist": "卓創資訊",
+    "sci99_infolist": "卓創資訊", "oilchem_public_daily": "隆眾公開晨報",
     "nbs_bulk_price": "國統局旬報", "cctd_echarts": "中國煤炭市場網",
 }
 
@@ -156,6 +156,7 @@ _EN_KEYWORDS = [
 # once its (2-Ethylhexyl) note is stripped, PMMA becomes 'Poly', and ABS/EVA/TDI/PTA keep a
 # stray acronym prefix ('EVA  Ethylene…'). Keyed by catalog suffix; wins over extraction.
 EN_OVERRIDE = {
+    "ethylene_nea_oilchem": "Ethylene (Northeast Asia · CFR)",
     "benzene": "Benzene", "benzene_kr": "Benzene", "benzene_kr_customs": "Benzene",
     "dos": "Dioctyl Sebacate", "pmma": "Polymethyl Methacrylate",
     "pta": "Purified Terephthalic Acid", "eva": "Ethylene Vinyl Acetate",
@@ -320,7 +321,7 @@ TREE: list[tuple[str, list[str]]] = [
                     "bunker_180cst_sci", "n_butane_sci", "isobutane_sci", "base_oil_150sn_regen_sci",
                     "sulfur_solid_sci", "sulfur_liquid_sci", "ethane_shaanxi_sci",
                     "propane_sci"]),
-    ("三、烯烴", ["ethylene", "ethylene_kr", "propylene", "propylene_fut", "bd", "eo", "po", "ech",
+    ("三、烯烴", ["ethylene", "ethylene_nea_oilchem", "ethylene_kr", "propylene", "propylene_fut", "bd", "eo", "po", "ech",
               "isobutylene_sci", "piperylene_sci"]),
     ("四、芳烴", ["benzene", "benzene_fut", "benzene_kr", "benzene_kr_customs", "nbs_benzene", "toluene", "styrene", "styrene_fut",
               "phenol", "chlorobenzene", "aniline", "px", "px_fut", "mx", "mx_jp", "mixed_xylene",
@@ -448,6 +449,7 @@ PROXY: dict[str, tuple[str, float]] = {
     # Korea Customs HSK-10 monthly unit values (USD/MT already; factor 1) — the free
     # deep-history route for products the Chinese boards only picked up in 2023-25.
     "ethylene_kr": ("kr.customs.ethylene_export", 1.0),
+    "ethylene_nea_oilchem": ("intl.spot.ethylene_nea_oilchem", 1.0),
     "mtbe_kr": ("kr.customs.mtbe", 1.0),
     "mx_jp": ("jp.trade.mx_export", 1.0),
     # Liquid-paraffin deep-history spine, Korea HSK-10 export FOB, monthly 2002→ — the
@@ -552,7 +554,7 @@ FAMILY = {
     "jet_kerosene_usgulf": "★航空煤油", "jet_kerosene_kr": "★航空煤油",
     "jet_kerosene_official": "★航空煤油", "jet_kerosene_cpc": "★航空煤油",
     "jet_kerosene_sg": "★航空煤油",
-    "ethylene": "★乙烯", "ethylene_kr": "★乙烯", "mtbe": "★MTBE", "mtbe_kr": "★MTBE",
+    "ethylene": "★乙烯", "ethylene_kr": "★乙烯", "ethylene_nea_oilchem": "★乙烯", "mtbe": "★MTBE", "mtbe_kr": "★MTBE",
     "benzene": "★純苯", "benzene_kr": "★純苯", "benzene_kr_customs": "★純苯",
     "fuel_oil": "★燃料油", "fuel_oil_sg180": "★燃料油", "fuel_oil_sg380": "★燃料油",
     "ba": "★丙烯酸丁酯BA", "ba_kr": "★丙烯酸丁酯BA", "dos": "★DOS", "dos_kr": "★DOS",
@@ -658,6 +660,7 @@ SHORT = {
     # 未來加入 TREE 時直接引用；SHORT 列出不影響現有 TREE（export._short 對未在 TREE 的鍵無操作）。
     "fishing_oil_a_cpc": "甲種漁船油·台灣中油", "marine_diesel_heavy_cpc": "海運重柴油·台灣中油",
     "base_oil_150n_baiinfo": "基礎油二類150N·中國EXW",
+    "ethylene_nea_oilchem": "乙烯·東北亞CFR",
     "ethylene_kr": "乙烯·韓FOB", "mtbe_kr": "MTBE·韓關",
     "benzene_kr": "純苯·韓FOB", "benzene_kr_customs": "純苯·韓海關月均",
     "fuel_oil_sg180": "新加坡180·FOB", "fuel_oil_sg380": "新加坡380·FOB",

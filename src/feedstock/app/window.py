@@ -531,6 +531,10 @@ class DesktopWindow:
         elapsed = _t('已運行 {v0}').format(v0=self.job_progress.elapsed_text)
         if self.elapsed_text.get() != elapsed:
             self.elapsed_text.set(elapsed)
+        pending = getattr(self, "_settings_close_pending", None)
+        if pending is not None and not self.controller.busy:
+            self._settings_close_pending = None
+            pending()
         if self.closing and not self.controller.busy:
             self.root.destroy()
             return
@@ -651,6 +655,11 @@ class DesktopWindow:
                 self._confirm_schedule(result)
             if event.name == "settings-save" and not self.ready:
                 self._startup()
+        if event.name == "settings-save" and event.kind in {"finished", "error"}:
+            completed = getattr(self, "_settings_save_completed", None)
+            self._settings_save_completed = None
+            if completed is not None:
+                completed(event.kind == "finished")
 
     def _apply_details(self, result: dict[str, Any]) -> None:
         self.preferences = result["preferences"]
@@ -699,6 +708,10 @@ class DesktopWindow:
             self.controller.pause()
 
     def _close(self) -> None:
+        dialog = getattr(self, "settings_dialog", None)
+        if dialog is not None and dialog.winfo_exists() and not self.closing:
+            self.settings_close(after_saved=lambda: self.root.after_idle(self.root.destroy))
+            return
         if self.controller.busy:
             if messagebox.askyesno(_t('工作進行中'), _t('要取消目前工作並在安全停止後關閉程式嗎？'),
                                    parent=self.root):
@@ -803,8 +816,9 @@ class DesktopWindow:
 
         for sequence in ("<MouseWheel>", "<Button-4>", "<Button-5>"):
             dialog.bind(sequence, wheel)
-        mode = tk.StringVar(value=self.preferences.theme)
-        initial_mode = self.preferences.theme
+        initial_preferences = self.preferences
+        mode = tk.StringVar(value=initial_preferences.theme)
+        initial_mode = initial_preferences.theme
         font_size = tk.StringVar(value=self.preferences.font_size)
         initial_font_size = self.preferences.font_size
         dialog.appearance_accepted = False
@@ -821,9 +835,14 @@ class DesktopWindow:
                 self.root.after_idle(restore_preview)
 
         dialog.bind("<Destroy>", dismissed, add=True)
-        folder = tk.StringVar(value=str(self.output_dir or self.preferences.output_dir))
-        daily = tk.BooleanVar(value=self.preferences.daily)
+        folder = tk.StringVar(value=str(self.output_dir or initial_preferences.output_dir))
+        daily = tk.BooleanVar(value=initial_preferences.daily)
         language = tk.StringVar(value="English" if self.language == "en" else "繁體中文")
+        initial_folder, initial_language = folder.get(), language.get()
+        self.settings_folder = folder
+        self.settings_daily = daily
+        self.settings_language = language
+        dialog.saving = False
         ttk.Label(frame, text=_t('Excel 輸出資料夾')).grid(row=0, column=0, columnspan=2, sticky="w")
         entry = ttk.Entry(frame, textvariable=folder, width=57)
         entry.grid(row=1, column=0, sticky="ew", pady=(6, 8))
@@ -836,18 +855,11 @@ class DesktopWindow:
         ttk.Button(frame, text=_t('瀏覽…'), command=choose).grid(row=1, column=1, padx=(8, 0), pady=(6, 8))
 
         def rebuild() -> None:
-            from dataclasses import replace
+            def start_export():
+                if self._start_job("export", False):
+                    self.dashboard.show("reports")
 
-            try:
-                preferences = replace(self.preferences, output_dir=folder.get().strip(),
-                                      theme=mode.get(), font_size=font_size.get())
-            except settings.SettingsError as exc:
-                messagebox.showerror(_t('設定需要修正'), message(str(exc)), parent=dialog)
-                return
-            if self._start_job("export", False, preferences=preferences, save_preferences=True):
-                dialog.appearance_accepted = True
-                dialog.destroy()
-                self.dashboard.show("reports")
+            commit(after_saved=start_export)
 
         rebuild_row = ttk.Frame(frame)
         rebuild_row.grid(row=2, column=0, columnspan=2, sticky="ew", pady=(0, 18))
@@ -860,7 +872,7 @@ class DesktopWindow:
             row=3, column=0, columnspan=2, sticky="w")
         self.settings_schedule_editor = ScheduleEditor(
             frame, self.preferences,
-            hint=_t('可輸入或下拉選擇時間；保留一至五行，時間間隔至少一小時。'))
+            hint=_t('保留一至五行。'))
         self.settings_schedule_editor.grid(row=4, column=0, columnspan=2, sticky="ew", pady=(6, 10))
         daily_row = ttk.Frame(frame)
         daily_row.grid(row=6, column=0, columnspan=2, sticky="ew")
@@ -870,27 +882,111 @@ class DesktopWindow:
         ttk.Label(frame, text=_t('排程會抓價並重建八份報表；電腦需開機且使用者已登入。'),
                   style="Muted.TLabel", wraplength=520).grid(row=7, column=0, columnspan=2, sticky="w", pady=(10, 18))
 
-        def commit() -> None:
+        def selected_preferences() -> settings.Settings:
+            values, enabled = self.settings_schedule_editor.values()
+            output = folder.get().strip()
+            selected_language = "en" if language.get() == "English" else "zh-TW"
+            return settings.Settings(
+                output_dir=initial_preferences.output_dir if output == initial_folder else output,
+                daily=daily.get(), schedule_times=values, schedule_enabled=enabled,
+                language=initial_preferences.language if language.get() == initial_language else selected_language,
+                theme=mode.get(), font_size=font_size.get(),
+            )
+
+        def populate(preferences):
+            nonlocal initial_preferences, initial_folder, initial_language, initial_mode, initial_font_size
+            initial_preferences = preferences
+            folder.set(str(preferences.resolved_output_dir()))
+            daily.set(preferences.daily)
+            language.set("English" if resolve_language(preferences.language) == "en" else "繁體中文")
+            mode.set(preferences.theme)
+            font_size.set(preferences.font_size)
+            self.settings_schedule_editor.set_values(preferences)
+            initial_folder, initial_language = folder.get(), language.get()
+            initial_mode, initial_font_size = preferences.theme, preferences.font_size
+            self._apply_theme(preferences.theme)
+            self._apply_font_size(preferences.font_size)
+
+        def commit(preferences=None, *, close=True, after_saved=None) -> None:
+            if not dialog.winfo_exists():
+                return
+            if dialog.saving:
+                if after_saved is not None:
+                    dialog.after_save = after_saved
+                return
+            if self.controller.busy:
+                self._settings_close_pending = lambda: commit(
+                    preferences, close=close, after_saved=after_saved)
+                return
             try:
-                values, enabled = self.settings_schedule_editor.values()
-                preferences = settings.Settings(output_dir=folder.get().strip(), daily=daily.get(),
-                                                schedule_times=values,
-                                                schedule_enabled=enabled,
-                                                language="en" if language.get() == "English" else "zh-TW",
-                                                theme=mode.get(), font_size=font_size.get())
+                preferences = preferences or selected_preferences()
             except settings.SettingsError as exc:
                 messagebox.showerror(_t('設定需要修正'), message(str(exc)), parent=dialog)
                 return
 
-            def operation(_cancel: threading.Event, _emit: Callable[[str], None]) -> dict[str, Any]:
+            def accepted():
+                action = getattr(dialog, "after_save", after_saved)
+                if close or action is not None:
+                    dialog.appearance_accepted = True
+                    dialog.destroy()
+                    if action is not None:
+                        action()
+                else:
+                    populate(preferences)
+
+            if preferences == self.preferences:
+                accepted()
+                return
+            disabled = []
+
+            def freeze(parent):
+                for widget in parent.winfo_children():
+                    if isinstance(widget, (ttk.Button, ttk.Combobox, ttk.Entry, ttk.Checkbutton,
+                                           ttk.Radiobutton, tk.Button)):
+                        disabled.append((widget, widget.cget("state")))
+                        widget.configure(state="disabled")
+                    freeze(widget)
+
+            def completed(success):
+                dialog.saving = False
+                if not dialog.winfo_exists():
+                    return
+                for widget, previous in disabled:
+                    if widget.winfo_exists():
+                        widget.configure(state=previous)
+                if success:
+                    accepted()
+                else:
+                    dialog.lift()
+                    dialog.grab_set()
+
+            def operation(_cancel, _emit):
                 from ..scheduler import desktop
 
                 desktop.save_preferences(preferences)
                 return _details(preferences)
 
-            if self.controller.submit("settings-save", operation, cancellable=False):
-                dialog.appearance_accepted = True
-                dialog.destroy()
+            dialog.saving = True
+            freeze(frame)
+            freeze(footer)
+            self._settings_save_completed = completed
+            if not self.controller.submit("settings-save", operation, cancellable=False):
+                self._settings_save_completed = None
+                completed(False)
+
+        def reset() -> None:
+            if self.controller.busy or dialog.saving:
+                return
+            if messagebox.askokcancel(
+                _t("重置設定"),
+                _t("要恢復原始出廠設定嗎？\n價格資料、Excel、收藏與來源金鑰會保留。"),
+                parent=dialog,
+            ):
+                commit(settings.Settings(), close=False)
+
+        self.settings_close = commit
+        dialog.protocol("WM_DELETE_WINDOW", commit)
+        dialog.bind("<Escape>", lambda _: commit())
 
         ttk.Label(frame, text=_t("介面語言（重新開啟後套用）")).grid(row=8, column=0, sticky="w")
         ttk.Combobox(frame, textvariable=language, values=["繁體中文", "English"], state="readonly",
@@ -917,12 +1013,13 @@ class DesktopWindow:
             appearance, mode, self._apply_theme, self.dashboard.tx)
         self.settings_theme_toggle.pack(side="right")
         self.settings_theme_mode = mode
-        ttk.Label(frame, text=_t("立即預覽；儲存設定後保留選擇。"), style="Muted.TLabel").grid(
-            row=11, column=0, columnspan=2, sticky="w", pady=(0, 16))
         self.update_panel = UpdatePanel(frame, self)
-        self.update_panel.grid(row=12, column=0, columnspan=2, sticky="ew")
-        self.settings_save_button = ttk.Button(footer, text=_t('儲存設定'), command=commit, style="Primary.TButton")
-        self.settings_save_button.pack(side="right")
+        self.update_panel.grid(row=11, column=0, columnspan=2, sticky="ew", pady=(12, 0))
+        self.settings_reset_button = ttk.Button(
+            footer, text=_t('重置設定'), command=reset, style="Primary.TButton")
+        # The update panel shares this reference when disabling settings actions.
+        self.settings_save_button = self.settings_reset_button
+        self.settings_reset_button.pack(side="right")
         width = min(pixels(dialog, 670), self.root.winfo_screenwidth() - 70)
         height = min(pixels(dialog, 740), self.root.winfo_screenheight() - 90)
         _center_window(dialog, width=width, height=height)

@@ -1,0 +1,30 @@
+{
+  "status": "200",
+  "message": "OK",
+  "response": {
+    "list": [
+      {
+        "articleId": 36879970,
+        "title": "[苯乙烯]：苯乙烯市场早间提示（20261013）",
+        "url": "https://www.oilchem.net/26-1013-08-659f8f48a7f0fffd.html",
+        "publishTime": 1791851390218
+      },
+      {
+        "articleId": 36843238,
+        "title": "[苯乙烯]：苯乙烯市场早间提示（20261010）",
+        "url": "https://www.oilchem.net/26-1010-08-958f69ecc55adb15.html",
+        "publishTime": 1791591226635
+      },
+      {
+        "articleId": 36824237,
+        "title": "[苯乙烯]：苯乙烯市场早间提示（20261009）",
+        "url": "https://www.oilchem.net/26-1009-08-ba466ebc912356c4.html",
+        "publishTime": 1791506314943
+      }
+    ],
+    "pageNum": 1,
+    "pageSize": 20,
+    "total": 3,
+    "pages": 1
+  }
+}

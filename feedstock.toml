@@ -4509,3 +4509,26 @@ frequency = "B"
 decimals = 2
 lookback_days = 5
 initial_days = 10
+
+# 2026-10-13: anonymous OilChem public styrene daily bulletins carry an explicitly
+# dated CFR Northeast Asia ethylene assessment. Independent of Korean FOB customs
+# unit values and of the old Chinese domestic series; no cross-basis history fill.
+[[series]]
+key = "intl.spot.ethylene_nea_oilchem"
+source = "oilchem_public_daily"
+display_name = "乙烯 (東北亞 · CFR)"
+english_name = "Ethylene (Northeast Asia · CFR)"
+unit = "USD/MT"
+currency = "USD"
+quantity_unit = "MT"
+tz = "Asia/Shanghai"
+frequency = "B"
+price_type = "market"
+grade = "C2H4"
+region = "northeast_asia"
+basis = "CFR"
+aliases = "乙烯 Ethylene C2H4 東北亞 Northeast Asia CFR"
+source_homepage = "https://list.oilchem.net/135/9/"
+decimals = 2
+lookback_days = 14
+initial_days = 400

@@ -42,6 +42,13 @@ class ScheduleEditor(ttk.Frame):
         for time, enabled in zip(preferences.schedule_times, preferences.schedule_enabled, strict=True):
             self._append(time, enabled)
 
+    def set_values(self, preferences: settings.Settings) -> None:
+        for row in self.rows:
+            row.destroy()
+        self.rows.clear()
+        for time, enabled in zip(preferences.schedule_times, preferences.schedule_enabled, strict=True):
+            self._append(time, enabled)
+
     def values(self) -> tuple[tuple[str, ...], tuple[bool, ...]]:
         return (tuple(row.time.get().strip() for row in self.rows),
                 tuple(row.enabled.get() for row in self.rows))
