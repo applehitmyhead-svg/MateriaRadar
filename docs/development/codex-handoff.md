@@ -616,4 +616,10 @@ Windows Python 3.14.2／uv：最終1017項測試，0錯誤／失敗／略過，R
 
 最終 1,035 pytest、Ruff、四組雙語／96與144 DPI、每組56項既有檢查及46項功能情境通過。另以獨立測試 AppId 安裝 0.3.13 後覆蓋為 0.3.20，Windows DisplayVersion、舊13～19 metadata清除、目前／其他檔案及使用者資料保留均通過；fixture 已移除，正式安裝紀錄與排程未修改。來源與證據保存在 exports/upgrade-version-icons-20261013/。
 
-沿用本次0.3.20發行的既有封裝與公開下載授權，正以新唯讀快照476405、505,568筆觀測／修訂與同快照八份Excel重建；最近成功取得資料為台灣2026-10-13 18:36:57。新版完整安裝檔、公開通道及匿名下載須在最後封裝完成後驗證，不將這段原始碼進度當成已交付。
+0.3.20 修正版已於台灣2026-10-13 19:55覆蓋桌面同名完整版，108,023,703 bytes，SHA-256 bd4a3fb343eecbbca152a382527c5699f7faba6835f2f391d225b120a274f438；完整七份成品同步於 dist/release-0.3.20/，並發布到[公開更新通道](https://github.com/applehitmyhead-svg/MateriaRadar-Updates/releases/tag/v0.3.20-build.20261013.2)。發行的 build 後綴識別同版修正版，程式與安裝資訊仍為0.3.20。舊公開與私人0.3.20發行頁已加上修正版指引，舊資產及備份保留。
+
+新唯讀快照476405、505,568筆完整觀測／修訂、708條資料庫序列與同快照八份Excel已封裝；最近成功取得資料為台灣2026-10-13 18:36:57。種子a41f1af218c0408e9b3945a817bd4d9e，建置ID 101b9d2267f04d0286abbd252baa2a5a，程式SHA-256 e0c92b326757ecef99cde68049bf27904c34765013f1c485d3bcb06f20a748f7。三輪真正凍結 GUI／CLI、各97模組bytecode、資料庫與全部修訂、CRC、八份報表及資料／設定保留驗證通過。額外故意在凍結程式旁放入0.3.13 metadata，CLI及實際GUI版本文字均正確為0.3.20；三組GUI內嵌程式碼各56項基本與46項功能驗證通過，兩頁夜間圖示截圖已核對。
+
+程式來源 43357b2991e448a308ee45feec1d5f7c796f1e31 已推送 main；[GitHub原生驗證 38392286497](https://github.com/applehitmyhead-svg/MateriaRadar/actions/runs/38392286497) 的Windows、Mac ARM、Mac Intel全數通過。上線後匿名檢查：舊0.3.13判為新版本、前一0.3.20判為同版新建置、目前封裝判為最新；完整下載108,023,703 bytes，SHA-256與桌面及發行資產一致，全程無權杖或GitHub API。正式安裝、原有排程與工作資料並未由測試操作；用戶可從設定再次更新，或關閉程式後執行桌面修正版安裝檔。
+
+封裝／備份與線上證據在 build/repack-0.3.20-upgrade-fix-20261013/，包括 delivery.json、publication.json、anonymous-verification.json、github-ci.json、frozen-overlay-verification.json、full-verification.json 與 compiled-ui-summary.json。來源檔與價格資料不混用 repo 舊資料庫；既有八項保護搬移及本機未追蹤內容保留。
