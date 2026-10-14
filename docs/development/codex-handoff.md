@@ -668,3 +668,16 @@ Windows Python 3.14.2／uv：最終1017項測試，0錯誤／失敗／略過，R
 使用者關閉活頁簿後，文件／原物料價格的價格總表已成功寫回剩餘 5 個隱藏欄位，八份報表全部完成；上述占用待處理狀態已解除。欄設定以外 ZIP 內容逐項核對一致，總表 SHA-256 445e1de74800d4af62cf94e8417939429b56374d7806955b89c13019c726685a。
 
 使用者授權重建 0.3.20 完整版、覆蓋桌面、推送 MateriaRadar main 與公開更新通道。本次快照 480771，506461 筆價格歷史／修訂、709 條序列，最後成功取得台灣 2026-10-14 11:55:06。1078 項測試與 Ruff 通過。封裝／發布驗證在 build/repack-0.3.20-industry-reports-20261014/，後續完成紀錄另附。
+
+
+## 2026-10-14：產業報表與隱藏追溯欄位完整版發布完成
+
+本節取代前述「待封裝／待寫回」及先前最新交付狀態。版本維持 0.3.20，公開最新建置為 [v0.3.20-build.20261014.2](https://github.com/applehitmyhead-svg/MateriaRadar-Updates/releases/tag/v0.3.20-build.20261014.2)，程式來源 ea051016aadcd175156b7ac11a692c03ed212a96 已推送 MateriaRadar main。「Excel 報表」改名為「產業報表」，英文 Industry reports；七本明細與價格總表隱藏原始序列、換算依據、來源連結，保留資料與日後取消隱藏能力。
+
+桌面 MateriaRadar-0.3.20-Windows-x64-Full-Data-Setup.exe 已於台灣 12:38 備份後覆蓋，108404657 bytes，SHA-256 f6f65c2797e3da09562b0277b8505fb4a04cc30b6964ee0676c31907288833cc。建置 ID ed4806b0cf9f46d2ac302a02107962dd，種子 7078d2fa158d40a0a46ca256e6886027；同快照 480771 含 506461 筆完整價格歷史／修訂、709 條 DB 序列及八份 Excel，最後成功取得台灣 2026-10-14 11:55:06，各商品報價日期依來源保留。正式 DB 未寫入，交付時再次核對仍為同快照。
+
+1078 項來源測試、Ruff、GUI／CLI 各 98 模組內嵌程式碼比對、種子獨立匯入、所有 observation 欄位完整雜湊、六表筆數、資料庫完整性、ZIP CRC、八份報表的 36 個隱藏欄位與同快照雜湊通過。三組中英／日夜／96與144 DPI 設定介面、43項封裝功能測試、兩語實際導航「產業報表／Industry reports」與價格圖表通過；舊 0.3.13 metadata 存在時真正 GUI／CLI 仍顯示 0.3.20。隔離測試確認既有資料與設定保留。
+
+[GitHub 38511567097](https://github.com/applehitmyhead-svg/MateriaRadar/actions/runs/38511567097) Windows x64、Mac ARM 與 Mac Intel 全數成功；本次正式成品僅 Windows x64。公開七份資產逐檔大小與 SHA-256 核對相同，匿名完整下載 108404657 bytes 通過；0.3.13 辨識為新版本、前一 0.3.20 為同版新建置、本次封裝為已是最新版本，無 Authorization 或 GitHub API。使用者可從設定「檢查最新版本」取得；既有 Excel 如需套用欄位隱藏可執行設定中的重建 Excel。
+
+備份、成品及驗證紀錄在 build/repack-0.3.20-industry-reports-20261014/；dist/release-0.3.20 與桌面已同步。此次未執行真正安裝，也未改動使用者設定與排程；八項保護搬移維持。
