@@ -694,3 +694,16 @@ Windows Python 3.14.2／uv：最終1017項測試，0錯誤／失敗／略過，R
 1076 pytest、Ruff、GUI/CLI各97模組與來源bytecode、種子獨立匯入／完整性／全觀測欄位雜湊、既有資料及設定保留、八份Excel、36隱藏欄、無Census內容、中英文編譯UI及Excel原生預覽通過。舊0.3.13 metadata模擬下實際GUI/CLI顯示0.3.21。
 
 此次已授權本機Windows同步正式Excel與完整封裝，未推送GitHub、未發布公開更新通道、未實際安裝。原0.3.20桌面安裝檔保留。完整證據／備份位於 build/repack-0.3.21-remove-census-20261014/。原八項保護搬移保留，未提交其他本機修改。
+
+## 2026-10-14：0.3.21 正式發布完成
+
+程式提交 `cd4c7f19ab5917dc3d6d0f9a47c8159e475b1484` 已推送 MateriaRadar/main。私有儲存庫與公開更新通道均發布 v0.3.21，七個附件的大小與 SHA-256 均核對一致。
+
+- [公開下載](https://github.com/applehitmyhead-svg/MateriaRadar-Updates/releases/tag/v0.3.21)
+- [專案 Release](https://github.com/applehitmyhead-svg/MateriaRadar/releases/tag/v0.3.21)
+- [GitHub CI](https://github.com/applehitmyhead-svg/MateriaRadar/actions/runs/38535907144)：Windows x64、Mac ARM、Mac Intel 全部成功；branch validation 的 seed job 按設計略過，本機完整種子驗證已通過。
+- 實際匿名下載 108559110 bytes，SHA-256 `9f806d27a1638b882814e99a2d0fb9d84c5e9a18f9d81bc2fb988f96f6a9efbc`；Authorization headers=0、GitHub API calls=0。
+- 更新器確認 0.3.13／0.3.20 顯示新版，當前 0.3.21 build 顯示已是最新版。
+- 發行包含 Windows 完整安裝檔、完整資料庫與八份同快照 Excel；未發布 Mac 安裝檔，未在本機實際執行安裝。
+
+證據：build/repack-0.3.21-remove-census-20261014/{publication,private-publication,anonymous-verification}.json。

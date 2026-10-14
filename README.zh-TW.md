@@ -2,7 +2,7 @@
 
 # 原料海巡雷達（MateriaRadar）
 
-目前本機版本：**0.3.21**（尚未公開發行）。[下載已公開的 Windows 完整資料版](https://github.com/applehitmyhead-svg/MateriaRadar-Updates/releases/latest)。
+目前公開版本：**0.3.21**。[下載已公開的 Windows 完整資料版](https://github.com/applehitmyhead-svg/MateriaRadar-Updates/releases/latest)。
 
 一套 local-first 的價格抓取管線，涵蓋石化、油脂化工，以及周邊的大宗商品與海關統計數字。各來源
 adapter 定時抓取免費公開資料，全部落地到一個雙時態（bitemporal）的 SQLite 資料庫；`feedstock why`
@@ -15,7 +15,7 @@ adapter 定時抓取免費公開資料，全部落地到一個雙時態（bitemp
 
 0.3.20 市場總覽提供四張等寬表格：上漲、下跌、持平及前期報價。單擊商品會在另一張表同步反白並捲動到對應報價；雙擊開啟商品查詢。日報價與前一個實際報價日比較，週／月報價比較相鄰完整期間的平均價。主程式與設定視窗開啟時置中。
 
-[0.3.20 公開下載頁](https://github.com/applehitmyhead-svg/MateriaRadar-Updates/releases/latest)提供 Windows x64 完整安裝檔、可攜包、完整資料庫與八份同快照 Excel。下載及程式內更新不需 GitHub 登入或權杖；設定按「檢查最新版本」即可檢查、下載、驗證並開啟安裝。升級保留既有資料庫、偏好與 Excel 輸出；核心套件、CLI、資料位置及排程識別沿用 feedstock。本次提供 Windows 套件，未附新版 macOS 安裝檔。
+[0.3.21 公開下載頁](https://github.com/applehitmyhead-svg/MateriaRadar-Updates/releases/latest)提供 Windows x64 完整安裝檔、可攜包、完整資料庫與八份同快照 Excel。下載及程式內更新不需 GitHub 登入或權杖；設定按「檢查最新版本」即可檢查、下載、驗證並開啟安裝。升級保留既有資料庫、偏好與 Excel 輸出；核心套件、CLI、資料位置及排程識別沿用 feedstock。本次提供 Windows 套件，未附新版 macOS 安裝檔。
 
 商品查詢提供完整中英文商品名稱、英文品項、收藏、小日曆及圖表自動套用，表格顯示至漲跌百分比並保留手動拖曳調整。超過半年未更新的商品從查詢隱藏，Excel 與歷史仍保留。每日排程可設定一至五行，提供手動輸入、下拉時間及各行開關；儲存即套用。時間不得重複，包含跨午夜的間隔均至少一小時。
 
@@ -23,7 +23,7 @@ adapter 定時抓取免費公開資料，全部落地到一個雙時態（bitemp
 
 繁中／英文介面最多比較四項商品，同幣別與單位預設原價走勢，口徑不同自動使用起點＝100。更新支援暫停／繼續、百分比進度與執行計時；立即更新會先處理待重建報表，Excel 被占用時提示手動儲存、關閉後重試。每次全套重建產生七本產業明細與一份價格總表，一般使用者不需安裝 Python 或啟用 Excel 巨集。
 
-操作見[儀表板指南](docs/development/market-dashboard-guide.md)及[桌面使用說明](docs/development/desktop-user-guide.md)，建置方式見[桌面建置文件](docs/development/build-desktop.md)，完整驗證見[0.3.20 交付紀錄](docs/development/release-0.3.20.md)。來源管理提供開關與「檢查來源」；0.3.21 已移除美國 Census，其他市場來源保留。資料覆蓋與計算方式見[來源審核](docs/development/source-audit-2026-10-07.md)及[海關管道審核](docs/development/customs-pipeline-audit.md)。
+操作見[儀表板指南](docs/development/market-dashboard-guide.md)及[桌面使用說明](docs/development/desktop-user-guide.md)，建置方式見[桌面建置文件](docs/development/build-desktop.md)，完整驗證見[0.3.21 交付紀錄](docs/development/release-0.3.21.md)。來源管理提供開關與「檢查來源」；0.3.21 已移除美國 Census，其他市場來源保留。資料覆蓋與計算方式見[來源審核](docs/development/source-audit-2026-10-07.md)及[海關管道審核](docs/development/customs-pipeline-audit.md)。
 
 ## 開發者快速上手
 
