@@ -9,7 +9,6 @@ from __future__ import annotations
 
 from .sources.baiinfo_lead import BaiinfoLead
 from .sources.cctd_echarts import CctdEcharts
-from .sources.census_trade import CensusTrade
 from .sources.cngold_price import CngoldPrice
 from .sources.comext import Comext
 from .sources.comtrade import Comtrade
@@ -51,7 +50,7 @@ SOURCES = {cls.name: cls for cls in
             KrCustoms, QianzhanXdata, MysteelNenghua, WorldbankPinksheet, GimniJson,
             MpobDaily, EstatHinbetsu, CngoldPrice, SgxSettle, CpcPrice, MysteelTip,
             MofcomIntlPrice, SinaFutures, IccWeekly, BaiinfoLead, OilchemChannel, Sci99Infolist,
-            NbsBulkPrice, CctdEcharts, CpcLpgNotice, Methanex, Comext, CensusTrade, OilchemPublicDaily)}
+            NbsBulkPrice, CctdEcharts, CpcLpgNotice, Methanex, Comext, OilchemPublicDaily)}
 
 
 def get(source_type: str):

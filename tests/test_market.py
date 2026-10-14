@@ -309,7 +309,7 @@ def test_source_retirement_preserves_official_and_key_pending_international_feed
     specs = {s.key: s for s in load().series}
     assert not specs["cn.spot.jet_kerosene_ndrc"].active
     assert not specs["cn.spot.ethylene"].active
-    for source in ("fred_csv", "methanex", "comext", "census_trade", "comtrade", "worldbank_pinksheet"):
+    for source in ("fred_csv", "methanex", "comext", "comtrade", "worldbank_pinksheet"):
         group = [s for s in specs.values() if s.source == source]
         assert group and all(s.active for s in group)
 

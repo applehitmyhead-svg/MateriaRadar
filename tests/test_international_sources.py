@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 import json
-from dataclasses import replace
 from datetime import date
 from decimal import Decimal
 from urllib.parse import parse_qs, urlsplit
@@ -10,11 +9,8 @@ from urllib.parse import parse_qs, urlsplit
 import pytest
 
 from conftest import cfg, load_fixture, make_response
-from feedstock import config, service
-from feedstock.engine import _redact
 from feedstock.errors import ParseError
-from feedstock.model import SourceConfig, Window
-from feedstock.sources.census_trade import CensusTrade
+from feedstock.model import Window
 from feedstock.sources.comext import Comext
 from feedstock.sources.fred_csv import FredCsv
 from feedstock.sources.methanex import Methanex
@@ -93,43 +89,8 @@ def test_comext_zero_and_confidential_mass_never_produce_a_quote():
         assert not Comext("test", conf).parse(make_response(json.dumps(payload).encode()), WINDOW, conf).observations
 
 
-@pytest.mark.parametrize("flow,amount,quantity,commodity", [
-    ("import", "GEN_CIF_MO", "GEN_QY1_MO", "I_COMMODITY"),
-    ("export", "ALL_VAL_MO", "QTY_1_MO", "E_COMMODITY"),
-])
-def test_census_uses_declared_net_kg_and_preserves_trade_direction(flow, amount, quantity, commodity):
-    conf = SourceConfig({"hs": "2905450000", "flow": flow}, {"census_api_key": "example-not-a-real-key"})
-    adapter = CensusTrade("test", conf)
-    body = [[commodity, amount, quantity, "UNIT_QY1", "time", "CTY_CODE", "DISTRICT"],
-            ["2905450000", "1000000", "2000000", "KG", "2026-06", "-", "-"]]
-    if flow == "export":
-        body[0].append("DF")
-        body[1].append("-")
-    result = adapter.parse(make_response(json.dumps(body).encode()), WINDOW, conf)
-    assert result.observations[0].value == 500
-    assert ("CIF" if flow == "import" else "FAS") in result.observations[0].locator
-    request = adapter.plan(WINDOW, conf)[0]
-    assert "example-not-a-real-key" not in _redact(request.url)
-    assert "key=***" in _redact(request.url)
-    body[1][3] = "L"
-    with pytest.raises(ParseError, match="statistical unit"):
-        adapter.parse(make_response(json.dumps(body).encode()), WINDOW, conf)
 
 
-def test_census_missing_key_is_skipped_without_enabling_inactive_sources(data_dir):
-    cfg = config.load()
-    selected = service.ingest_specs(cfg, None, False)
-    assert not any(s.source == "census_trade" for s in selected)
-    from feedstock.market_settings import Preferences, save, save_source_key
-    save_source_key("census_api_key", "fixture-key")
-    assert not any(s.source == "census_trade" for s in service.ingest_specs(cfg, None, False))
-    save(Preferences(sources={"census_trade": True}))
-    assert len([s for s in service.ingest_specs(cfg, None, False) if s.source == "census_trade"]) == 10
-    save(Preferences(sources={"census_trade": False}))
-    assert not any(s.source == "census_trade" for s in service.ingest_specs(cfg, None, False))
-    inactive = replace(cfg.series[0], active=False)
-    save(Preferences(sources={inactive.source: True}))
-    assert inactive not in service.ingest_specs(config.Config([inactive], {}), None, False)
 
 
 def test_fred_wti_fixture_keeps_barrels_and_holiday_missing_value():

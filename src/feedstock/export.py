@@ -1775,7 +1775,7 @@ def _refresh_sheet(ws, launcher: Path, generated_at: datetime, catalog: str) -> 
             ws.row_dimensions[r].height = 22
     lines = [
         f"兩個按鈕都只處理{which}自己的序列（其他目錄不受影響、也不會被關閉或重開）；七份目錄共用匯率序列。",
-        "「更新當日價格」：每日／不定期價格，另每天檢查一次 Methanex、Eurostat、Census、World Bank 月價／季價；"
+        "「更新當日價格」：每日／不定期價格，另每天檢查一次 Methanex、Eurostat、World Bank 月價／季價；"
         "其他月度來源留給完整更新。",
         "「更新當月價格」：立即檢查本目錄全部已啟用來源，含月度海關；來源限流時可能需半小時。",
         "流程：關閉本目錄（不存檔，未存的編輯會捨棄）→ 跳出黑色 cmd 視窗、每完成一個序列印一行 → "

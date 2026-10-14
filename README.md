@@ -2,7 +2,7 @@ English | [繁體中文](README.zh-TW.md)
 
 # MateriaRadar · 原料海巡雷達
 
-Current version: **0.3.20**. [Download the full-data Windows release](https://github.com/applehitmyhead-svg/MateriaRadar-Updates/releases/latest).
+Current local version: **0.3.21** (not yet published). [Download the latest published full-data Windows release](https://github.com/applehitmyhead-svg/MateriaRadar-Updates/releases/latest).
 
 A local-first price pipeline for petrochemicals, oleochemicals, and the commodity and
 customs data around them. Adapters fetch free public sources on a schedule, everything
@@ -25,7 +25,7 @@ The overview retains three daily/weekly/monthly buttons. Daily quotes must be no
 
 The English / Traditional Chinese dashboard compares up to four series, using native prices when currencies and units match and automatically switching to an index otherwise. Updates support pause/resume, percentage progress and elapsed time. Pending Excel reports are rebuilt before an immediate update; locked workbooks prompt the user to save, close and retry. A full rebuild produces seven industry workbooks and a cross-industry summary. End users do not need Python or Excel macros.
 
-See the [dashboard guide](docs/development/market-dashboard-guide.md), [desktop user guide](docs/development/desktop-user-guide.md), [0.3.20 delivery record](docs/development/release-0.3.20.md) and [build instructions](docs/development/build-desktop.md). Source management provides switches and Check sources; Census remains disabled until the user supplies an API key. [Source auditing](docs/development/source-audit-2026-10-07.md) and the [customs pipeline audit](docs/development/customs-pipeline-audit.md) document data coverage and price calculations.
+See the [dashboard guide](docs/development/market-dashboard-guide.md), [desktop user guide](docs/development/desktop-user-guide.md), [0.3.20 delivery record](docs/development/release-0.3.20.md) and [build instructions](docs/development/build-desktop.md). Source management provides switches and Check sources; Census was removed in 0.3.21; other market sources remain available. [Source auditing](docs/development/source-audit-2026-10-07.md) and the [customs pipeline audit](docs/development/customs-pipeline-audit.md) document data coverage and price calculations.
 
 ## Developer quick start
 
@@ -318,7 +318,7 @@ Project continuity and the proposed desktop edition are documented in
 [`docs/development/codex-handoff.md`](docs/development/codex-handoff.md) and
 [`docs/development/desktop-app-plan.md`](docs/development/desktop-app-plan.md).
 0.3 新增雙語查價儀表板、最多四商品比較、能源／甲醇／歐洲海關／亞洲油脂參考及跨產業 Excel 總表。
-使用方式與 Census 金鑰設定見 [跨市場比較版指南](docs/development/market-dashboard-guide.md)，
+使用方式見 [跨市場比較版指南](docs/development/market-dashboard-guide.md)，
 實際驗證及發行狀態見 [0.3 交付紀錄](docs/development/market-dashboard-status.md)。
 
 ```bash

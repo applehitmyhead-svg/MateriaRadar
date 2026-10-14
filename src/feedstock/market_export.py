@@ -103,7 +103,7 @@ def enrich_book(wb, data: market.MarketData, catalog: str, *, origins, key_of):
     scope = catalogs.book(catalog)
     code_to_local = {key_of(k): k for k in origins}
     relevant = [q for q in data.quotes() if q.series.industry == catalog]
-    international = {"methanex", "comext", "census_trade"}
+    international = {"methanex", "comext"}
     extra = [q for q in relevant if q.series.series_id and
              (q.series.source in international or q.series.key.endswith("_eia") or q.series.config.get("market_reference"))]
     for q in extra:

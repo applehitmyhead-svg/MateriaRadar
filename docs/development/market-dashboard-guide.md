@@ -42,23 +42,16 @@
 | Methanex | 亞洲、中國、北美、歐洲甲醇 | 廠商公告參考價；亞洲／中國 USD/MT，北美未折扣 USD/gal，歐洲 EUR/MT 季價 |
 | Eurostat Comext | 甲醇、苯、甲苯、MEG、精甘油，各自進口／出口 | 歐盟與非歐盟貿易；EUR/MT，進口 CIF／出口 FOB，月度海關均價 |
 | MPOB | 精煉棕櫚油本地交貨與出口 FOB | MYR/MT 與 USD/MT 獨立序列；保留無成交缺口 |
-| 美國 Census | 相同五種化學品的進出口設定 | USD/MT，進口 CIF／出口 **FAS**；須先設定金鑰 |
 
-既有亞洲海關、UN Comtrade、MPOB 與世界銀行來源繼續沿用。新增國際報價為獨立序列，不自動回填不同市場的舊價格。Eurostat 淨重以 100 kg 為單位，換算公噸時只套用一次比例；Census 僅接受明確標為公斤的商品數量，不使用含包裝的運輸重量代替。
+既有亞洲海關、UN Comtrade、MPOB 與世界銀行來源繼續沿用。新增國際報價為獨立序列，不自動回填不同市場的舊價格。Eurostat 淨重以 100 kg 為單位，換算公噸時只套用一次比例。
 
 「立即更新」檢查所有到期的日價及定期參考，月價／季價以成功檢查後 24 小時為間隔，以保留遲發布與修訂檢查。「來源管理」提供各來源開關與「檢查來源」，可立即重新檢查全部頻率；需要金鑰的來源在開啟時自動提示輸入。歐洲 Methanex 僅接入已核對為一致季度報價的 2016 年以後資料；更早期不一致的月值不冒充季價。來源歷史不足的部分維持空白。
 
-官方入口：[EIA](https://www.eia.gov/dnav/pet/pet_pri_spt_s1_d.htm)、[FRED Brent](https://fred.stlouisfed.org/series/DCOILBRENTEU/)、[Methanex 價格及歷史](https://www.methanex.com/our-products/about-methanol/pricing/)、[Eurostat Comext API](https://ec.europa.eu/eurostat/web/user-guides/data-browser/api-data-access/api-getting-started/comext-database)、[MPOB](https://bepi.mpob.gov.my/admin2/daily.php)、[Census](https://www.census.gov/data/developers/data-sets/international-trade.html)、[美國出口 FAS 定義](https://www2.census.gov/programs-surveys/trade/guide/sec2.html)。
+官方入口：[EIA](https://www.eia.gov/dnav/pet/pet_pri_spt_s1_d.htm)、[FRED Brent](https://fred.stlouisfed.org/series/DCOILBRENTEU/)、[Methanex 價格及歷史](https://www.methanex.com/our-products/about-methanol/pricing/)、[Eurostat Comext API](https://ec.europa.eu/eurostat/web/user-guides/data-browser/api-data-access/api-getting-started/comext-database)、[MPOB](https://bepi.mpob.gov.my/admin2/daily.php)。
 
-## 設定 Census 金鑰
+## 0.3.21 來源調整
 
-未設定金鑰時，美國 Census 預設停用，開關右側保留「需要金鑰」提示。尚未啟用的管道不當成抓取失敗，也不產生佔位價格。
-
-1. 依 [Census 官方指引](https://www.census.gov/data/developers/guidance/api-user-guide.API_Key.html)申請免費金鑰。
-2. 開啟「來源管理」，開啟「美國 Census」的來源開關，程式會自動彈出 API KEY 輸入視窗。
-3. 填入申請取得的金鑰並儲存，再按「檢查來源」。取消或未提供有效金鑰時保留停用，不發出 Census 請求。
-
-金鑰存放於使用者資料夾的 `source-keys.json`，不寫入專案、報表或安裝種子。請求網址的金鑰參數在保存前遮罩。Census 實際線上取價仍須有有效金鑰後驗證。
+已移除美國 Census 及其十條進出口月價序列。五種產品的其他來源仍保留；原有歷史資料不刪除。
 
 ## Excel 報表
 

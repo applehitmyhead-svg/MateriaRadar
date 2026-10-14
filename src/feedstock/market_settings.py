@@ -10,7 +10,8 @@ from pathlib import Path
 
 from . import paths
 
-DEFAULT_DISABLED_SOURCES = frozenset({"census_trade"})
+REMOVED_SOURCES = frozenset({"census_trade"})
+DEFAULT_DISABLED_SOURCES = frozenset()
 
 
 def source_problem(spec, secret_names: set[str]) -> str:
@@ -22,6 +23,8 @@ def source_problem(spec, secret_names: set[str]) -> str:
 
 def source_enabled(source: str, specs, secret_names: set[str], prefs) -> bool:
     """A user switch cannot enable an incomplete connection."""
+    if source in REMOVED_SOURCES:
+        return False
     group = [s for s in specs if s.source == source and s.active]
     return (any(not source_problem(s, secret_names) for s in group)
             and prefs.sources.get(source, source not in DEFAULT_DISABLED_SOURCES))

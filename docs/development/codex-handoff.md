@@ -681,3 +681,16 @@ Windows Python 3.14.2／uv：最終1017項測試，0錯誤／失敗／略過，R
 [GitHub 38511567097](https://github.com/applehitmyhead-svg/MateriaRadar/actions/runs/38511567097) Windows x64、Mac ARM 與 Mac Intel 全數成功；本次正式成品僅 Windows x64。公開七份資產逐檔大小與 SHA-256 核對相同，匿名完整下載 108404657 bytes 通過；0.3.13 辨識為新版本、前一 0.3.20 為同版新建置、本次封裝為已是最新版本，無 Authorization 或 GitHub API。使用者可從設定「檢查最新版本」取得；既有 Excel 如需套用欄位隱藏可執行設定中的重建 Excel。
 
 備份、成品及驗證紀錄在 build/repack-0.3.20-industry-reports-20261014/；dist/release-0.3.20 與桌面已同步。此次未執行真正安裝，也未改動使用者設定與排程；八項保護搬移維持。
+
+
+## 2026-10-14：0.3.21 移除美國 Census（本機完成）
+
+依使用者要求移除 Census adapter、registry 與十條美國進出口月度序列，並阻止舊來源偏好重新啟用；舊 DB 若有相關資料則保留歷史、從 MarketData 展示排除。本機正式 DB 未有 Census 序列，未刪除任何歷史觀測。甲醇、純苯、甲苯、乙二醇與精製甘油其餘管道保留。
+
+主程式／uv 鎖定版本 0.3.21。七本 xlsm 模板移除 Census 說明，其他 ZIP 內容及巨集逐項一致。docs 價格總表、Documents/原物料價格 八份正式 Excel 已完成更新，pending=[]；八本同快照482450，產品識別碼686列。原始序列、換算依據、來源連結仍隱藏（36欄）。
+
+完整版已存桌面 `C:\Users\user\Desktop\MateriaRadar-0.3.21-Windows-x64-Full-Data-Setup.exe`，108559110 bytes，SHA-256 `9f806d27a1638b882814e99a2d0fb9d84c5e9a18f9d81bc2fb988f96f6a9efbc`；六份本機發行成品位於 dist/release-0.3.21。種子 e454a9ab9ce048f686e7987df7539568，506667筆完整觀測／修訂、709條DB序列；最新成功取得台灣2026-10-14 15:44:55。
+
+1076 pytest、Ruff、GUI/CLI各97模組與來源bytecode、種子獨立匯入／完整性／全觀測欄位雜湊、既有資料及設定保留、八份Excel、36隱藏欄、無Census內容、中英文編譯UI及Excel原生預覽通過。舊0.3.13 metadata模擬下實際GUI/CLI顯示0.3.21。
+
+此次已授權本機Windows同步正式Excel與完整封裝，未推送GitHub、未發布公開更新通道、未實際安裝。原0.3.20桌面安裝檔保留。完整證據／備份位於 build/repack-0.3.21-remove-census-20261014/。原八項保護搬移保留，未提交其他本機修改。

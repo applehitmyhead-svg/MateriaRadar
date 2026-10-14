@@ -328,10 +328,12 @@ class MarketData:
                 SELECT max(run_id) FROM run_series WHERE series_id=s.series_id)
             ORDER BY s.series_key
         """).fetchall()
+        rows = [r for r in rows if r["source_type"] != "census_trade"]
         meta, fills = catalog_metadata(rows) if metadata else ({}, {})
         from .config import load, load_secrets
+        from .market_settings import REMOVED_SOURCES
         from .market_settings import load as load_preferences
-        configured = {s.key: s for s in load().series}
+        configured = {s.key: s for s in load().series if s.source not in REMOVED_SOURCES}
         self.configured_keys = frozenset(configured)
         self.source_health = {}
         for row in rows:

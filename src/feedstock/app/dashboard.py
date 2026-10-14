@@ -1766,16 +1766,15 @@ class Dashboard(ttk.Frame):
             raise ValueError("Routine update and full check must use different refresh modes")
         self.show("sources")
         self.update_idletasks()
-        self.sources.see("census_trade")
+        if "census_trade" in self.sources.get_children():
+            raise ValueError("Removed source must not appear in source management")
+        source = self.sources.get_children()[0]
+        self.sources.see(source)
         self.update_idletasks()
         self._position_source_controls()
-        frame, variable, switch, label = self.source_controls["census_trade"]
-        if (self.sources.item("census_trade", "values")[-1]
-                or not frame.winfo_ismapped() or variable.get() or switch.cget("text")
-                or label.cget("text") != self.tx("(需要金鑰)", "(API key required)")
-                or label.winfo_x() <= switch.winfo_x()
-                or label.winfo_x() + label.winfo_reqwidth() > frame.winfo_width()):
-            raise ValueError("Census needs an inline switch and a visible key-required note to its right")
+        frame, variable, switch, _label = self.source_controls[source]
+        if not frame.winfo_ismapped() or switch.cget("text"):
+            raise ValueError("Source needs a visible inline switch")
         self.set_sources_busy(True)
         if not switch.instate(("disabled",)):
             raise ValueError("Source switches must be locked while updating")

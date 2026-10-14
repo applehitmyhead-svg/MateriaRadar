@@ -161,6 +161,9 @@ def updater(root, data_dir, monkeypatch):
     panel.pack(fill="x")
     monkeypatch.setattr(update_credentials, "load_token", lambda: "")
     monkeypatch.setattr(updates.paths, "is_frozen", lambda: False)
+    # Pin the installed side independently of the project release version.
+    monkeypatch.setattr(updates, "__version__", "0.3.20")
+    monkeypatch.setattr("feedstock.app.update_panel.__version__", "0.3.20")
     root.update()
     yield panel, installs
     if owner.controller.busy:

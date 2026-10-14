@@ -2,7 +2,7 @@
 
 # 原料海巡雷達（MateriaRadar）
 
-目前版本：**0.3.20**。[下載 Windows 完整資料版](https://github.com/applehitmyhead-svg/MateriaRadar-Updates/releases/latest)。
+目前本機版本：**0.3.21**（尚未公開發行）。[下載已公開的 Windows 完整資料版](https://github.com/applehitmyhead-svg/MateriaRadar-Updates/releases/latest)。
 
 一套 local-first 的價格抓取管線，涵蓋石化、油脂化工，以及周邊的大宗商品與海關統計數字。各來源
 adapter 定時抓取免費公開資料，全部落地到一個雙時態（bitemporal）的 SQLite 資料庫；`feedstock why`
@@ -23,7 +23,7 @@ adapter 定時抓取免費公開資料，全部落地到一個雙時態（bitemp
 
 繁中／英文介面最多比較四項商品，同幣別與單位預設原價走勢，口徑不同自動使用起點＝100。更新支援暫停／繼續、百分比進度與執行計時；立即更新會先處理待重建報表，Excel 被占用時提示手動儲存、關閉後重試。每次全套重建產生七本產業明細與一份價格總表，一般使用者不需安裝 Python 或啟用 Excel 巨集。
 
-操作見[儀表板指南](docs/development/market-dashboard-guide.md)及[桌面使用說明](docs/development/desktop-user-guide.md)，建置方式見[桌面建置文件](docs/development/build-desktop.md)，完整驗證見[0.3.20 交付紀錄](docs/development/release-0.3.20.md)。來源管理提供開關與「檢查來源」；Census 未設定 API 金鑰前預設停用。資料覆蓋與計算方式見[來源審核](docs/development/source-audit-2026-10-07.md)及[海關管道審核](docs/development/customs-pipeline-audit.md)。
+操作見[儀表板指南](docs/development/market-dashboard-guide.md)及[桌面使用說明](docs/development/desktop-user-guide.md)，建置方式見[桌面建置文件](docs/development/build-desktop.md)，完整驗證見[0.3.20 交付紀錄](docs/development/release-0.3.20.md)。來源管理提供開關與「檢查來源」；0.3.21 已移除美國 Census，其他市場來源保留。資料覆蓋與計算方式見[來源審核](docs/development/source-audit-2026-10-07.md)及[海關管道審核](docs/development/customs-pipeline-audit.md)。
 
 ## 開發者快速上手
 

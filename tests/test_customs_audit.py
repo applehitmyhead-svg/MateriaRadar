@@ -9,7 +9,6 @@ import pytest
 from conftest import cfg, load_fixture, make_response
 from feedstock.errors import ParseError
 from feedstock.model import Window
-from feedstock.sources.census_trade import CensusTrade
 from feedstock.sources.comext import Comext
 from feedstock.sources.comtrade import Comtrade
 from feedstock.sources.estat_customs import EstatCustoms
@@ -19,18 +18,6 @@ from feedstock.sources.krcustoms import KrCustoms
 WINDOW = Window(date(2026, 1, 1), date(2026, 10, 7))
 
 
-def test_census_litres_remain_litres_and_totals_are_checked():
-    conf = cfg(hs="2905110000", flow="export", statistical_unit="L")
-    body = [["E_COMMODITY", "ALL_VAL_MO", "QTY_1_MO", "UNIT_QY1", "time", "CTY_CODE", "DISTRICT", "DF"],
-            ["2905110000", "1500000", "2000000", "L", "2026-08", "-", "-", "-"]]
-    adapter = CensusTrade("test", conf)
-    row = adapter.parse(make_response(json.dumps(body).encode()), WINDOW, conf).observations[0]
-    assert (row.value, row.unit) == (Decimal("0.75"), "USD/L")
-    body[1][-1] = "1"
-    with pytest.raises(ParseError, match="subtotal"):
-        adapter.parse(make_response(json.dumps(body).encode()), WINDOW, conf)
-    with pytest.raises(ParseError, match="HS10"):
-        adapter.parse(make_response(b"[]"), WINDOW, cfg(hs="290511", flow="export"))
 
 
 @pytest.mark.parametrize("index", ["-1", "100000", "bad"])

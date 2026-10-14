@@ -538,7 +538,7 @@ class Engine:
                         if (fast_pass or retry_total) and exc.kind != "source_timeout":
                             self._failures[memo_key] = exc
                         # A 404 on a date-addressed source means "no session that day".
-                        if exc.kind == "http_404" and spec.source not in {"fred_csv", "methanex", "comext", "census_trade", "comtrade"}:
+                        if exc.kind == "http_404" and spec.source not in {"fred_csv", "methanex", "comext", "comtrade"}:
                             if not dry_run:
                                 self._record_fetch(run_id, series_id, sv_id, request, window,
                                                    attempts=None, outcome="skipped", sha256=None)
