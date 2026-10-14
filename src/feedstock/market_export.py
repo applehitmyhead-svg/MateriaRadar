@@ -54,6 +54,8 @@ def _style(ws, *, freeze="C4", percent_columns=()):
             ws.column_dimensions[get_column_letter(column)].width = 30
         if h.value in {"產品", "英文名稱", "商品", "產品／視角"}:
             ws.column_dimensions[get_column_letter(column)].width = 40
+        if h.value in {"原始序列", "換算依據", "來源連結"}:
+            ws.column_dimensions[get_column_letter(column)].hidden = True
         if column in percent_columns:
             ws.column_dimensions[get_column_letter(column)].width = 24
         if h.value in {"序列代碼", "原始序列", "換算依據", "來源定位", "資料雜湊"}:

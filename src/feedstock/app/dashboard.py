@@ -100,7 +100,7 @@ class Dashboard(ttk.Frame):
         for key, zh, en in (("market", "市場總覽", "Market overview"),
                             ("search", "商品查詢", "Find commodities"),
                             ("compare", "走勢比較", "Compare trends"),
-                            ("reports", "Excel 報表", "Excel reports"),
+                            ("reports", "產業報表", "Industry reports"),
                             ("sources", "來源管理", "Source management")):
             b = tk.Button(self.nav, text=self.tx(zh, en), command=lambda k=key: self.show(k),
                           background=theme.NAVY, foreground=theme.NAV_TEXT, activebackground=theme.PRIMARY,

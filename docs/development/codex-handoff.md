@@ -651,3 +651,20 @@ Windows Python 3.14.2／uv：最終1017項測試，0錯誤／失敗／略過，R
 上線後用實際更新器匿名驗證，舊0.3.13辨識為新版本、上一0.3.20辨識為同版新封裝、本次封裝為已是最新版本；完整匿名下載108,218,270 bytes並核對SHA-256與桌面相同，無Authorization或GitHub API，也無殘留partial。未執行真正安裝或改動正式資料庫、使用者設定及排程。
 
 本機證據與備份：build/repack-0.3.20-ethylene-settings-20261014/，包含snapshot、workbook-verification、full-verification、compiled-ui-summary、frozen-overlay-verification、delivery、publication、anonymous-verification與github-ci。原八項保護文件搬移保留。
+
+
+## 2026-10-14 產業報表名稱與追溯欄位隱藏（本機修改）
+
+- 左側「Excel 報表」更名為「產業報表」，英文為 Industry reports。
+- market_export 共用樣式預設隱藏「原始序列／換算依據／來源連結」，保留儲存值與連結。
+- docs 七本產業 xlsm 與價格總表已修改，共 36 個欄位；控制檔無相應欄位，保持不變。
+- 以 OOXML 欄設定局部修改，逐 ZIP 項目核對欄設定以外內容完全一致，含巨集、公式及比較圖表。備份與核對紀錄：exports/report-columns-20261014/。
+- Windows Python 3.14／uv：兩份既有匯出測試共 20 項通過；兩個修改模組 Ruff 通過。Excel 獨立唯讀實例產生修改前後預覽，已檢視修改後總覽與來源頁。
+- 使用者已授權同步修改文件\原物料價格；七本產業報表已隱藏 31 欄，逐項驗證欄設定以外內容一致，備份在 exports/report-columns-20261014/documents/before。價格總表已備份且暫存檔通過驗證，但替換時 WinError 5 被占用，待使用者關閉後僅重試該檔；不得重跑已完成七本（備份保護）。此次未重新封裝或發布。
+
+
+### 2026-10-14 價格總表補寫完成與重新封裝
+
+使用者關閉活頁簿後，文件／原物料價格的價格總表已成功寫回剩餘 5 個隱藏欄位，八份報表全部完成；上述占用待處理狀態已解除。欄設定以外 ZIP 內容逐項核對一致，總表 SHA-256 445e1de74800d4af62cf94e8417939429b56374d7806955b89c13019c726685a。
+
+使用者授權重建 0.3.20 完整版、覆蓋桌面、推送 MateriaRadar main 與公開更新通道。本次快照 480771，506461 筆價格歷史／修訂、709 條序列，最後成功取得台灣 2026-10-14 11:55:06。1078 項測試與 Ruff 通過。封裝／發布驗證在 build/repack-0.3.20-industry-reports-20261014/，後續完成紀錄另附。
