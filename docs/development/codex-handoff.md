@@ -707,3 +707,51 @@ Windows Python 3.14.2／uv：最終1017項測試，0錯誤／失敗／略過，R
 - 發行包含 Windows 完整安裝檔、完整資料庫與八份同快照 Excel；未發布 Mac 安裝檔，未在本機實際執行安裝。
 
 證據：build/repack-0.3.21-remove-census-20261014/{publication,private-publication,anonymous-verification}.json。
+
+
+## 2026-10-15 酚醛樹脂漏報修正（本機）
+- 2123 河北成豐 SCI 公開摘要由「報價在」變成「報價」導致 9/9 後漏報；value_regex 改為連接字可省略，SCI parser_version 3。
+- 正式資料庫已備份於 exports/materials-20261015/before-feedstock.db，run1256 補入 19 筆、修訂 0、原有 7 筆不變。10/15=12500 CNY/MT，10/14=12500，10/13=12200。
+- tests/test_phenolic_quote.py 三種寫法通過；產品/液體與固體/產能數字分離。專案 petrochem-price.xlsm 與文件資料夾七本明細／總表均重建成功，無待重建項目；已重新讀取石油化學與總表核對 10/15、12500 CNY/MT。既有 42 筆歷史日期、價值與雙時間區間保留，新增 19 筆；相關測試 14 項及 ruff 通過。尚未封裝或發布，已安裝執行檔內的設定尚未更新。
+- 原新增品項任務：順酐與苯酐已有 10/15 價格；DCPD ChemicalBook 公開供應商表可用但 adapter 尚未建；碳纖維 T300/12K 免費公開內容不足以可靠判讀價格及單位，未寫入猜測值。
+
+
+## 2026-10-15 雙環戊二烯接入／碳纖維查核（本機）
+- 新增 chemicalbook_quotes 純函式 adapter 及 cn.spot.dcpd_98_chuanheyuan_cb；精確限定供應商、98% 純度、山東、國產與元/噸，拒絕混合均價、單位變化及同日衝突。
+- 正式 ingest run1257 新增 1 筆（2026-10-14，7000 CNY/MT）；run1258、1259 重抓 unchanged=1，分類為 producer 廠商參考價。原始回應保留。
+- 新增中英文名稱、DCPD 縮寫、來源標籤及石化報表列。正式七本明細與總表、docs 石化模板及總表重建／同步成功，pending=[]。既有資料庫／報表備份位於 exports/materials-20261015。
+- 完整 pytest 通過；追加後新增管道 8 測試及酚醛 3 測試通過，ruff src tests 通過。中文／英文 Tk 實際畫面測試通過，價格 7000、CNY/MT、單一 10/14 點，callback_errors=[]。
+- 碳纖維 T300/12K 尚未接入：公開摘要數字黏連、會員正文無法取得，另公開 hot 頁內嵌時間為 2025-02-27，不能冒充 2026 年日期。詳 material-source-review-20261015.md；不使用猜測價格。
+- 已準備 build/repack-0.3.21-dcpd-20261015 腳本，尚未執行封裝／本機安裝；已詢問本次 Windows/Inno Setup 工具例外，待用戶答覆。尚未推送 GitHub。
+
+## 2026-10-15 碳纖維原發布站接入、待本機封裝更新
+
+- 使用者改為碳纖維任一國家合格報價皆可，要求全部完備才封裝。本輪沿用已授權資料同步、Windows Python／uv、Inno Setup 與本機更新；不推 GitHub。
+- `oilchem_supplier` 直接讀隆眾匿名公開列表，取得國泰大成 T700／12K、山東含稅 EXW 報盤，獨立於原先期望的 T300／12K。日期三方核對、精確規格與單位、拒絕遮罩／分頁截斷；不讀會員正文。
+- 正式 run1260 成功新增 82 筆（2026-06-17 至 2026-10-15），均 135 CNY/kg。run1261 增量驗證 new=0 revised=0 unchanged=7。正式 DB `series_id=711`；備份 `exports/materials-20261015/before-carbon.db`，所有其他歷史經濟紀錄 hash 相同。
+- 增加可選 `chinese_name` 顯示設定，確保商品畫面保留 T700／12K 與廠商，避免誤當無規格基準價。英文保留同規格。實際 Tk 中文 135 CNY/kg、82 點走勢已驗證。
+- 正式八本報表與 repo 石油化學 xlsm／價格總表已更新；核對 CNY/kg／USD/kg、10/15 日期、T700 規格與 VBA 保留。
+- 來源查核詳見 `material-source-review-20261015.md`。Mysteel 鏡站批次觸發驗證後已停止，改用原發布站公開 API，10 個時間段全部成功。
+- 新完整資料快照 `build/repack-0.3.21-materials-20261015/`，snapshot488154、507494 observations、711 series、1393 series_version；正式資料最後成功抓取 2026-10-15 23:34 台灣時間。
+- 本節寫入時：尚在封裝，尚未更新已安裝主程式；舊主程式先前仍開啟，使用者未確認關閉。舊 `repack-0.3.21-dcpd-20261015` 快照不含碳纖維，不可交付。
+
+### 2026-10-15 本機 0.3.21 完整交付完成
+
+- 碳纖維管道完備後才恢復封裝。1103 tests、ruff、doctor 通過；封裝 GUI／CLI 各 99 個來源模組逐一與原始碼比對，兩個新來源均在包內；完整歷史逐列雜湊與原快照相同。
+- 新 seed `86d4db6aa7a04a64acc7cf9b0911fd11`，507494 observations；同快照 8 本 Excel；build `64e36cecc6e946bba34d25516ec3bb6b`。
+- 桌面 `MateriaRadar-0.3.21-Windows-x64-Full-Data-Setup.exe` 已覆蓋，109057679 bytes，SHA-256 `da0e579befffb9882a23990ddf6c38254f3c96e8ef170f03411246a7b63ee880`。
+- 主程式已由實際 Inno Setup 更新至 `%LOCALAPPDATA%/Programs/Feedstock`。Windows 安裝資訊 0.3.21；正式資料庫、使用者設定、報表、排程維持原雜湊；原繁中安裝語言已明確保留。
+- 已安裝 CLI 對碳纖維、雙環戊二烯各執行公開連線 dry-run，兩項皆成功；隔離資料的已安裝 GUI smoke 成功。未寫回正式資料或啟動排程。
+- 交付及回復證據在 `build/repack-0.3.21-materials-20261015/`（full-verification、delivery、installed-verification、installed-source-verification）。舊安裝檔、已安裝資料夾與正式資料庫備份均保留在 before/native。
+- 本次沒有提交或推送 GitHub，也未更新公開通道。
+
+
+## 2026-10-16 五項材料公開歷史回填（正式資料完成，待封裝發布）
+
+使用者授權本次 Windows 歷史抓取、備份、正式回填與後續 0.3.21 發布。正式 run1262 新增4191筆、修訂0，DB511685 observations、713series、snapshot489060。既有507494筆經濟／修訂欄位hash不變。五項材料完整範圍、獨立廠商、未採用報價及公開來源見 [歷史回補查核](material-history-20261016.md)。
+
+碳纖維710筆有效日價始於2023-11-24；新增成豐隆眾酚醛2123固體1012筆始於2021-09-07，不與SCI條件合併；DCPD恒久98%495筆始於2024-06-03、川禾源68筆始於2026-07-02，兩者最新10/14。順酐、苯酐各新增992筆至2022-08-02，原142日價與100月價保留。衝突恒久2025-06-20未猜測填入。
+
+石化Excel增加「材料完整歷史」4808行，日／月與不同廠商獨立，來源連結／原始序列隱藏。其他分類仍近400日。程式、正式資料及報表驗證後將封裝新build；實際發布狀態以後續紀錄為準。原8項保護搬移、其他未追蹤本機檔案保持不動。
+
+1,123 項最終 pytest、Ruff、doctor 及七條序列繁中／英文真實 Tk 全期間走勢通過，沒有 Tk 回呼錯誤。ChemicalBook 的交貨地舊欄位語義已修正，同廠／同規格可畫圖，其他供應商／等級／地區仍保持隔離。

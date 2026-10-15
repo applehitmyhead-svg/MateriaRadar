@@ -467,12 +467,15 @@ class Engine:
             any_not_modified = False
 
             # Two-hop sources (a listing page that names article pages): an adapter may
-            # define follow(response, window, cfg) -> list[Request], called once per
-            # round-0 response. Follow-ups join the same queue at depth 1 and are never
-            # followed again — one level, bounded, still pure (all I/O stays here).
+            # define follow(response, window, cfg) -> list[Request]. The default is
+            # one level. A paged archive may explicitly opt into two bounded levels
+            # (index -> archive page -> dated report); all I/O stays here.
             # A listing that answers 304 yields no follow-ups, which is exactly right:
             # unchanged listing means its articles were already ingested.
             follow_hook = getattr(adapter, "follow", None)
+            follow_depth = getattr(adapter, "max_follow_depth", 1)
+            if type(follow_depth) is not int or not 0 <= follow_depth <= 2:
+                raise ParseError("Source follow depth must be an integer from zero to two")
             queue = deque((request, 0) for request in requests)
             queued_keys = {request.request_key for request in requests}
             followed = 0
@@ -552,7 +555,7 @@ class Engine:
                     continue
                 any_payload = True
 
-                if follow_hook is not None and depth == 0:
+                if follow_hook is not None and depth < follow_depth:
                     for follow_up in follow_hook(response, window, cfg):
                         if follow_up.request_key in queued_keys:
                             continue
@@ -562,7 +565,7 @@ class Engine:
                                 f"{spec.key}: follow() produced more than "
                                 f"{_MAX_FOLLOW_UPS} requests — runaway listing")
                         queued_keys.add(follow_up.request_key)
-                        queue.append((follow_up, 1))
+                        queue.append((follow_up, depth + 1))
 
                 # A dry run must leave NO trace. Archiving the payload or storing its ETag
                 # here would make the next real run receive 304 Not Modified and store

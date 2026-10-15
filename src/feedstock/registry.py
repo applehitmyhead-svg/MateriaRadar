@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from .sources.baiinfo_lead import BaiinfoLead
 from .sources.cctd_echarts import CctdEcharts
+from .sources.chemicalbook_quotes import ChemicalbookQuotes
 from .sources.cngold_price import CngoldPrice
 from .sources.comext import Comext
 from .sources.comtrade import Comtrade
@@ -32,7 +33,9 @@ from .sources.mysteel_summary import MysteelSummary
 from .sources.mysteel_tip import MysteelTip
 from .sources.nbs_bulk_price import NbsBulkPrice
 from .sources.oilchem_channel import OilchemChannel
+from .sources.oilchem_phenolic import OilchemPhenolic
 from .sources.oilchem_public_daily import OilchemPublicDaily
+from .sources.oilchem_supplier import OilchemSupplier
 from .sources.opinet import Opinet
 from .sources.ppi_board import PpiBoard
 from .sources.ppi_quotes import PpiQuotes
@@ -45,7 +48,7 @@ from .sources.worldbank_pinksheet import WorldbankPinksheet
 from .sources.yahoo_chart import YahooChart
 
 SOURCES = {cls.name: cls for cls in
-           (PpiBoard, PpiQuotes, Comtrade, CzceDaily, ShfeDaily, YahooChart, MoeaOil,
+           (OilchemPhenolic, OilchemSupplier, ChemicalbookQuotes, PpiBoard, PpiQuotes, Comtrade, CzceDaily, ShfeDaily, YahooChart, MoeaOil,
             MysteelHot, Opinet, EstatCustoms, FredCsv, MysteelSummary, MysteelQuote,
             KrCustoms, QianzhanXdata, MysteelNenghua, WorldbankPinksheet, GimniJson,
             MpobDaily, EstatHinbetsu, CngoldPrice, SgxSettle, CpcPrice, MysteelTip,

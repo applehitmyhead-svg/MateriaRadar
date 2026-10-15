@@ -568,3 +568,28 @@ def test_ensure_series_opens_a_new_version_when_the_cadence_changes(conn):
     assert conn.execute("SELECT frequency FROM v_health WHERE series_key=?",
                         (daily.key,)).fetchone()[0] == "M"
     assert ensure_series(conn, monthly) == (series_id, sv2)               # idempotent again
+
+
+@pytest.mark.parametrize('depth,expected,status',[(1,2,'ok'),(2,3,'ok'),(3,0,'failed')])
+def test_explicit_nested_archive_is_bounded(conn,monkeypatch,depth,expected,status):
+    from decimal import Decimal
+
+    import feedstock.engine as module
+    from feedstock.model import Obs, ParsedBatch, Request
+    class Nested:
+        parser_version='1'
+        max_follow_depth=depth
+        def __init__(self,*args):pass
+        def plan(self,*args):return [Request('0','https://example.test/0')]
+        def follow(self,response,*args):
+            n=int(response.request.request_key)+1
+            return [Request(str(n),'https://example.test/'+str(n))]
+        def parse(self,response,*args):
+            n=int(response.request.request_key)
+            return ParsedBatch((Obs(date(2026,8,20+n),Decimal(n+1),str(n+1)),))
+    monkeypatch.setattr(module,'get_source',lambda name:Nested)
+    transport=FakeTransport()
+    spec=_spec(source='nested',adapter_config={})
+    outcome=_engine(conn,transport,[spec]).ingest([spec],since=date(2026,8,20),until=date(2026,8,26))
+    assert outcome.series[0].status==status
+    assert len(transport.calls)==expected

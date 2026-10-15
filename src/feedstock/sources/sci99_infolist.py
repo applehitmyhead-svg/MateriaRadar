@@ -55,9 +55,9 @@ class Sci99Infolist:
     """One number from the daily summaries of one sci99 product column."""
 
     name = "sci99_infolist"
-    # 2: shipped MDI title and KCl national-import wording fixes; reparse retains
-    # the same location/grade/date basis and leaves port references separate.
-    parser_version = "2"
+    # 4: accept explicit phenolic 2123 quote connectors, including 上调至/下调至.
+    # The shipped configuration retains the same producer, grade and date basis.
+    parser_version = "4"
 
     def __init__(self, series_key: str, cfg: SourceConfig) -> None:
         self.series_key = series_key

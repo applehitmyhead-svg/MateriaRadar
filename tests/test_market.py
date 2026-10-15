@@ -420,3 +420,27 @@ def test_saved_comparison_and_favorites_roundtrip_does_not_change_legacy_setting
     with pytest.raises(ValueError):
         market_settings.save(replace(prefs, comparisons=(market_settings.Preset("bad", ("a",) * 5),)))
     assert market_settings.load() == prefs
+
+
+def test_chemicalbook_legacy_delivery_region_matches_explicit_quote_region(conn):
+    from dataclasses import replace
+
+    from feedstock import market
+    from test_ppi_history import _seed
+
+    key = "cn.spot.dcpd_test"
+    _seed(conn, key, values=[("2026-09-01", "", "7000")])
+    data = market.MarketData(conn, today=date(2026, 9, 12), metadata=False)
+    series = replace(data.series[key], source="chemicalbook_quotes", region="cn", grade="98%")
+    base = replace(data.quote(key).latest, source_type="chemicalbook_quotes", config={
+        "region": "山东", "grade": "98%", "supplier": "same producer", "spec_brand": "98% domestic"})
+    current = replace(base, day="2026-09-11", config=base.config | {"region": "cn", "quote_region": "山东"})
+    data.series[key] = series
+    data._history[(key, "2026-09-01", "2026-09-12", True)] = [base, current]
+    assert len(market.compare(data, [key], "2026-09-01", "2026-09-12").series[key]) == 2
+    for field, value in (("quote_region", "湖北"), ("supplier", "other producer"),
+                         ("spec_brand", "99% imported"), ("grade", "99%")):
+        changed = replace(current, config=current.config | {field: value})
+        data._history[(key, "2026-09-01", "2026-09-12", True)] = [base, changed]
+        result = market.compare(data, [key], "2026-09-01", "2026-09-12")
+        assert not result.series and result.unavailable[key] == "basis_changed"

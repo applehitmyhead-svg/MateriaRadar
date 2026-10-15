@@ -27,8 +27,19 @@ def _quote_basis(p: Point, s: Series) -> tuple:
     """Economic identity, excluding parser/lookback and other technical settings."""
     return (p.unit, p.currency,
             trade_basis(p, s), p.config.get("grade", s.grade),
-            p.config.get("region", s.region),
-            *(p.config.get(k) for k in ("hs_code", "hs", "hsk", "flow", "reporter", "partner", "specification")))
+            _quote_region(p, s),
+            *(p.config.get(k) for k in ("hs_code", "hs", "hsk", "flow", "reporter", "partner", "specification")),
+            *((p.config.get("supplier"), p.config.get("spec_brand"))
+              if (p.source_type or s.source) == "chemicalbook_quotes" else ()))
+
+
+def _quote_region(point: Point, series: Series) -> str:
+    # ChemicalBook originally called its delivery-place filter "region". The
+    # country filter is now separate; this is the same quoted location, not a
+    # permission to merge different suppliers, grades or delivery places.
+    if (point.source_type or series.source) == "chemicalbook_quotes":
+        return point.config.get("quote_region", point.config.get("region", series.region))
+    return point.config.get("region", series.region)
 
 
 def trade_basis(point: Point, series: Series) -> str:
@@ -76,6 +87,9 @@ REGIONS = {"northeast_asia": ("東北亞", "Northeast Asia"),
            "intl": ("國際", "International")}
 
 SOURCE_NAMES = {
+    "oilchem_phenolic": ("隆眾酚醛樹脂廠商報價", "OilChem phenolic supplier offers"),
+    "oilchem_supplier": ("隆眾廠商報價（公開摘要）", "OilChem supplier offers (public summary)"),
+    "chemicalbook_quotes": ("ChemicalBook 廠商報價", "ChemicalBook supplier offers"),
     "fred_csv": ("EIA / FRED", "EIA / FRED"), "methanex": ("Methanex", "Methanex"),
     "comext": ("Eurostat 歐盟海關", "Eurostat Comext"), "census_trade": ("美國 Census", "US Census"),
     "mpob_daily": ("馬來西亞 MPOB", "MPOB Malaysia"), "comtrade": ("UN Comtrade", "UN Comtrade"),
@@ -363,7 +377,7 @@ class MarketData:
                 (b.name for b in catalogs.BOOKS if b.prefixes and key.startswith(b.prefixes)), "petrochem")
             spec = configured.get(key)
             self.series[key] = Series(
-                key, r["series_id"], source_free_name(m.get("name", SHORT_NAMES.get(key, r["display_name"]))).replace("硅", "矽"),
+                key, r["series_id"], source_free_name(str(cfg.get("chinese_name", m.get("name", SHORT_NAMES.get(key, r["display_name"]))))).replace("硅", "矽"),
                 english_display_name(key, str(cfg.get("english_name", EN_NAMES.get(key, m.get("english", "")))) or r["display_name"]),
                 industry, m.get("category", ""), str(cfg.get("grade", m.get("grade", ""))),
                 region, str(cfg.get("basis", m.get("basis", ""))), r["source_type"],
@@ -378,7 +392,7 @@ class MarketData:
             cfg = spec.adapter_config
             industry = next((b.name for b in catalogs.BOOKS if b.prefixes and key.startswith(b.prefixes)), "petrochem")
             m = meta.get(key, {})
-            self.series[key] = Series(key, 0, source_free_name(m.get("name", SHORT_NAMES.get(key, spec.display_name))).replace("硅", "矽"),
+            self.series[key] = Series(key, 0, source_free_name(str(cfg.get("chinese_name", m.get("name", SHORT_NAMES.get(key, spec.display_name))))).replace("硅", "矽"),
                 english_display_name(key, str(cfg.get("english_name", EN_NAMES.get(key, m.get("english", spec.display_name))))), industry, "", str(cfg.get("grade", "")),
                 str(cfg.get("region", "intl")), str(cfg.get("basis", "")), spec.source, spec.source,
                 spec.frequency, quote_type(key, spec.source, spec.price_type), True, cfg)

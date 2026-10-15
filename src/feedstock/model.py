@@ -126,7 +126,8 @@ class Source(Protocol):
       5. Coverage must be returned; basis='request' unless the payload states its own range.
       6. follow(), when defined, is PURE like the others: it derives second-hop requests
          from a fetched round-0 response (a listing page naming article pages). The engine
-         calls it once per round-0 response, follows ONE level only, and bounds the total.
+         follows one level by default and bounds the total. Paged archives may set
+         max_follow_depth=2; greater depths are rejected.
     """
 
     name: str                 # registry key, e.g. 'ppi_board'

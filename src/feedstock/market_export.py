@@ -196,6 +196,8 @@ def enrich_book(wb, data: market.MarketData, catalog: str, *, origins, key_of):
     book_quotes = [data.quote(k) for k in sorted(included)]
     source_sheet(wb.create_sheet("來源與更新"), data, book_quotes)
     comparison_sheet(wb.create_sheet("走勢比較"), data, allowed=included)
+    if catalog == "petrochem":
+        material_history_sheet(wb.create_sheet("材料完整歷史"), data)
     if "說明" in wb:
         notes = wb["說明"]
         row = notes.max_row + 2
@@ -206,6 +208,55 @@ def enrich_book(wb, data: market.MarketData, catalog: str, *, origins, key_of):
             cell.font = Font(name="Arial", size=10, color=NAVY)
             cell.alignment = Alignment(wrap_text=True, vertical="center")
             notes.row_dimensions[i].height = 32
+
+
+
+MATERIAL_HISTORY_KEYS = (
+    "cn.spot.phenolic_resin_2123_chengfeng_sci",
+    "cn.spot.phenolic_resin_2123_chengfeng_oilchem",
+    "cn.spot.carbon_fiber_t700_12k_guotai",
+    "cn.spot.dcpd_98_chuanheyuan_cb",
+    "cn.spot.dcpd_98_hengjiu_cb",
+    "cn.spot.ma", "cn.spot.pa",
+)
+
+
+def material_history_sheet(ws, data):
+    """Actual full-history quotes for the five requested materials, without carry.
+
+    Keep supplier series and monthly point keys separate, even on a shared day.
+    The main catalogue keeps its regular 400-day grid; this sheet is not capped.
+    """
+    headings = ("產品", "英文名稱", "品項", "報價日期", "報價期間", "價格", "單位",
+                "價格類型", "來源", "地區／條件", "原始序列", "來源連結")
+    _header(ws, "五項材料 · 完整歷史報價", headings,
+            note=f"資料快照 {data.snapshot_id} · 僅列實際報價；不同廠商與日／月資料分列，不補造缺價。")
+    for key in MATERIAL_HISTORY_KEYS:
+        series = data.series.get(key)
+        if series is None:
+            continue
+        rows = data.conn.execute("""
+            SELECT o.obs_date,o.point_key,o.value_num,v.unit,f.url_redacted
+            FROM observation o JOIN series_version v USING(sv_id)
+            JOIN fetch f ON f.fetch_id=o.known_from_fetch
+            WHERE o.series_id=? AND o.status='ok' AND o.known_to_utc IS NULL
+            ORDER BY o.obs_date DESC,o.point_key
+        """, (series.series_id,))
+        for day, period, price, unit, url in rows:
+            values = (series.names.chinese, series.names.english, series.names.abbreviation,
+                      day, period or "日報價", price, unit.replace("TWD", "NTD"),
+                      market.label(market.QUOTE_TYPES, series.quote_type),
+                      market.label(market.SOURCE_NAMES, series.source), series.basis, key, url)
+            row = ws.max_row + 1
+            for column, value in enumerate(values, 1):
+                _put(ws, row, column, value)
+            _link(ws.cell(row, 9), url)
+            _link(ws.cell(row, 12), url)
+    _style(ws, freeze="D4")
+    ws.column_dimensions["D"].width = 15
+    ws.column_dimensions["E"].width = 16
+    ws.column_dimensions["H"].width = 20
+    ws.column_dimensions["J"].width = 36
 
 
 def source_sheet(ws, data, quotes):

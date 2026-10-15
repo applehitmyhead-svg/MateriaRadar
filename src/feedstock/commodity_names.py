@@ -37,6 +37,8 @@ class CommodityName:
 # Prefer an established trade abbreviation; otherwise use the chemical formula
 # or an existing short English commodity name rather than inventing an acronym.
 _NAMES = {
+    "carbon_fiber": ("碳纖維", "Carbon Fiber", "CF"),
+    "dcpd": ("雙環戊二烯", "Dicyclopentadiene", "DCPD"),
     "acidified_oil": ("酸化油", "Acidified Oil", "AO"),
     "abs": ("丙烯腈－丁二烯－苯乙烯共聚樹脂", "Acrylonitrile Butadiene Styrene Resin", "ABS"),
     "acetic_acid": ("醋酸", "Acetic Acid", "AcOH"),

@@ -1,0 +1,56 @@
+{
+  "status": "200",
+  "response": {
+    "list": [
+      {
+        "articleId": 36917808,
+        "url": "https://www.oilchem.net/26-1015-09-4744fdf2f0ef8cc8.html",
+        "title": "[酚醛树脂]：任县成丰树脂厂酚醛树脂价格快讯",
+        "titlePictureUrl": "",
+        "summary": "",
+        "contentWithOutHtmlTag": "隆众资讯10月15日报道：今日，任县成丰树脂厂酚醛树脂价格稳定，2123固体酚醛树脂执行12100元/吨含税，2127液体酚醛树脂执行11100元/吨含税，实单商谈，订单出货为主，库存不高。",
+        "publishTime": 1792027479537,
+        "stickExpireTime": 0,
+        "stickTime": 0,
+        "sourceType": 0,
+        "mySteelArticleId": 0,
+        "sorts": null,
+        "isStick": 1
+      },
+      {
+        "articleId": 33841834,
+        "url": "https://www.oilchem.net/26-0213-16-79fcf8cb7adaf7cd.html",
+        "title": "[酚醛树脂]：任县成丰树脂厂酚醛树脂价格快讯",
+        "titlePictureUrl": "",
+        "summary": "",
+        "contentWithOutHtmlTag": "隆众资讯2月14日报道：今日，任县成丰树脂厂酚醛树脂价格稳定，2123固体酚醛树脂执行9000元/吨含税，2127液体酚醛树脂执行8000元/吨含税，实单商谈，订单出货为主，库存不高。",
+        "publishTime": 1771032140111,
+        "stickExpireTime": 0,
+        "stickTime": 0,
+        "sourceType": 0,
+        "mySteelArticleId": 0,
+        "sorts": null,
+        "isStick": 1
+      },
+      {
+        "articleId": 14840947,
+        "url": "https://www.oilchem.net/21-0907-09-ee230f0b376dd599.html",
+        "title": "[酚醛树脂]：任县成丰树脂厂酚醛树脂价格快讯",
+        "titlePictureUrl": "",
+        "summary": "",
+        "contentWithOutHtmlTag": "隆众资讯9月7日报道：任县成丰树脂厂酚醛树脂价格稳定，2123固体酚醛树脂执行12200元/吨含税，2127液体酚醛树脂执行10200元/吨含税，实单商谈。",
+        "publishTime": 1630979577064,
+        "stickExpireTime": 0,
+        "stickTime": 0,
+        "sourceType": 0,
+        "mySteelArticleId": 0,
+        "sorts": null,
+        "isStick": 1
+      }
+    ],
+    "total": 3,
+    "pageNum": 1,
+    "pageSize": 20,
+    "pages": 1
+  }
+}

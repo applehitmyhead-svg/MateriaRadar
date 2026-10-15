@@ -84,6 +84,9 @@ _SOURCE_LABEL = {
     "czce_daily": "中國期交所", "shfe_daily": "中國期交所",
     "sina_futures": "中國期交所",              # DCE/CZCE settlements via Sina's free k-line feed
     "icc_weekly": "ICC週報", "baiinfo_lead": "百川盈孚", "oilchem_channel": "隆众資訊",
+    "chemicalbook_quotes": "ChemicalBook 廠商報價",
+    "oilchem_phenolic": "隆眾酚醛樹脂廠商報價",
+    "oilchem_supplier": "隆眾廠商報價（公開摘要）",
     "sci99_infolist": "卓創資訊", "oilchem_public_daily": "隆眾公開晨報",
     "nbs_bulk_price": "國統局旬報", "cctd_echarts": "中國煤炭市場網",
 }
@@ -267,6 +270,10 @@ EN_OVERRIDE = {
     "cr244_hengshui_sci": "Chloroprene Rubber CR244",
     "natural_latex_thai_east_china_sci": "Natural Latex (Thailand)",
     "phenolic_resin_2123_chengfeng_sci": "Phenolic Resin 2123",
+    "dcpd_98_chuanheyuan_cb": "Dicyclopentadiene (98%)",
+    "dcpd_98_hengjiu_cb": "Dicyclopentadiene (98%, Wuhan Hengjiu)",
+    "phenolic_resin_2123_chengfeng_oilchem": "Phenolic Resin (2123 solid, Chengfeng)",
+    "carbon_fiber_t700_12k_guotai": "Carbon Fiber (T700/12K, Guotai Dacheng)",
     "dinp_east_china_sci": "Diisononyl Phthalate", "eps_jiangsu_sci": "Expandable Polystyrene",
 }
 
@@ -341,7 +348,7 @@ TREE: list[tuple[str, list[str]]] = [
                      "adipic_acid", "cpl", "ptsa", "bpa", "pta", "pta_fut",
                      "formic_acid", "formic_acid_99_sci", "propionic_acid", "isobutyric_acid",
                      "succinic_anhydride", "fumaric_acid", "isobutyraldehyde",
-                     "c5_petroleum_resin_sci", "phenolic_resin_2123_chengfeng_sci"]),
+                     "c5_petroleum_resin_sci", "phenolic_resin_2123_chengfeng_sci", "dcpd_98_chuanheyuan_cb", "dcpd_98_hengjiu_cb", "phenolic_resin_2123_chengfeng_oilchem", "carbon_fiber_t700_12k_guotai"]),
     ("八、增塑劑／石蠟", ["dop", "dotp", "dbp", "dos", "dos_kr", "chlorinated_paraffin_cngold", "chlorinated_paraffin",
                    "nbs_paraffin",
                    "nparaffin_heavy_kr", "nparaffin_heavy_jp", "nparaffin_1", "nparaffin_2",
@@ -756,6 +763,10 @@ SHORT = {
     "cr244_hengshui_sci": "氯丁橡膠CR244（衡水）·河北EXW",
     "natural_latex_thai_east_china_sci": "天然乳膠（泰國散裝）·華東EXW",
     "phenolic_resin_2123_chengfeng_sci": "酚醛樹脂2123（河北成豐）·河北EXW",
+    "dcpd_98_chuanheyuan_cb": "雙環戊二烯（98%，山東川禾源）·山東",
+    "dcpd_98_hengjiu_cb": "雙環戊二烯（98%，武漢恆久）·湖北",
+    "phenolic_resin_2123_chengfeng_oilchem": "酚醛樹脂（2123固體，河北成豐）·河北含稅",
+    "carbon_fiber_t700_12k_guotai": "碳纖維（T700／12K，國泰大成）·山東EXW（含稅）",
     "dinp_east_china_sci": "DINP·華東EXW", "eps_jiangsu_sci": "EPS（江蘇普通料）·江蘇EXW",
 }
 

@@ -67,7 +67,7 @@ class PpiBoard:
     """One commodity's 生意社基准价, composed from board/现期表/chart/month surfaces."""
 
     name = "ppi_board"
-    parser_version = "4"
+    parser_version = "5"
 
     def __init__(self, series_key: str, cfg: SourceConfig) -> None:
         self.series_key = series_key
@@ -141,6 +141,9 @@ class PpiBoard:
     # ------------------------------------------------------------------ parse
     def parse(self, response: Response, window: Window, cfg: SourceConfig) -> ParsedBatch:
         kind = response.request.request_key.split(":", 2)[1]
+        if kind in {"news", "news_article"}:
+            from .ppi_benchmark_history import parse_article, parse_listing
+            return (parse_article if kind == "news_article" else parse_listing)(response, window, cfg)
         if kind == "graph":
             return self._parse_graph(response.body, cfg)
         text = response.body.decode(cfg.get("encoding", "utf-8"), errors="replace")
@@ -154,6 +157,12 @@ class PpiBoard:
         if kind == "month":
             return self._parse_month(text, rows, cfg)
         raise ParseError(f"{self.series_key}: unrecognised request kind {kind!r}")
+
+    def follow(self, response: Response, window: Window, cfg: SourceConfig):
+        if response.request.request_key.startswith("ppi:news:"):
+            from .ppi_benchmark_history import follow_listing
+            return follow_listing(response, window, cfg)
+        return []
 
     # ------------------------------------------------------------------- day
     def _parse_day(self, text: str, rows: list[str], cfg: SourceConfig) -> ParsedBatch:

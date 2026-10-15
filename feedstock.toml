@@ -4211,8 +4211,9 @@ product_id = 12635
 tag = "Te0515d6290b14ad79299d5a094854361"
 search_key = "河北任县成丰树脂厂酚醛树脂"
 title_regex = '河北任县成丰树脂厂酚醛树脂产销动态'
-value_regex = '2123固体酚醛树脂报价在(\d{4,5})元/吨'
+value_regex = '2123固体酚醛树脂报价(?:在|为|上调至|下调至)?(\d{4,5})元/吨'
 prev_session = false
+price_type = "producer"
 unit = "CNY/MT"
 currency = "CNY"
 tz = "Asia/Shanghai"
@@ -4532,3 +4533,93 @@ source_homepage = "https://list.oilchem.net/135/9/"
 decimals = 2
 lookback_days = 14
 initial_days = 400
+
+# Public supplier offer: do not mix the page's regional/monthly averages or other grades.
+[[series]]
+key = "cn.spot.dcpd_98_chuanheyuan_cb"
+source = "chemicalbook_quotes"
+display_name = "雙環戊二烯（98%，山東川禾源）"
+product_code = "cb3854309"
+product = "双环戊二烯"
+supplier = "山东川禾源化学科技有限公司"
+region = "cn"
+quote_region = "山东"
+grade = "98%"
+spec_brand = "规格：98%品牌：国产"
+price_type = "producer"
+unit = "CNY/MT"
+currency = "CNY"
+quantity_unit = "MT"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+lookback_days = 10
+initial_days = 400
+
+# Public, explicitly dated supplier offer. Independent from T300/12K market assessments.
+[[series]]
+key = "cn.spot.carbon_fiber_t700_12k_guotai"
+source = "oilchem_supplier"
+display_name = "碳纖維（T700／12K，國泰大成）"
+chinese_name = "碳纖維（T700／12K，國泰大成）"
+english_name = "Carbon Fiber (T700/12K, Guotai Dacheng)"
+grade = "T700 / 12K"
+region = "cn"
+basis = "山東 EXW · 含稅"
+price_type = "producer"
+unit = "CNY/kg"
+currency = "CNY"
+quantity_unit = "kg"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+lookback_days = 10
+initial_days = 1200
+
+# Public 2123-solid history; independent of SCI acceptance-bill quotations.
+[[series]]
+key = "cn.spot.phenolic_resin_2123_chengfeng_oilchem"
+source = "oilchem_phenolic"
+display_name = "酚醛樹脂（2123 固體，河北成豐）"
+chinese_name = "酚醛樹脂（2123 固體，河北成豐）"
+english_name = "Phenolic Resin (2123 solid, Chengfeng)"
+grade = "2123 solid"
+region = "cn"
+basis = "河北 · 含稅廠商參考"
+price_type = "producer"
+unit = "CNY/MT"
+currency = "CNY"
+quantity_unit = "MT"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+lookback_days = 10
+initial_days = 2200
+
+# A second, explicitly distinct 98% producer stream supplies a longer DCPD history.
+[[series]]
+key = "cn.spot.dcpd_98_hengjiu_cb"
+source = "chemicalbook_quotes"
+display_name = "雙環戊二烯（98%，武漢恆久）"
+chinese_name = "雙環戊二烯（98%，武漢恆久）"
+english_name = "Dicyclopentadiene (98%, Wuhan Hengjiu)"
+product_code = "cb3854309"
+product = "双环戊二烯"
+supplier = "武汉市恒久化工有限公司"
+region = "cn"
+quote_region = "湖北"
+grade = "98"
+grade_aliases = ["98%"]
+spec_brand = "规格：98品牌：国产"
+index_optional = true
+skip_conflicting_dates = true
+basis = "湖北 · 廠商參考"
+price_type = "producer"
+unit = "CNY/MT"
+currency = "CNY"
+quantity_unit = "MT"
+tz = "Asia/Shanghai"
+frequency = "B"
+decimals = 2
+lookback_days = 10
+initial_days = 2200

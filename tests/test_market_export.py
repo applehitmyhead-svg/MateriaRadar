@@ -120,3 +120,32 @@ def test_excel_chart_retains_nonmatching_monthly_and_daily_dates(conn, tmp_path)
             (date(2026, 8, 28), 100), (date(2026, 9, 11), 120)]
         assert [(sheet.cell(n, 3).value.date(), sheet.cell(n, 4).value) for n in (2, 3)] == [
             (date(2026, 8, 1), 100), (date(2026, 9, 1), 200)]
+
+
+def test_requested_material_history_is_not_capped_and_keeps_monthly_and_suppliers(conn):
+    from openpyxl import Workbook
+
+    first, second = "cn.spot.dcpd_98_chuanheyuan_cb", "cn.spot.dcpd_98_hengjiu_cb"
+    _seed(conn, first, unit="CNY/MT", currency="CNY", values=[
+        ("2022-08-01", "", "7000"), ("2022-08-01", "2022-08", "7100"),
+        ("2026-10-14", "", "7200")])
+    _seed(conn, second, unit="CNY/MT", currency="CNY", values=[("2022-08-01", "", "8000")])
+    _seed(conn, "cn.spot.unrelated", values=[("2022-08-01", "", "99")])
+    data = market.MarketData(conn, today=date(2026, 10, 16), metadata=False)
+    wb = Workbook()
+    # Historical storage may predate the verified producer classification.
+    from dataclasses import replace
+    for key in (first, second):
+        data.series[key] = replace(data.series[key], quote_type="producer")
+    market_export.material_history_sheet(wb.active, data)
+    ws = wb.active
+    rows = list(ws.iter_rows(min_row=4, values_only=True))
+    assert len(rows) == 4
+    assert {(r[3], r[4], r[5], r[10]) for r in rows} == {
+        ("2022-08-01", "日報價", 7000, first), ("2022-08-01", "2022-08", 7100, first),
+        ("2026-10-14", "日報價", 7200, first), ("2022-08-01", "日報價", 8000, second)}
+    assert all(r[6] == "CNY/MT" and r[7] == "廠商參考價" for r in rows)
+    assert ws.column_dimensions["K"].hidden and ws.column_dimensions["L"].hidden
+    assert ws.freeze_panes == "D4" and ws.auto_filter.ref == "A3:L7"
+    assert ws["I4"].hyperlink and ws["L4"].hyperlink
+    wb.close()
