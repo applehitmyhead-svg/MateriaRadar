@@ -44,4 +44,17 @@
 
 `exports/history-five-20261016/`：原始公開回應及雜湊、分頁清單、parsed-validation、practice-result、formal-history-result、source-tests、正式 DB／報表備份。
 
-`build/repack-0.3.21-history-20261016/`：同快照種子、報表、封裝與發布驗證。發布結果以此目錄的 publication、anonymous-verification 與 github-ci 為準；寫入本節時尚未發布。
+`build/repack-0.3.21-history-20261016/`：同快照種子、報表、封裝與發布驗證。正式資料、Excel、桌面安裝檔與 GitHub 發布均已完成。驗證證據見此目錄的 publication、private-publication、anonymous-verification 與 github-ci。
+
+
+## 正式交付與公開下載
+
+- 產品版本維持 **0.3.21**；本次建置 [v0.3.21-build.20261016.1](https://github.com/applehitmyhead-svg/MateriaRadar-Updates/releases/tag/v0.3.21-build.20261016.1)，公開下載免權杖。私有專案同 tag 亦已發布；舊版資產保留。
+- 程式來源 `aa30d7b973c0c69b5ea0c256c73000eb408cdd94` 已推送 MateriaRadar main。
+- Windows x64 完整安裝檔 **109,565,806 bytes**，SHA-256 `38979f3f7b4f471c29603dc259477291b70b03283ec6221c68bf33a7d52cfaf0`，已備份並覆蓋桌面同名 0.3.21 完整版。
+- build ID `542ffc4417494e10b683eb11d1d2cf4f`；種子 `68a3cc855d8d4be2a6b5226c1d344439`；快照489060、511685筆觀測、八份Excel，含4808筆材料完整歷史。
+- GUI／CLI 各101個實際內嵌模組與來源碼逐一核對；完整觀測雜湊、種子獨立匯入、ZIP CRC、八份同快照Excel及既有資料保留檢查通過。原生Excel產出三頁唯讀預覽並視覺核對，38個追溯欄位預設隱藏，7本VBA保留。
+- [GitHub原生驗證](https://github.com/applehitmyhead-svg/MateriaRadar/actions/runs/38783153026) Windows x64、Mac ARM、Mac Intel全部成功；branch validation seed job按設計略過，本機完整種子驗證已完成。此次只發布Windows x64安裝檔。
+- 匿名完整下載109565806 bytes並核對SHA-256，無Authorization、無GitHub API；舊0.3.13／0.3.20辨識新版、兩個先前0.3.21建置辨識同版新建置、本次建置辨識已是最新版本。
+- 公開通道README由舊0.3.20連結改為0.3.21的latest/download，提交 `f5d02546c937d98dacc0ae81e2b5cd2e4b7f02c0`。
+- 本次沒有實際執行安裝程式；目前已安裝的程式可從設定「檢查最新版本」更新。既有用戶資料不被種子強制覆蓋；此次已明確授權回填的本機正式DB與Excel則已同步完成。使用者設定與排程未改動。

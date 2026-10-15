@@ -755,3 +755,16 @@ Windows Python 3.14.2／uv：最終1017項測試，0錯誤／失敗／略過，R
 石化Excel增加「材料完整歷史」4808行，日／月與不同廠商獨立，來源連結／原始序列隱藏。其他分類仍近400日。程式、正式資料及報表驗證後將封裝新build；實際發布狀態以後續紀錄為準。原8項保護搬移、其他未追蹤本機檔案保持不動。
 
 1,123 項最終 pytest、Ruff、doctor 及七條序列繁中／英文真實 Tk 全期間走勢通過，沒有 Tk 回呼錯誤。ChemicalBook 的交貨地舊欄位語義已修正，同廠／同規格可畫圖，其他供應商／等級／地區仍保持隔離。
+
+
+## 2026-10-16 五項材料歷史完整版正式發布完成
+
+本節取代上述待封裝／待發布狀態。使用者指定五項材料公開可核實歷史已回填正式DB，正式八份Excel、docs七本xlsm及價格總表同步完成；石化新增材料完整歷史4808行。詳細範圍與限制見 [material-history-20261016.md](material-history-20261016.md)。
+
+版本維持0.3.21，新建置 [v0.3.21-build.20261016.1](https://github.com/applehitmyhead-svg/MateriaRadar-Updates/releases/tag/v0.3.21-build.20261016.1)，私有專案同tag已發布。來源aa30d7b973c0c69b5ea0c256c73000eb408cdd94已推送main。完整Windows安裝檔109565806 bytes，SHA-256 38979f3f7b4f471c29603dc259477291b70b03283ec6221c68bf33a7d52cfaf0，桌面同名檔已備份後覆蓋。
+
+快照489060、511685 observations、713series、1400series_version；seed68a3cc855d8d4be2a6b5226c1d344439；build542ffc4417494e10b683eb11d1d2cf4f。GUI/CLI各101模組、完整觀測hash、獨立種子匯入、資料保留、八份Excel、38隱藏欄、VBA及三頁原生Excel預覽通過。1123 pytest、Ruff、doctor、七條材料序列繁中/英文實際走勢通過。[CI38783153026](https://github.com/applehitmyhead-svg/MateriaRadar/actions/runs/38783153026) Windows、Mac ARM、Mac Intel皆成功。
+
+兩個Release七項資產逐一大小/SHA相同；公開匿名完整下載109565806 bytes、校驗碼相同、Authorization=0、GitHub API=0。舊0.3.13/0.3.20判新版，先前兩個0.3.21判同版新建置，本次判最新。公開README舊0.3.20下載連結也已修正（Updates commit f5d02546c937d98dacc0ae81e2b5cd2e4b7f02c0）。
+
+本次未實際安裝：可從既有程式設定檢查最新版本更新。正式DB/Excel回填已完成，使用者設定/排程未改。封裝、發布證據及舊檔備份在build/repack-0.3.21-history-20261016/；所有八項保護搬移和無關本機未追蹤檔仍保留。
