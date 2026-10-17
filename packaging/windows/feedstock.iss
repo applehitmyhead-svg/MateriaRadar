@@ -253,6 +253,66 @@ begin
   end;
 end;
 
+function IsPlainInstalledPath(const Path: String; Directory: Boolean): Boolean;
+var
+  Entry: TFindRec;
+begin
+  Result := False;
+  if not FindFirst(Path, Entry) then
+    Exit;
+  try
+    Result := ((Entry.Attributes and FILE_ATTRIBUTE_REPARSE_POINT) = 0) and
+              (((Entry.Attributes and FILE_ATTRIBUTE_DIRECTORY) <> 0) = Directory);
+  finally
+    FindClose(Entry);
+  end;
+end;
+
+procedure RemoveObsoleteRuntimeFile(const LegacyName, ReplacementName, LegacyHash: String);
+var
+  AppPath, RootPath, TargetPath, ReplacementPath: String;
+begin
+  AppPath := ExpandFileName(ExpandConstant('{app}'));
+  RootPath := ExpandFileName(AppPath + '\_internal');
+  TargetPath := ExpandFileName(RootPath + '\' + LegacyName);
+  ReplacementPath := ExpandFileName(RootPath + '\' + ReplacementName);
+  if (CompareText(ExtractFileDir(RootPath), AppPath) <> 0) or
+     (CompareText(ExtractFileDir(TargetPath), RootPath) <> 0) or
+     (CompareText(ExtractFileDir(ReplacementPath), RootPath) <> 0) or
+     not IsPlainInstalledPath(AppPath, True) or
+     not IsPlainInstalledPath(RootPath, True) or
+     not IsPlainInstalledPath(TargetPath, False) or
+     not IsPlainInstalledPath(ReplacementPath, False) then
+    Exit;
+  try
+    { Only remove known bytes from the retired official Python payload. }
+    if CompareText(GetSHA256OfFile(TargetPath), LegacyHash) <> 0 then
+    begin
+      Log('Retained unrecognized legacy runtime file: ' + TargetPath);
+      Exit;
+    end;
+    if DeleteFile(TargetPath) then
+      Log('Removed obsolete owned runtime file: ' + TargetPath)
+    else
+      Log('Retained locked obsolete runtime file: ' + TargetPath);
+  except
+    Log('Retained obsolete runtime file: ' + TargetPath + ': ' + GetExceptionMessage);
+  end;
+end;
+
+procedure RemoveObsoleteRuntimeFiles;
+begin
+  { Compile only when this payload replaces the old names with the new ones. }
+#if FileExists(BundleDir + "\_internal\libssl-3-x64.dll") && !FileExists(BundleDir + "\_internal\libssl-3.dll")
+  RemoveObsoleteRuntimeFile('libssl-3.dll', 'libssl-3-x64.dll',
+    '1e4bc0638682bfcbb36f4465d6a2e9944d917a60f05ecc8ddf9e96847e05e13f');
+#endif
+#if FileExists(BundleDir + "\_internal\libcrypto-3-x64.dll") && !FileExists(BundleDir + "\_internal\libcrypto-3.dll")
+  RemoveObsoleteRuntimeFile('libcrypto-3.dll', 'libcrypto-3-x64.dll',
+    'e03dd02fdcfb791981c9962827cfcf495f2a47a514c1526efb57f847a9df514a');
+#endif
+end;
+
 procedure CurStepChanged(CurStep: TSetupStep);
 var
   LanguageCode: String;
@@ -294,5 +354,6 @@ begin
                         ExpandConstant('{group}\{cm:ShortcutName}.lnk'));
     RenameOwnedShortcut(ExpandConstant('{userprograms}\MateriaRadar\MateriaRadar.lnk'),
                         ExpandConstant('{group}\{cm:ShortcutName}.lnk'));
+    RemoveObsoleteRuntimeFiles;
   end;
 end;
