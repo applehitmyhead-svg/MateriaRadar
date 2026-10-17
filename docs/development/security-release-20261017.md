@@ -2,6 +2,22 @@
 
 本次維持程式版本 0.3.21，以新的建置識別碼交付。完整版內含完整價格歷史資料庫及同一資料快照產生的七本產業明細與跨產業價格總表，升級保留既有使用者資料與排程。
 
+## 本次最終交付結果
+
+已完成實際本機升級、桌面安裝檔覆蓋及兩個 GitHub Release 發布。版本仍為 0.3.21，建置 `v0.3.21-build.20261017.1`，來源 `b6a93a9d34c41f7e11acf880ded2ea7a4ec29cce`。
+
+| 核對項目 | 已驗證結果 |
+|---|---|
+| 資料快照 | 496629；512,838 筆歷史／修訂；八份同快照 Excel |
+| 最近成功取得 | 台灣時間 2026-10-17 07:38；各商品日期依原頻率 |
+| 安裝檔 | 111,563,294 bytes；SHA-256 `f9b24b4feb335395c31e01e85b025d303119025952bb664e8d165abdad0b6ec6` |
+| 本機安裝 | 登錄 0.3.21；原資料、設定、Excel、排程保留；已知舊 DLL 清除 |
+| 連線 | 公開 HTTP／HTTPS 正常；11 項政策阻擋、1 項 DNS 安全失敗；owned loopback／代理請求 0 |
+| 驗收 | 1,199 全套、131 項升級／排程、七項原生清理、安裝版 GUI 69 項互動 |
+| 公開更新 | 免權杖完整下載並核對雜湊；舊 0.3.21 能辨識新建置 |
+
+Windows 與兩種 Mac 架構的 [最終 CI](https://github.com/applehitmyhead-svg/MateriaRadar/actions/runs/38989425414) 全部通過。[主儲存庫 Release](https://github.com/applehitmyhead-svg/MateriaRadar/releases/tag/v0.3.21-build.20261017.1) 與 [公開 Release](https://github.com/applehitmyhead-svg/MateriaRadar-Updates/releases/tag/v0.3.21-build.20261017.1) 各七份資產已核對；本次未發布新版 Mac 安裝檔。本機報告見 `exports/security-audit-20261017/Release-Verification.json` 與 `.txt`。
+
 ## 已完成的程式修補
 
 - 僅允許公開 HTTP80／HTTPS443；逐跳檢查轉址、驗證全部 DNS 回應並固定連線位址，拒絕 loopback、內網、鏈路本地、非標準連接埠及隱含代理。公開更新通道仍核對 GitHub 白名單與下載雜湊。

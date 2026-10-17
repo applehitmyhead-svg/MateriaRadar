@@ -1,5 +1,19 @@
 # Feedstock：Claude Code → Codex 交接
 
+## 2026-10-17 0.3.21 安全修補完整版：已安裝、發布與匿名下載驗證
+
+- 最新建置為 `v0.3.21-build.20261017.1`，版本維持 **0.3.21**；來源 `b6a93a9d34c41f7e11acf880ded2ea7a4ec29cce`，內嵌 build_id `3d4e6aed339a44c2986ecd092491a091`。
+- 正式 DB 一致唯讀快照 **496629**：**512,838** 筆歷史／修訂、713 條 DB 序列，八份同快照 Excel 已封入。最近成功取得為台灣時間 **2026-10-17 07:38**，各商品日期仍依來源頻率；材料完整歷史 4,815 列。全部 observation 欄位與正式快照逐筆雜湊一致。
+- 已實際更新本機程式，Windows 安裝資訊兩個登錄檢視均為 0.3.21，僅移除兩個已知雜湊的淘汰 OpenSSL DLL。實際載入的新 DLL 為 3.5.9。正式 DB、設定、正式 Excel 與 OS 排程定義均未改寫；七本 XLSM 與八份受保護文件移動保留。
+- 既有排程仍執行原路徑 `.venv\Scripts\pythonw.exe`，現已重建為 Python 3.14.8／OpenSSL 3.5.9／Expat 2.8.5，完整舊環境備份保留。排程 XML 位元組不變，未替換命令或擴大防火牆到共用 Python。
+- 已安裝 worker 實測公開 HTTP／HTTPS 正常；11 項 URL 由程式政策阻擋，另 1 項數字別名在此 Windows 因 DNS 無法解析而安全結束。自建 IPv4／IPv6 loopback 靶機及隱含代理收到 **零次請求**。兩個安裝路徑的 516 條專屬 Windows 規則仍有效，ActiveStore 全機預設值未變。
+- 1,199 項來源測試、另 131 項更新／排程重測、七項原生清理驗證與安裝版 GUI 69 項互動檢查通過。最終來源的 Windows、Mac ARM、Mac Intel [CI](https://github.com/applehitmyhead-svg/MateriaRadar/actions/runs/38989425414) 成功。本次僅發布新版 Windows 安裝檔。
+- 桌面 `MateriaRadar-0.3.21-Windows-x64-Full-Data-Setup.exe` 已備份後覆蓋，111,563,294 bytes；SHA-256 `f9b24b4feb335395c31e01e85b025d303119025952bb664e8d165abdad0b6ec6`。
+- [主儲存庫 Release](https://github.com/applehitmyhead-svg/MateriaRadar/releases/tag/v0.3.21-build.20261017.1) 與 [公開更新通道](https://github.com/applehitmyhead-svg/MateriaRadar-Updates/releases/tag/v0.3.21-build.20261017.1) 各七份資產已發布且核對大小、SHA-256，皆標記 latest；公開 README 已同步。
+- 預設安全更新器已真正匿名下載完整安裝檔，無 Authorization／Proxy-Authorization 或 GitHub API 呼叫，雜湊與桌面一致。同建置為 current、舊 0.3.21 建置為 new_build、0.3.13／0.3.20 為 new_version。
+- 本機證據：`build/repack-0.3.21-security-20261017/completion.json`；可分享報告：`exports/security-audit-20261017/Release-Verification.json` 與 `.txt`；修補說明見 [security-release-20261017.md](security-release-20261017.md)。下方「尚未封裝」僅描述先前審計階段。
+- 驗證界線：應用層限制隨安裝交付；本機額外 Windows 規則不會自動更改其他電腦。沒有外部 IPv6 路由，未宣稱完成 OS 層 IPv6 拒絕實測。本輪未重抓全部來源價格。
+
 ## 2026-10-17 安全審計：本地修補完成、尚未封裝／發布
 
 - 使用者已授權本次 Windows 安全工具、隔離靶機及正式日誌／防火牆唯讀稽核；Codex Security 啟動因舊測試符號連結失敗後，另已明確授權改用獨立工具及人工查核。完整結果在本機 `exports/security-audit-20261017/Audit-Report.txt`、`audit-results.json` 與 `security-fixes.patch`。
