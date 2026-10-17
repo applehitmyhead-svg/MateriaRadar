@@ -8,6 +8,8 @@ import threading
 import time
 from contextlib import contextmanager
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from unittest.mock import patch
 
 import pytest
 
@@ -28,7 +30,10 @@ def server(handler):
     thread = threading.Thread(target=http.serve_forever, daemon=True)
     thread.start()
     try:
-        yield f"http://127.0.0.1:{http.server_port}"
+        # Only legacy transport-function tests opt into this test-owned worker.
+        shim = Path(__file__).with_name("http_worker_test_shim.py")
+        with patch.object(Transport, "_worker_command", return_value=[sys.executable, str(shim)]):
+            yield f"http://127.0.0.1:{http.server_port}"
     finally:
         http.shutdown()
         http.server_close()
@@ -338,6 +343,8 @@ def test_windowless_pythonw_parent_can_use_the_hidden_http_worker(tmp_path):
     report = tmp_path / "background-worker.txt"
     code = ("from pathlib import Path; import sys; "
             "from feedstock.transport import Transport; from feedstock.model import Request; "
+            "Transport._worker_command=staticmethod(lambda:[str(Path(sys.executable).with_name('python.exe')), "
+            + repr(str(Path(__file__).with_name("http_worker_test_shim.py"))) + "]); "
             "r,_=Transport(timeout=5).fetch(Request('background',sys.argv[1])); "
             "Path(sys.argv[2]).write_bytes(r.body)")
     with server(Bytes) as url:

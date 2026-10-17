@@ -6,7 +6,7 @@
 
 ## 相依環境
 
-使用 Python 3.14.2（可用 tkinter）、uv 0.11.32 與已提交的 `uv.lock`。執行一次：
+使用 Python 3.14.8 或較新安全修補版本（可用 tkinter）、uv 0.11.32 與已提交的 `uv.lock`。執行一次：
 
 ```powershell
 uv sync --frozen --extra app --group build

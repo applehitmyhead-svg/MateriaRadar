@@ -40,3 +40,8 @@ docs/backup/
 ~$*
 # Export mutex files retain their inode after unlocking; they are local runtime state.
 docs/.*.lock
+
+# Local audit/test/report outputs may contain private diagnostics; never publish.
+/exports/
+/output/
+/tmp/

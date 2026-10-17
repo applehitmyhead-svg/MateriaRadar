@@ -22,7 +22,8 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from . import __version__, paths
-from .errors import FeedstockError
+from .errors import FeedstockError, FetchError
+from .network import WebRedirects, web_opener
 
 REPOSITORY = "applehitmyhead-svg/MateriaRadar-Updates"
 RELEASE_PAGE = f"https://github.com/{REPOSITORY}/releases/latest"
@@ -97,7 +98,7 @@ def _https(url: str) -> bool:
         return False
 
 
-class GitHubRedirects(urllib.request.HTTPRedirectHandler):
+class GitHubRedirects(WebRedirects):
     max_redirections = 5
 
     def redirect_request(self, req, fp, code, msg, headers, newurl):
@@ -159,7 +160,7 @@ class GitHubUpdates:
     """Use the public static channel, avoiding GitHub API authentication and quotas."""
 
     def __init__(self, *, opener=None):
-        self._opener = opener or urllib.request.build_opener(GitHubRedirects())
+        self._opener = opener or web_opener(redirects=GitHubRedirects())
 
     def _open(self, url, *, binary=False):
         if not _https(url):
@@ -177,7 +178,7 @@ class GitHubUpdates:
             code = "channel_unavailable" if exc.code in {401, 403, 404} else (
                 "rate_limit" if exc.code == 429 else "connection")
             raise UpdateError(code) from None
-        except (urllib.error.URLError, TimeoutError, OSError):
+        except (urllib.error.URLError, TimeoutError, OSError, FetchError):
             raise UpdateError("connection") from None
 
     def _json(self, url):
@@ -302,7 +303,7 @@ class GitHubUpdates:
                 raise UpdateCancelled()
             os.replace(temporary, final)
             return VerifiedDownload(final, release)
-        except (urllib.error.URLError, TimeoutError, OSError):
+        except (urllib.error.URLError, TimeoutError, OSError, FetchError):
             raise UpdateError("download") from None
         finally:
             if temporary is not None:

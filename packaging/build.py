@@ -23,6 +23,8 @@ def main() -> int:
     parser.add_argument("--https", action="store_true", help="add the live HTTPS smoke check")
     parser.add_argument("--iscc", type=Path, help="explicit path to the Inno Setup compiler")
     args = parser.parse_args()
+    if sys.version_info[:3] < (3, 14, 8):
+        parser.error("Packaging requires Python 3.14.8 or newer security fixes")
     if sys.platform not in {"win32", "darwin"}:
         parser.error("Build on the target Windows or macOS platform")
     if args.no_seed and args.installer:

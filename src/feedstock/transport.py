@@ -14,8 +14,6 @@ obtaining bytes, not reading them:
 from __future__ import annotations
 
 import base64
-import contextlib
-import gzip
 import json
 import math
 import random
@@ -37,6 +35,8 @@ from . import clock
 from .archive import sha256_of
 from .errors import ConfigError, FetchCancelled, FetchError
 from .model import Request, Response
+from .network import web_opener
+from .redaction import redact_text, redact_url
 
 DEFAULT_UA = (
     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
@@ -45,6 +45,8 @@ DEFAULT_UA = (
 RETRYABLE_STATUS = {408, 425, 429, 500, 502, 503, 504}
 _HW_CHECK_TOKEN = re.compile(rb"[0-9a-f]{32}")
 _WAIT_UPDATE_SECONDS = 10.0
+MAX_WIRE_BYTES = 32 * 1024 * 1024
+MAX_DECODED_BYTES = 64 * 1024 * 1024
 
 
 class Headers(Mapping[str, str]):
@@ -203,7 +205,7 @@ class Transport:
                     n, clock.ts(started), clock.ts(finished),
                     int((finished - started).total_seconds() * 1000), exc.status,
                     "rate_limited" if exc.status == 429 else "http_error",
-                    error_kind=f"http_{exc.status}", error_detail=exc.detail[:500],
+                    error_kind=f"http_{exc.status}", error_detail=redact_text(exc.detail)[:500],
                 ))
                 wait = self._retry_after(exc.headers) or delay
                 if "Retry-After" in exc.headers:
@@ -213,7 +215,7 @@ class Transport:
                                      kind=f"http_{exc.status}", retryable=False) from None
                 if not retryable or n == limit:
                     raise FetchError(
-                        f"{request.url} -> HTTP {exc.status}", kind=f"http_{exc.status}",
+                        f"{redact_url(request.url)} -> HTTP {exc.status}", kind=f"http_{exc.status}",
                         retryable=retryable,
                     ) from None
                 report("重試等待")
@@ -226,10 +228,10 @@ class Transport:
                 attempts.append(Attempt(
                     n, clock.ts(started), clock.ts(finished),
                     int((finished - started).total_seconds() * 1000), None, kind,
-                    error_kind=kind, error_detail=str(exc)[:500],
+                    error_kind=kind, error_detail=redact_text(exc)[:500],
                 ))
                 if n == limit:
-                    raise FetchError(f"{request.url}: {exc}", kind=kind, retryable=True) from None
+                    raise FetchError(redact_text(f"{redact_url(request.url)}: {exc}"), kind=kind, retryable=True) from None
                 report("重試等待")
                 self._pause(min(delay + random.uniform(0, 0.3), 30.0), cancel, deadline,
                             checkpoint=pause_between_attempts if checkpoint else None)
@@ -244,7 +246,7 @@ class Transport:
                 attempts.append(Attempt(n, clock.ts(started), clock.ts(response.finished_utc),
                                         latency, response.status, "ok"))
                 return response, attempts
-        raise FetchError(f"{request.url}: exhausted {limit} attempts", retryable=True)
+        raise FetchError(f"{redact_url(request.url)}: exhausted {limit} attempts", retryable=True)
 
     # ----------------------------------------------------------------- internal
     @staticmethod
@@ -330,6 +332,8 @@ class Transport:
                         self._cookies = result["cookies"]
                         if result["kind"] == "http":
                             raise _HttpStatus(result["status"], Headers(result["headers"]), result["detail"])
+                        if result["kind"] == "blocked":
+                            raise FetchError(redact_text(result["detail"]), kind=result["error_kind"])
                         if result["kind"] == "timeout":
                             raise TimeoutError(result["detail"])
                         if result["kind"] == "error":
@@ -383,23 +387,41 @@ class Transport:
         req = urllib.request.Request(request.url, data=request.body, headers=headers,
                                      method=request.method)
         try:
-            with urllib.request.urlopen(req, timeout=self.timeout,
-                                        context=self._ssl_context(host)) as resp:
-                raw = resp.read()
+            opener = web_opener(context_for_host=self._ssl_context)
+            with opener.open(req, timeout=self.timeout) as resp:
                 got = Headers(resp.headers.items())
-                self._absorb_cookies(host, resp.headers.get_all("Set-Cookie") or [])
+                raw = self._read_limited(resp, got)
+                final_host = urllib.request.urlparse(resp.geturl()).hostname or ""
+                self._absorb_cookies(final_host, resp.headers.get_all("Set-Cookie") or [])
                 return self._decode(raw, got), got, resp.status
         except urllib.error.HTTPError as exc:
             if exc.code == 304:
                 exc.close()
                 return None
-            detail = ""
-            # The error body is diagnostic only; failing to read it must not mask the
-            # HTTP status, which is the thing the caller actually needs.
-            with contextlib.suppress(Exception):
-                detail = exc.read(500).decode("utf-8", errors="replace")
+            # An arbitrary provider error body may contain credentials or personal data.
+            # Preserve the status/Retry-After without retaining or waiting for its body.
             exc.close()
-            raise _HttpStatus(exc.code, Headers(exc.headers.items()), detail) from None
+            raise _HttpStatus(exc.code, Headers(exc.headers.items()), f"HTTP {exc.code}") from None
+
+    @staticmethod
+    def _read_limited(response, headers):
+        length = headers.get("Content-Length")
+        if length is not None:
+            try:
+                length = int(length)
+                if length < 0:
+                    raise ValueError
+            except ValueError:
+                raise FetchError("來源回應的大小標頭無效。", kind="invalid_payload") from None
+            if length > MAX_WIRE_BYTES:
+                raise FetchError("來源回應超過下載大小上限。", kind="payload_too_large")
+        chunks, count = [], 0
+        while chunk := response.read(min(65536, MAX_WIRE_BYTES - count + 1)):
+            count += len(chunk)
+            if count > MAX_WIRE_BYTES:
+                raise FetchError("來源回應超過下載大小上限。", kind="payload_too_large")
+            chunks.append(chunk)
+        return b"".join(chunks)
 
     @staticmethod
     def _decode(raw: bytes, headers: Mapping[str, str]) -> bytes:
@@ -409,14 +431,19 @@ class Transport:
         gzip stream to surface as a decode error deep inside an adapter.
         """
         encoding = (headers.get("Content-Encoding") or "").lower()
-        if "gzip" in encoding or raw[:2] == b"\x1f\x8b":
-            return gzip.decompress(raw)
-        if "deflate" in encoding:
-            try:
-                return zlib.decompress(raw, -zlib.MAX_WBITS)
-            except zlib.error:
-                return zlib.decompress(raw)  # some servers send zlib-wrapped deflate
-        return raw
+        try:
+            if "gzip" in encoding or raw[:2] == b"\x1f\x8b":
+                return _inflate(raw, 16 + zlib.MAX_WBITS)
+            if "deflate" in encoding:
+                try:
+                    return _inflate(raw, -zlib.MAX_WBITS)
+                except zlib.error:
+                    return _inflate(raw, zlib.MAX_WBITS)
+            if len(raw) > MAX_DECODED_BYTES:
+                raise FetchError("來源資料超過解壓縮大小上限。", kind="payload_too_large")
+            return raw
+        except zlib.error:
+            raise FetchError("來源壓縮資料無效。", kind="invalid_payload") from None
 
     def _absorb_cookies(self, host: str, set_cookies: list[str]) -> None:
         jar = self._cookies.setdefault(host, {})
@@ -440,6 +467,21 @@ class Transport:
             return max(0.0, (when - clock.now()).total_seconds())
         except (TypeError, ValueError):
             return None
+
+
+def _inflate(raw: bytes, wbits: int) -> bytes:
+    parts, count, pending = [], 0, raw
+    while pending:
+        decoder = zlib.decompressobj(wbits)
+        chunk = decoder.decompress(pending, MAX_DECODED_BYTES - count + 1)
+        count += len(chunk)
+        if count > MAX_DECODED_BYTES or decoder.unconsumed_tail:
+            raise FetchError("來源資料超過解壓縮大小上限。", kind="payload_too_large")
+        if not decoder.eof:
+            raise FetchError("來源壓縮資料不完整。", kind="invalid_payload")
+        parts.append(chunk)
+        pending = decoder.unused_data
+    return b"".join(parts)
 
 
 class _HttpStatus(Exception):
@@ -468,9 +510,11 @@ def worker_main() -> int:
                       "finished_utc": response.finished_utc.isoformat()}
     except _HttpStatus as exc:
         result = {"kind": "http", "status": exc.status, "headers": dict(exc.headers), "detail": exc.detail}
+    except FetchError as exc:
+        result = {"kind": "blocked", "error_kind": exc.kind, "detail": redact_text(exc)}
     except (urllib.error.URLError, TimeoutError, OSError) as exc:
         timeout = isinstance(exc, TimeoutError) or isinstance(getattr(exc, "reason", None), TimeoutError)
-        result = {"kind": "timeout" if timeout else "error", "detail": str(exc)[:500]}
+        result = {"kind": "timeout" if timeout else "error", "detail": redact_text(exc)[:500]}
     result["cookies"] = transport._cookies
     sys.stdout.buffer.write(json.dumps(result).encode("utf-8"))
     sys.stdout.buffer.flush()

@@ -23,7 +23,6 @@ Config:
 
 from __future__ import annotations
 
-import io
 import re
 import zipfile
 from datetime import date
@@ -32,6 +31,7 @@ from xml.etree import ElementTree as ET
 
 from ..errors import ParseError
 from ..model import Coverage, Obs, ParsedBatch, Request, Response, SourceConfig, Window
+from ..safe_xml import open_xlsx, read_xml
 
 _NS = "{http://schemas.openxmlformats.org/spreadsheetml/2006/main}"
 _R = "{http://schemas.openxmlformats.org/officeDocument/2006/relationships}"
@@ -45,7 +45,7 @@ class WorldbankPinksheet:
     """One commodity column of the World Bank Pink Sheet monthly XLSX."""
 
     name = "worldbank_pinksheet"
-    parser_version = "1"
+    parser_version = "2"
 
     def __init__(self, series_key: str, cfg: SourceConfig) -> None:
         self.series_key = series_key
@@ -64,13 +64,14 @@ class WorldbankPinksheet:
         column = str(cfg["column"])
         sheet_name = str(cfg.get("sheet", "Monthly Prices"))
         try:
-            zf = zipfile.ZipFile(io.BytesIO(response.body))
+            zf = open_xlsx(response.body)
         except zipfile.BadZipFile:
             raise ParseError(f"{self.series_key}: payload is not a valid xlsx "
                              f"({len(response.body)} bytes) — URL may have moved") from None
 
-        shared = self._shared_strings(zf)
-        sheet_xml = self._sheet_for(zf, sheet_name)
+        with zf:
+            shared = self._shared_strings(zf)
+            sheet_xml = self._sheet_for(zf, sheet_name)
         col_letter, header_row = self._locate_column(sheet_xml, shared, column)
 
         observations: list[Obs] = []
@@ -112,14 +113,14 @@ class WorldbankPinksheet:
     @staticmethod
     def _shared_strings(zf: zipfile.ZipFile) -> list[str]:
         try:
-            root = ET.fromstring(zf.read("xl/sharedStrings.xml"))
+            root = read_xml(zf, "xl/sharedStrings.xml")
         except KeyError:
             return []
         return ["".join(t.text or "" for t in si.iter(f"{_NS}t"))
                 for si in root.iter(f"{_NS}si")]
 
     def _sheet_for(self, zf: zipfile.ZipFile, name: str) -> ET.Element:
-        workbook = ET.fromstring(zf.read("xl/workbook.xml"))
+        workbook = read_xml(zf, "xl/workbook.xml")
         rid = None
         for sheet in workbook.iter(f"{_NS}sheet"):
             if sheet.get("name") == name:
@@ -127,7 +128,7 @@ class WorldbankPinksheet:
                 break
         if rid is None:
             raise ParseError(f"{self.series_key}: no worksheet named {name!r}")
-        rels = ET.fromstring(zf.read("xl/_rels/workbook.xml.rels"))
+        rels = read_xml(zf, "xl/_rels/workbook.xml.rels")
         target = None
         for rel in rels:
             if rel.get("Id") == rid:
@@ -136,7 +137,7 @@ class WorldbankPinksheet:
         if target is None:
             raise ParseError(f"{self.series_key}: sheet {name!r} has no rel target")
         path = "xl/" + target.lstrip("/") if not target.startswith("xl/") else target
-        return ET.fromstring(zf.read(path))
+        return read_xml(zf, path)
 
     def _locate_column(self, sheet: ET.Element, shared: list[str],
                        column: str) -> tuple[str, int]:

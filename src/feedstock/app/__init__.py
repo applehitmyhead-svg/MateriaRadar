@@ -15,6 +15,7 @@ def _headless(argv: list[str]) -> int:
 
     from ..cli import main as cli_main
     from ..paths import data_dir
+    from ..redaction import RedactingWriter
 
     # Resolve the CLI's global override before creating logs: a scheduled test/custom
     # installation must not leave even its log file in the default production folder.
@@ -28,10 +29,14 @@ def _headless(argv: list[str]) -> int:
         os.environ["FEEDSTOCK_DATA_DIR"] = str(options.data_dir.expanduser().resolve())
     log_dir = data_dir() / "logs"
     log_dir.mkdir(parents=True, exist_ok=True)
-    with (
-        (log_dir / "headless.log").open("a", encoding="utf-8", buffering=1) as handle,
-        contextlib.redirect_stdout(handle), contextlib.redirect_stderr(handle),
-    ):
+    with (log_dir / "headless.log").open("a", encoding="utf-8", buffering=1) as handle:
+        writer = RedactingWriter(handle)
+        with contextlib.redirect_stdout(writer), contextlib.redirect_stderr(writer):
+            return _logged_cli(cli_main, argv, writer)
+
+
+def _logged_cli(cli_main, argv, writer):
+    try:
         print(f"\n[{datetime.now().astimezone().isoformat(timespec='seconds')}] headless {argv!r}")
         try:
             result = cli_main(argv or ["desktop-refresh"])
@@ -42,6 +47,8 @@ def _headless(argv: list[str]) -> int:
             result = 1
         print(f"[{datetime.now().astimezone().isoformat(timespec='seconds')}] exit {result}")
         return result
+    finally:
+        writer.finish()
 
 
 def main(argv: list[str] | None = None) -> int:

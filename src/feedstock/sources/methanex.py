@@ -7,7 +7,6 @@ from __future__ import annotations
 
 import calendar
 import html
-import io
 import re
 import zipfile
 from collections import defaultdict
@@ -17,6 +16,7 @@ from urllib.parse import urlsplit
 
 from ..errors import ParseError
 from ..model import Obs, ParsedBatch, Request
+from ..safe_xml import open_xlsx
 from .worldbank_pinksheet import WorldbankPinksheet
 
 PAGE = "https://www.methanex.com/our-products/about-methanol/pricing/"
@@ -31,7 +31,7 @@ def _text(value):
 
 class Methanex:
     name = "methanex"
-    parser_version = "1"
+    parser_version = "2"
 
     def __init__(self, series_key, cfg):
         self.series_key, self.cfg = series_key, cfg
@@ -88,7 +88,7 @@ class Methanex:
         _, column, unit = REGIONS[region]
         reader = WorldbankPinksheet(self.series_key, cfg)
         try:
-            with zipfile.ZipFile(io.BytesIO(response.body)) as archive:
+            with open_xlsx(response.body) as archive:
                 strings = reader._shared_strings(archive)
                 sheet = reader._sheet_for(archive, "Mx Monthly")
                 values = {}

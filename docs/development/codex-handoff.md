@@ -1,5 +1,17 @@
 # Feedstock：Claude Code → Codex 交接
 
+## 2026-10-17 安全審計：本地修補完成、尚未封裝／發布
+
+- 使用者已授權本次 Windows 安全工具、隔離靶機及正式日誌／防火牆唯讀稽核；Codex Security 啟動因舊測試符號連結失敗後，另已明確授權改用獨立工具及人工查核。完整結果在本機 `exports/security-audit-20261017/Audit-Report.txt`、`audit-results.json` 與 `security-fixes.patch`。
+- 新增共用公開網路政策：僅 HTTP80／HTTPS443，逐跳檢查、DNS 固定數字位址、封鎖非公開網路與隱含代理，更新器保留 GitHub 白名單。下載／解壓／ZIP／XML／來源累計與快取均加上限，拒絕 DTD、ZIP64 與非 Excel 壓縮方式。Worldbank／Methanex parser_version 為 2。
+- 日誌、排程輸出、例外、資料庫錯誤與追溯 URL 共用憑證／合成個資遮罩；正式日誌／歷史資料未改寫。exports/output/tmp 已排除版控。
+- 專案、CI 與封裝最低版本改為 Python 3.14.8。原 `.venv` 是 3.14.2，未置換；本次隔離環境是 `build/security-audit-venv-3.14.8`，確認 OpenSSL 3.5.9、Expat 2.8.5、Tk 9.0.4。舊 uv 下載表不含 3.14.8，已用暫存工具 `uv tool run --from uv==0.13.1 uv` 建置／驗證；沒有更換全域 uv。後續封裝須使用已修補環境。
+- 全套 1,199 測試、ruff、鎖檔一致性、隔離 doctor、實際 Tk smoke 通過。FRED、Methanex（含歷史 Excel）、世界銀行及公開更新通道實際連線／解析通過。pip-audit 的 29 個鎖定套件與 28 個安裝第三方套件均無已知 CVE。
+- Windows 防火牆已依使用者授權實際套用：`Set-MateriaRadarEgress.ps1` 的 516 條規則在 PersistentStore／ActiveStore 均一致、兩個安裝執行檔各 258 條、255 種非 TCP 協定／私有位址／其他 TCP 連接埠／所有設定檔均已核對。前兩次 Hidden 的 UAC 未顯示且取消，改用可見的 Windows 內建 PowerShell 後已成功。其他 623 條規則與全機設定檔摘要不變；回復紀錄在 `%LOCALAPPDATA%\Feedstock\Security\egress-state.json`，副本在本機審計資料夾。需管理員執行 Rollback，僅刪除同次已記錄規則。
+- 防火牆實測：公開 HTTP80／HTTPS443 回應 200；10/8、172.16/12、192.168/16 及非公開 IPv4 範例立即被 Windows 10013 拒絕，公開 TCP444 同樣拒絕。但是已安裝 Win32 程式仍可到達自建 127.0.0.1 的 80 與臨時連接埠，不能宣稱本機 loopback 完整隔離；Plan 已改為明示此限制。修補原始碼的 loopback／私有 DNS／代理／轉址另重跑 30 項全部通過，仍須重新封裝安裝後才會保護現有安裝版。IPv6 範例是 10051 無路由，僅核對規則／程式層測試，未將不可達寫成防火牆通過。此政策只綁兩個目前安裝路徑，不是任意子程序／共用 Python 或其他電腦的沙箱。見 `Firewall-Verification.txt` 與實測 JSON；後續交付須保留這些驗證界線。
+- 正式 DB、正式八份 Excel、使用者設定與排程未寫入；原七本工作簿改動及八份受保護文件移動保留。版本仍 0.3.21。此次尚未重新封裝、安裝或推送 GitHub；已安裝／已發布二進位檔不會自動取得本次原始碼與 Python 修補。
+
+
 交接日期：2026-09-08（Asia/Taipei）。專案位置 `C:\Users\user\Desktop\Feedstock`，遠端 [madeofroc-arch/feedstock](https://github.com/madeofroc-arch/feedstock)。
 
 ## 已接手的範圍

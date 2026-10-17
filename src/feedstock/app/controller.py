@@ -13,6 +13,7 @@ from pathlib import Path
 from typing import Any
 
 from ..job_control import JobControl
+from ..redaction import redact_text
 
 Operation = Callable[[threading.Event, Callable[[str], None]], Any]
 
@@ -99,7 +100,8 @@ class AppController:
     def _work(self, name: str, operation: Operation, cancel: threading.Event) -> None:
         handle = None
         def emit(message: str) -> None:
-            self._events.put(AppEvent("log", name, str(message)))
+            message = redact_text(message).replace("\r", r"\r").replace("\n", r"\n")
+            self._events.put(AppEvent("log", name, message))
             if handle is not None:
                 # Disk/log trouble must not abort a successfully fetched price.
                 with contextlib.suppress(OSError):
@@ -115,7 +117,8 @@ class AppController:
                     emit(f"無法寫入日誌，畫面仍會顯示作業進度：{exc}")
             result = operation(cancel, emit)
         except BaseException as exc:
-            event = AppEvent("error", name, {"message": str(exc), "traceback": traceback.format_exc()})
+            event = AppEvent("error", name, {"message": redact_text(exc),
+                                              "traceback": redact_text(traceback.format_exc())})
             if handle is not None:
                 with contextlib.suppress(OSError):
                     handle.write(event.value["traceback"])

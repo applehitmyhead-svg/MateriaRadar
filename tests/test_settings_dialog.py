@@ -67,16 +67,31 @@ def app(ui, tmp_path, monkeypatch):
     assert not errors, errors
 
 def pump(owner, root, condition=lambda: True):
+    # The real Tk mainloop also services cross-thread cleanup of old Tk variables.
+    # Repeated update() calls leave Tcl's dispatching flag off on newer runtimes.
     limit = time.monotonic() + 4
-    while time.monotonic() < limit:
-        owner._poll()
-        root.update()
-        if (not owner.controller.busy
-                and not getattr(getattr(owner, "settings_dialog", None), "saving", False)
-                and condition()):
-            return
-        time.sleep(.01)
-    raise AssertionError("Settings operation did not settle")
+    settled, failures = [], []
+
+    def tick():
+        try:
+            owner._poll()
+            if (not owner.controller.busy
+                    and not getattr(getattr(owner, "settings_dialog", None), "saving", False)
+                    and condition()):
+                settled.append(True)
+            if settled or time.monotonic() >= limit:
+                root.quit()
+            else:
+                root.after(10, tick)
+        except BaseException as exc:
+            failures.append(exc)
+            root.quit()
+
+    root.after(0, tick)
+    root.mainloop()
+    if failures:
+        raise failures[0]
+    assert settled, "Settings operation did not settle"
 
 def close(owner, root):
     owner.settings_close()

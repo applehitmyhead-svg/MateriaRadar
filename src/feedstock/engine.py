@@ -27,6 +27,7 @@ from . import archive, clock, fold
 from .config import Config, SeriesSpec
 from .errors import ConfigError, FetchCancelled, FetchError, ParseError
 from .model import Request, Response, Window
+from .redaction import redact_text, redact_url
 from .registry import get as get_source
 from .transport import Attempt as TransportAttempt
 from .transport import FetchActivity, Transport
@@ -85,6 +86,8 @@ def _code_version() -> str:
 # Runaway guard for two-hop sources: no listing page legitimately names this many
 # articles inside one series window.
 _MAX_FOLLOW_UPS = 500
+_MAX_MEMO_BYTES = 64 * 1024 * 1024
+_MAX_SERIES_BYTES = 128 * 1024 * 1024
 
 
 def ensure_series(conn: sqlite3.Connection, spec: SeriesSpec) -> tuple[int, int]:
@@ -224,6 +227,7 @@ class Engine:
         # with. Cleared at the start of every run: a memo that outlived the run would
         # serve stale bytes to a later ingest.
         self._memo: dict[tuple[str, str, bytes | None], Response] = {}
+        self._memo_bytes = 0
         self._failures: dict[tuple[str, str, bytes | None], FetchError] = {}
 
     # ------------------------------------------------------------------- runs
@@ -231,7 +235,7 @@ class Engine:
         cursor = self.conn.execute(
             "INSERT INTO run(mode, trigger, started_utc, status, argv, host, pid, code_version)"
             " VALUES(?,?,?,?,?,?,?,?)",
-            (mode, trigger, clock.ts(), "running", " ".join(sys.argv[1:]),
+            (mode, trigger, clock.ts(), "running", redact_text(" ".join(sys.argv[1:]), secrets=self.secrets.values()),
              socket.gethostname(), os.getpid(), _code_version()),
         )
         return int(cursor.lastrowid)
@@ -268,6 +272,7 @@ class Engine:
         # A dry run is recorded as 'check' so the ledger never shows an ingest that
         # stored nothing.
         self._memo.clear()
+        self._memo_bytes = 0
         self._failures.clear()
         run_id = self.start_run("check" if dry_run else mode, trigger=trigger)
         outcome = RunOutcome(run_id=run_id, status="ok")
@@ -408,6 +413,7 @@ class Engine:
                 self.conn.execute("COMMIT")
                 outcome.series.append(SeriesOutcome(spec.key, status, stats, window=window))
             except Exception as exc:
+                safe_error = redact_text(f"{type(exc).__name__}: {exc}", secrets=self.secrets.values())[:2000]
                 if self.conn.in_transaction:
                     self.conn.execute("ROLLBACK")
                 # Same failure bookkeeping as ingest: the attempt and the error must be
@@ -420,9 +426,9 @@ class Engine:
                         (clock.ts(), int(row["series_id"])))
                     self._record_series_result(run_id, int(row["series_id"]), "failed",
                                                None, fold.FoldStats(), started,
-                                               error=f"{type(exc).__name__}: {exc}")
+                                               error=safe_error)
                 outcome.series.append(SeriesOutcome(
-                    spec.key, "failed", error=f"{type(exc).__name__}: {exc}"))
+                    spec.key, "failed", error=safe_error))
         if outcome.failed:
             outcome.status = "failed" if len(outcome.failed) == len(outcome.series) else "partial"
         self.finish_run(run_id, outcome)
@@ -487,6 +493,7 @@ class Engine:
             # extra memory: the in-run memo already retains every one of them.
             to_fold: list[tuple[Request, Response, list]] = []
             request_index = 0
+            series_bytes = 0
 
             while queue:
                 pause_between_requests()
@@ -548,11 +555,21 @@ class Engine:
                             continue
                         raise
                     if response is not None:
-                        self._memo[memo_key] = response
+                        size = len(response.body)
+                        while self._memo and self._memo_bytes + size > _MAX_MEMO_BYTES:
+                            expired = self._memo.pop(next(iter(self._memo)))
+                            self._memo_bytes -= len(expired.body)
+                        if size <= _MAX_MEMO_BYTES:
+                            self._memo[memo_key] = response
+                            self._memo_bytes += size
 
                 if response is None:  # 304: nothing changed since last time
                     any_not_modified = True
                     continue
+                series_bytes += len(response.body)
+                if series_bytes > _MAX_SERIES_BYTES:
+                    raise FetchError("來源累計資料超過安全上限，請縮小歷史日期區間。",
+                                     kind="payload_too_large")
                 any_payload = True
 
                 if follow_hook is not None and depth < follow_depth:
@@ -651,13 +668,14 @@ class Engine:
                                     (spec.key,)).fetchone()
             defer = fast_pass and isinstance(exc, FetchError) and exc.retryable
             status = "deferred" if defer else "failed"
+            safe_error = redact_text(f"{type(exc).__name__}: {exc}", secrets=self.secrets.values())[:2000]
             if row is not None:
                 self.conn.execute("UPDATE series SET last_attempt_utc = ? WHERE series_id = ?",
                                   (clock.ts(), int(row["series_id"])))
                 self._record_series_result(run_id, int(row["series_id"]), "skipped" if defer else "failed", None,
                                            fold.FoldStats(), started,
-                                           error=f"{type(exc).__name__}: {exc}")
-            return SeriesOutcome(spec.key, status, error=f"{type(exc).__name__}: {exc}")
+                                           error=safe_error)
+            return SeriesOutcome(spec.key, status, error=safe_error)
 
     def _record_payload(self, run_id: int, series_id: int, sv_id: int, request, window: Window,
                         response: Response, attempts, *, cache_cursor: bool = True) -> tuple[int, str]:
@@ -679,7 +697,7 @@ class Engine:
             " VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
             (run_id, series_id, sv_id, request.request_key, request.label,
              window.start.isoformat(), window.end.isoformat(),
-             _host_of(request.url), _redact(request.url), last.attempt,
+             _host_of(request.url), _redact(request.url, secrets=self.secrets.values()), last.attempt,
              last.started_utc, clock.ts(response.finished_utc), last.latency_ms,
              response.status, "ok", digest,
              response.headers.get("ETag"), response.headers.get("Last-Modified")),
@@ -708,7 +726,7 @@ class Engine:
             " VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
             (run_id, series_id, sv_id, request.request_key, request.label,
              window.start.isoformat(), window.end.isoformat(), _host_of(request.url),
-             _redact(request.url), 1, now, now, outcome, sha256),
+             _redact(request.url, secrets=self.secrets.values()), 1, now, now, outcome, sha256),
         )
 
     def _advance_cursor(self, series_id: int, newest: date | None) -> None:
@@ -735,7 +753,8 @@ class Engine:
              window.start.isoformat() if window else None,
              window.end.isoformat() if window else None,
              stats.new, stats.revised, stats.unchanged, stats.rejected, duration,
-             (error or "").split(":")[0] or None, error),
+             (error or "").split(":")[0] or None,
+             redact_text(error, secrets=self.secrets.values()) if error else None),
         )
 
 
@@ -746,18 +765,6 @@ def _host_of(url: str) -> str:
 
 # Query parameters that carry credentials. 'code' is Opinet's name for its API key. The
 # archive is append-only, so a key that reaches a stored URL cannot be scrubbed later.
-_SECRET_PARAMS = {"api_key", "apikey", "token", "key", "code", "auth", "secret",
-                  "access_token", "servicekey", "appkey"}
-
-
-def _redact(url: str) -> str:
-    """Strip query values that could carry a credential before the URL is stored."""
-    from urllib.parse import parse_qsl, urlencode, urlparse
-    parts = urlparse(url)
-    if not parts.query:
-        return url
-    safe = [(k, "***" if k.lower() in _SECRET_PARAMS else v)
-            for k, v in parse_qsl(parts.query)]
-    # safe="*" keeps the marker readable as `code=***` rather than `code=%2A%2A%2A`;
-    # `feedstock why` prints this URL and it is meant to be read by a person.
-    return parts._replace(query=urlencode(safe, safe="*")).geturl()
+def _redact(url: str, *, secrets=()) -> str:
+    """Sanitize every diagnostic URL before append-only provenance is stored."""
+    return redact_text(redact_url(url), secrets=secrets)
