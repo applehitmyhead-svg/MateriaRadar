@@ -18,11 +18,12 @@ from ..market import usd_unit
 from . import theme
 from .controls import IconButton, Switch, remove_button
 from .date_picker import DateBounds, DateEntry
-from .i18n import tr
+from .i18n import tr, translate_pair
 from .icons import photo, pixels
 from .market_views import ComparisonPicker, Rankings, display_unit, series_label, star_images
 from .preset_picker import PresetPicker
 from .progress_view import ProgressView
+from .supplier_view import QuoteProducers, SupplierPage
 
 
 def number(value: Decimal | None) -> str:
@@ -83,6 +84,7 @@ class Dashboard(ttk.Frame):
             try:
                 self.prefs = market_settings.load()
             except (OSError, ValueError) as exc:
+                self.prefs = market_settings.disabled_preferences()
                 self.after(100, lambda error=str(exc): messagebox.showerror(self.owner.app_name, error, parent=self))
         self.nav = tk.Frame(self, background=theme.NAVY, width=185)
         self.nav.pack(side="left", fill="y")
@@ -91,16 +93,17 @@ class Dashboard(ttk.Frame):
                  font=theme.font(self, "Arial", 10, "bold"), anchor="w", padx=19, pady=21).pack(fill="x")
         content = ttk.Frame(self, padding=(20, 16))
         content.pack(side="left", fill="both", expand=True)
-        self.pages = {name: ttk.Frame(content) for name in ("market", "search", "compare", "reports", "sources")}
+        self.pages = {name: ttk.Frame(content) for name in ("market", "search", "compare", "reports", "suppliers", "sources")}
         self.report_page = self.pages["reports"]
         ttk.Label(self.report_page, textvariable=self.summary_file_state, style="Muted.TLabel").pack(anchor="w")
         self.nav_buttons = {}
         self.nav_icons = {key: photo(self, "nav_" + key, theme.NAV_TEXT, size=18)
-                          for key in ("market", "search", "compare", "reports", "sources")}
+                          for key in ("market", "search", "compare", "reports", "suppliers", "sources")}
         for key, zh, en in (("market", "市場總覽", "Market overview"),
                             ("search", "商品查詢", "Find commodities"),
                             ("compare", "走勢比較", "Compare trends"),
                             ("reports", "產業報表", "Industry reports"),
+                            ("suppliers", "供應商", "Suppliers"),
                             ("sources", "來源管理", "Source management")):
             b = tk.Button(self.nav, text=self.tx(zh, en), command=lambda k=key: self.show(k),
                           background=theme.NAVY, foreground=theme.NAV_TEXT, activebackground=theme.PRIMARY,
@@ -126,6 +129,8 @@ class Dashboard(ttk.Frame):
         self.settings_button.pack(fill="x", padx=8, pady=(3, 12))
         self.owner.settings_button = self.settings_button
         self.nav.bind("<Configure>", self._fit_navigation)
+        self.supplier_page = SupplierPage(self.pages["suppliers"], self.language, lambda: self.show("search"))
+        self.supplier_page.pack(fill="both", expand=True)
         self._market_page()
         self._search_page()
         self._comparison_page()
@@ -195,7 +200,7 @@ class Dashboard(ttk.Frame):
             modes.pack(side="left", padx=(gap, 0))
 
     def tx(self, zh: str, en: str) -> str:
-        return en if self.language == "en" else zh
+        return translate_pair(zh, en, self.language)
 
     def show(self, page: str) -> None:
         if hasattr(self, "preset_combo"):
@@ -214,6 +219,12 @@ class Dashboard(ttk.Frame):
             self.after_idle(self._position_remove_buttons)
         elif page == "sources":
             self._render_sources()
+        elif page == "suppliers":
+            self.supplier_page.show_list()
+
+    def _open_quote_producer(self, producer_id):
+        self.show("suppliers")
+        self.supplier_page.open_profile(producer_id, from_quote=True)
 
     def _nav_hover(self, page: str, entered: bool) -> None:
         if page == self.current_page:
@@ -417,6 +428,8 @@ class Dashboard(ttk.Frame):
         self.detail_info = tk.StringVar()
         ttk.Label(provenance, textvariable=self.detail_info, style="Card.TLabel", wraplength=310,
                   justify="left").pack(anchor="w", pady=8)
+        self.quote_producers = QuoteProducers(provenance, self.supplier_page, self._open_quote_producer)
+        self.quote_producers.pack(fill="x", pady=(0, 8))
         self.detail_identifier_note = tk.StringVar()
         ttk.Label(provenance, textvariable=self.detail_identifier_note, style="Card.TLabel",
                   wraplength=310, justify="left").pack(anchor="w", pady=(0, 8))
@@ -641,6 +654,14 @@ class Dashboard(ttk.Frame):
         threading.Thread(target=run, name=f"feedstock-read-{kind}", daemon=True).start()
 
     def _poll(self):
+        try:
+            self._drain_results()
+        finally:
+            # Tk reports callback errors; keep later worker results reachable.
+            if self.winfo_exists():
+                self.after(90, self._poll)
+
+    def _drain_results(self):
         while not self.results.empty():
             kind, generation, value, error = self.results.get_nowait()
             expected = {"quotes": self.generation, "compare": self.compare_generation,
@@ -669,8 +690,6 @@ class Dashboard(ttk.Frame):
                 self._render_sources()
             else:
                 self._plot(value, detail=kind == "detail")
-        if self.winfo_exists():
-            self.after(90, self._poll)
 
     def _initial_search_width(self, _event=None):
         # Set the default once, through Change. Subsequent refreshes leave the
@@ -761,7 +780,7 @@ class Dashboard(ttk.Frame):
         self._filter()
 
     def _quote_name(self, q):
-        return q.series.names.english if self.language == "en" else q.series.names.chinese
+        return q.series.names.english if self.language != "zh-TW" else q.series.names.chinese
 
     def _detail_tab(self, key):
         for name, button in self.detail_tab_buttons.items():
@@ -845,6 +864,7 @@ class Dashboard(ttk.Frame):
                 value.set("")
             self.detail_identifier_note.set("")
             self.detail_info.set("")
+            self.quote_producers.display(None)
             self._empty_plot(self.detail_plot, self.detail_title.get())
             return
         p = q.latest
@@ -857,11 +877,13 @@ class Dashboard(ttk.Frame):
         identifiers = product_identifiers.for_series(q.series)
         self.detail_identifiers.set(identifiers.caption(self.language, compact=True))
         for field, value in self.detail_identifier_values.items():
-            value.set(identifiers.text(field) or "—")
+            value.set(identifiers.transport_display(self.language) if field == "un" else identifiers.text(field) or "—")
         self.detail_identifier_note.set(
             identifiers.caption(self.language) + "\n\n" + identifiers.description(self.language))
         basis = market.trade_basis(p, q.series) if p else q.series.basis
-        if self.language == "en" and any("\u4e00" <= c <= "\u9fff" for c in basis):
+        if not isinstance(basis, str):
+            basis = "—"  # Structured metadata cannot be presented as a verified trade term.
+        if self.language != "zh-TW" and any("\u4e00" <= c <= "\u9fff" for c in basis):
             terms = " / ".join(t for t in ("EXW", "FOB", "CFR", "CIF", "DAP") if t in basis)
             basis = market.label(market.REGIONS, q.series.region, self.language) + " " + terms
         lines = [basis, market.label(market.QUOTE_TYPES, q.series.quote_type, self.language),
@@ -878,6 +900,7 @@ class Dashboard(ttk.Frame):
             if rate := fx_label(cached[2], self.tx):
                 lines.append(rate)
         self.detail_info.set("\n".join(lines))
+        self.quote_producers.display(q)
         self.detail_generation += 1
         generation = self.detail_generation
         start, end = self.detail_start.get(), self.detail_end.get()
@@ -947,7 +970,11 @@ class Dashboard(ttk.Frame):
             return
         keys = list(self.prefs.favorites)
         keys.remove(q.series.key) if q.series.key in keys else keys.append(q.series.key)
-        self._save_preferences(replace(self.prefs, favorites=tuple(keys)))
+        try:
+            self._save_preferences(replace(self.prefs, favorites=tuple(keys)))
+        except (OSError, ValueError) as exc:
+            messagebox.showerror(self.owner.app_name, str(exc), parent=self)
+            return
         self._filter()
         self.compare_picker.update_quotes(self.quotes, self.selected, self.prefs.favorites)
 
@@ -1030,7 +1057,7 @@ class Dashboard(ttk.Frame):
         if "Invalid isoformat" in error:
             return self.tx("請輸入有效日期，格式為 YYYY-MM-DD。", "Enter a valid date in YYYY-MM-DD format.")
         if error.startswith("Available dates: "):
-            return self.tx("日期必須在現有資料範圍內：" + error.removeprefix("Available dates: "), error)
+            return self.tx("日期必須在現有資料範圍內：", "Available dates: ") + error.removeprefix("Available dates: ")
         if error == "day is out of range for month" or error == "month must be in 1..12":
             return self.tx("請輸入有效的年月日。", "Enter a valid calendar date.")
         return self.tx("開始日期必須早於或等於結束日期。", "Start date must precede end date.") if error == "Start date must precede end date" else error
@@ -1214,7 +1241,7 @@ class Dashboard(ttk.Frame):
         ax.xaxis.set_major_locator(locator)
         ax.xaxis.set_major_formatter(ConciseDateFormatter(locator))
         ax.tick_params(labelsize=8 if detail else 10, colors=theme.INK)
-        ax.set_ylabel("Index (start = 100)" if result.mode == "indexed" else
+        ax.set_ylabel(self.tx("指數（起點＝100）", "Index (start = 100)") if result.mode == "indexed" else
                       display_unit(next((result.unit(key) for key, pp in result.series.items() if pp), "Price")), fontsize=9, color=theme.INK)
         # The colored, numbered selection table is the legend and stays readable
         # even when several markets have identical commodity names.
@@ -1231,6 +1258,15 @@ class Dashboard(ttk.Frame):
         if not hasattr(root, "feedstock_charts"):
             root.feedstock_charts = weakref.WeakSet()
         root.feedstock_charts.add(canvas)
+        if self.language in {"zh-TW", "ja", "ko"}:
+            from matplotlib import font_manager
+            family = getattr(root, "feedstock_ui_font", "")
+            alternatives = {"zh-TW": ["Microsoft JhengHei", "PingFang TC", "Noto Sans CJK TC"],
+                            "ja": ["Yu Gothic", "Hiragino Sans", "Noto Sans CJK JP"],
+                            "ko": ["Malgun Gothic", "Apple SD Gothic Neo", "Noto Sans CJK KR"]}
+            candidate = font_manager.findfont(font_manager.FontProperties(
+                family=[family, *alternatives[self.language], "DejaVu Sans"]))
+            ax.yaxis.label.set_fontproperties(font_manager.FontProperties(fname=candidate, size=9))
         theme.figure_fonts(canvas)
         canvas.draw()
         canvas.get_tk_widget().pack(fill="both", expand=True)
@@ -1505,7 +1541,9 @@ class Dashboard(ttk.Frame):
                 if not any(not s.adapter_config.get("setup_required") for s in group):
                     return
                 secrets = load_secrets()
-                names = {s.adapter_config.get("api_key_name") for s in group} - {None, ""}
+                names = {key for s in group if isinstance(key := s.adapter_config.get("api_key_name"), str) and key}
+                if all(market_settings.source_problem(s, set(secrets)) == "setup_required" for s in group):
+                    return
                 for name in sorted(names):
                     title = market.label(market.SOURCE_NAMES, source, self.language)
                     value = simpledialog.askstring(title, self.tx("API KEY（儲存後開啟來源）", "API KEY (save to enable source)"),
@@ -1550,6 +1588,58 @@ class Dashboard(ttk.Frame):
             raise ValueError("Comparisons must initially use native prices")
         if any(isinstance(child, ttk.Button) for child in self.search_entry.master.winfo_children()):
             raise ValueError("Commodity search header must not contain an update button")
+        self.show("suppliers")
+        page = self.supplier_page
+        if (len(page.table.get_children()) != len(page.directory.by_id)
+                or len(page.directory.search(scope="major")) != 200 or not page.table.exists("formosa-plastics-corporation")):
+            raise ValueError("Bundled supplier directory must contain 200 major producers")
+        producer = page.directory.by_id["formosa-plastics-corporation"]
+        if not any(c.email and c.products for c in producer.sales_contacts):
+            raise ValueError("Product sales contacts and their evidence are missing")
+        # Exercise the shipped map and data offline, including the map-to-profile path.
+        page.switch("map")
+        atlas = page.map
+        if (not atlas.data["ports"] or not atlas.data["land"] or
+                len(atlas.records) != sum(len(p.plants) for p in page.directory.by_id.values())):
+            raise ValueError("World map data or plant records missing")
+        atlas.show()
+        self.update_idletasks()
+        if not atlas.markers or not atlas.canvas.find_all():
+            raise ValueError("World map did not draw factory markers")
+        atlas.hide()  # Do not request live map tiles during an offline installer check.
+        from io import BytesIO
+
+        from PIL import Image
+
+        from .map_tiles import validate_png
+
+        tile = BytesIO()
+        Image.new("RGB", (256, 256), "#e1ebec").save(tile, format="PNG")
+        validate_png(tile.getvalue())
+        if tk.PhotoImage(master=atlas.canvas, data=tile.getvalue()).width() != 256:
+            raise ValueError("Map tile PNG cannot be displayed")
+        page.country.set(next(label for label, code in page.country_options.items() if code == "TW"))
+        if not atlas.records or any(g.country != "TW" for _, g in atlas.records.values()):
+            raise ValueError("Plant map country filter did not select Taiwan")
+        key = next(k for k, (p, g) in atlas.records.items() if p.id == "cpc-taiwan" and g.precision == "site")
+        atlas.focus_record(key)
+        if atlas.zoom != 15:
+            raise ValueError("Factory map did not focus the verified site")
+        atlas.profile()
+        if page.detail_id != "cpc-taiwan":
+            raise ValueError("Factory map could not open supplier profile")
+        page.show_list()
+        page.country.set(next(label for label, code in page.country_options.items() if not code))
+        page.switch("list")
+        self._open_quote_producer(producer.id)
+        if page.detail_id != producer.id:
+            raise ValueError("Supplier profile failed to open")
+        page.show_list()
+        self.show("market")
+        dry_fibre = product_identifiers.lookup("cn.spot.carbon_fiber_t700_12k_guotai")
+        stabilised = product_identifiers.lookup("cn.spot.dcpd_98_chuanheyuan_cb")
+        if dry_fibre.transport_status != "non_dangerous" or stabilised.un != ("2048",):
+            raise ValueError("Bundled UN identifiers failed grade verification")
         today = date.today()
         today_iso = today.isoformat()
         previous_iso = (today - timedelta(days=1)).isoformat()
@@ -2036,7 +2126,8 @@ class Dashboard(ttk.Frame):
             raise ValueError(f"Chart and tooltip dimensions changed between hover points: "
                              f"axes={axes_bounds}/{axes.get_position().bounds}, "
                              f"tooltip={tuple(first_size)}/{tuple(other_size)}")
-        return ["search", "sorting", "quote-details", "four-series-chart", "TkAgg",
+        return ["supplier_directory", "supplier_country_filter", "supplier_world_map", "supplier_sales_contacts", "un_transport_status",
+                "search", "sorting", "quote-details", "four-series-chart", "TkAgg",
                 "industry-rankings", "completed-period-averages", "simplified-quote-frequencies", "due-update-action", "full-update-action",
                 "single-click-favorite", "comparison-picker", "individual-removal", "expanded-chart", "independent-chart-queries",
                 "large-remove-button", "large-tick-checkboxes", "sidebar-settings", "clean-page-headings",

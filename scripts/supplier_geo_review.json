@@ -1,0 +1,342 @@
+[
+  {
+    "producer": "aguipo-coconut-farmers-multipurpose-cooperative",
+    "plant": "White Copra Shared Processing Facility",
+    "place": "Mabini, Bohol, Philippines",
+    "country": "PH",
+    "lat": 9.9,
+    "lon": 124.51667,
+    "precision": "locality",
+    "geo_source": "https://www.geonames.org/1704601"
+  },
+  {
+    "producer": "arkema",
+    "plant": "La Chambre amines plant",
+    "place": "France",
+    "country": "FR",
+    "lat": 45.35944,
+    "lon": 6.3,
+    "precision": "locality",
+    "geo_source": "https://www.geonames.org/6457064"
+  },
+  {
+    "producer": "bankom-d-o-o",
+    "plant": "Obrenovac",
+    "place": "Nemanjina b.b., Obrenovac 11500, Serbia",
+    "country": "RS",
+    "lat": 44.65486,
+    "lon": 20.20017,
+    "precision": "locality",
+    "geo_source": "https://www.geonames.org/787516"
+  },
+  {
+    "producer": "basf-ypc-company-limited",
+    "plant": "Nanjing propionic acid plant",
+    "place": "Nanjing, China",
+    "country": "CN",
+    "lat": 31.96572,
+    "lon": 118.87294,
+    "precision": "locality",
+    "geo_source": "https://www.geonames.org/1799960"
+  },
+  {
+    "producer": "daikin-industries",
+    "plant": "Yodogawa plant",
+    "place": "Japan",
+    "country": "JP",
+    "lat": 34.7722,
+    "lon": 135.56824,
+    "precision": "locality",
+    "geo_source": "https://www.geonames.org/1852642"
+  },
+  {
+    "producer": "denka",
+    "plant": "Omi plant",
+    "place": "Japan",
+    "country": "JP",
+    "lat": 37.03333,
+    "lon": 137.85,
+    "precision": "locality",
+    "geo_source": "https://www.geonames.org/1861285"
+  },
+  {
+    "producer": "eti-maden",
+    "plant": "Kırka Boron Works",
+    "place": "Kırka, Türkiye",
+    "country": "TR",
+    "lat": 39.27944,
+    "lon": 30.52639,
+    "precision": "locality",
+    "geo_source": "https://www.geonames.org/307625"
+  },
+  {
+    "producer": "hexcel-corporation",
+    "plant": "Roussillon carbon fiber plant",
+    "place": "Roussillon, France",
+    "country": "FR",
+    "lat": 45.37194,
+    "lon": 4.81167,
+    "precision": "locality",
+    "geo_source": "https://www.geonames.org/6454086"
+  },
+  {
+    "producer": "huizhou-boeko-materials-co-ltd",
+    "plant": "Huizhou production site",
+    "place": "Huizhou, China",
+    "country": "CN",
+    "lat": 23.19888,
+    "lon": 114.46163,
+    "precision": "locality",
+    "geo_source": "https://www.geonames.org/1806783"
+  },
+  {
+    "producer": "kuwait-national-petroleum-company",
+    "plant": "Al-Zour Refinery",
+    "place": "Kuwait",
+    "country": "KW",
+    "lat": 28.715638,
+    "lon": 48.334124,
+    "precision": "site",
+    "geo_source": "https://www.gem.wiki/Kuwait_Integrated_Petroleum_Industries_Company_Al_Zour_refinery_and_chemical_plant"
+  },
+  {
+    "producer": "methanex",
+    "plant": "Geismar",
+    "place": "Louisiana, USA",
+    "country": "US",
+    "lat": 30.205949,
+    "lon": -91.0207,
+    "precision": "reported",
+    "geo_source": "https://www.epa.gov/chemical-data-reporting/access-cdr-data"
+  },
+  {
+    "producer": "moeve",
+    "plant": "Puente Mayorga plant",
+    "place": "San Roque, Cádiz, Spain",
+    "country": "ES",
+    "lat": 36.25319,
+    "lon": -5.32916,
+    "precision": "locality",
+    "geo_source": "https://www.geonames.org/6356948"
+  },
+  {
+    "producer": "nouryon-surface-chemistry-ab",
+    "plant": "Stenungsund facility",
+    "place": "Sweden",
+    "country": "SE",
+    "lat": 58.07046,
+    "lon": 11.8181,
+    "precision": "locality",
+    "geo_source": "https://www.geonames.org/2673875"
+  },
+  {
+    "producer": "ocp",
+    "plant": "JFC I",
+    "place": "Jorf Lasfar, Morocco",
+    "country": "MA",
+    "lat": 33.098611,
+    "lon": -8.607778,
+    "precision": "locality",
+    "geo_source": "https://ocpsiteprodsa.blob.core.windows.net/media/2023-07/Rapport%20EIES%20Dessalement%20eau%20Jorf%20Lasfar.pdf"
+  },
+  {
+    "producer": "ocp",
+    "plant": "JFC II",
+    "place": "Jorf Lasfar, Morocco",
+    "country": "MA",
+    "lat": 33.098611,
+    "lon": -8.607778,
+    "precision": "locality",
+    "geo_source": "https://ocpsiteprodsa.blob.core.windows.net/media/2023-07/Rapport%20EIES%20Dessalement%20eau%20Jorf%20Lasfar.pdf"
+  },
+  {
+    "producer": "ocp",
+    "plant": "JFC IV",
+    "place": "Jorf Lasfar, Morocco",
+    "country": "MA",
+    "lat": 33.098611,
+    "lon": -8.607778,
+    "precision": "locality",
+    "geo_source": "https://ocpsiteprodsa.blob.core.windows.net/media/2023-07/Rapport%20EIES%20Dessalement%20eau%20Jorf%20Lasfar.pdf"
+  },
+  {
+    "producer": "orbia-advance-corporation",
+    "plant": "Matamoros plant",
+    "place": "Tamaulipas, Mexico",
+    "country": "MX",
+    "lat": 25.72171,
+    "lon": -97.60135,
+    "precision": "locality",
+    "geo_source": "https://www.geonames.org/8583469"
+  },
+  {
+    "producer": "pls-group",
+    "plant": "Pilgangoora",
+    "place": "Pilbara, Western Australia",
+    "country": "AU",
+    "lat": -21.05588,
+    "lon": 118.905,
+    "precision": "reported",
+    "geo_source": "https://www.geonames.org/8237956"
+  },
+  {
+    "producer": "seqens",
+    "plant": "Roussillon",
+    "place": "Roussillon, France",
+    "country": "FR",
+    "lat": 45.37194,
+    "lon": 4.81167,
+    "precision": "locality",
+    "geo_source": "https://www.geonames.org/6454086"
+  },
+  {
+    "producer": "shiny-chemical-industrial-co-ltd",
+    "plant": "Kaohsiung Plant",
+    "place": "Kaohsiung, Taiwan",
+    "country": "TW",
+    "lat": 22.61626,
+    "lon": 120.31333,
+    "precision": "locality",
+    "geo_source": "https://www.geonames.org/1673820"
+  },
+  {
+    "producer": "sumitomo-bakelite-nantong-co-ltd",
+    "plant": "Phenolic resin plant",
+    "place": "Nantong, China",
+    "country": "CN",
+    "lat": 32.26264,
+    "lon": 121.03677,
+    "precision": "locality",
+    "geo_source": "https://www.geonames.org/1799719"
+  },
+  {
+    "producer": "taixing-sunke-chemicals-co-ltd",
+    "plant": "Taixing acrylates plant",
+    "place": "Taixing, China",
+    "country": "CN",
+    "lat": 32.22317,
+    "lon": 120.17806,
+    "precision": "locality",
+    "geo_source": "https://www.geonames.org/1793532"
+  },
+  {
+    "producer": "chemours",
+    "plant": "Altamira",
+    "place": "Tamaulipas, Mexico",
+    "country": "MX",
+    "lat": 22.5251,
+    "lon": -98.06952,
+    "precision": "locality",
+    "geo_source": "https://www.geonames.org/8583452"
+  },
+  {
+    "producer": "sherwin",
+    "plant": "Sherwin-Williams (Ireland) Limited",
+    "place": "53 Robinhood Industrial Estate, Dublin 22, Ireland",
+    "country": "IE",
+    "lat": 53.33306,
+    "lon": -6.24889,
+    "precision": "locality",
+    "geo_source": "https://www.geonames.org/2964574"
+  },
+  {
+    "producer": "toray",
+    "plant": "Ehime",
+    "place": "Japan",
+    "country": "JP",
+    "lat": 33.61667,
+    "lon": 132.85,
+    "precision": "region",
+    "geo_source": "https://www.geonames.org/1864226"
+  },
+  {
+    "producer": "uralchem",
+    "plant": "Azot branch",
+    "place": "Berezniki, Russia",
+    "country": "RU",
+    "lat": 59.4091,
+    "lon": 56.8204,
+    "precision": "locality",
+    "geo_source": "https://www.geonames.org/577206"
+  },
+  {
+    "producer": "xinjiang-guanghui-coal-clean-refining",
+    "plant": "淖毛湖鎮工業園 · 炭化裝置",
+    "place": "中國新疆哈密市伊吾縣",
+    "country": "CN",
+    "lat": 43.75703,
+    "lon": 94.97947,
+    "precision": "locality",
+    "geo_source": "https://www.geonames.org/9194485"
+  },
+  {
+    "producer": "american-acryl-lp",
+    "plant": "Bayport acrylic acid facility",
+    "place": "Bayport, Texas, United States",
+    "country": "US",
+    "lat": 29.654996,
+    "lon": -95.151055,
+    "precision": "locality",
+    "geo_source": "https://www.census.gov/geographies/reference-files/time-series/geo/gazetteer-files.html"
+  },
+  {
+    "producer": "carbon-activated-corporation",
+    "plant": "Mount Hope production facility",
+    "place": "West Virginia, United States",
+    "country": "US",
+    "lat": 37.896871,
+    "lon": -81.172127,
+    "precision": "locality",
+    "geo_source": "https://www.census.gov/geographies/reference-files/time-series/geo/gazetteer-files.html"
+  },
+  {
+    "producer": "celanese",
+    "plant": "Clear Lake",
+    "place": "Texas, USA",
+    "country": "US",
+    "lat": 29.654996,
+    "lon": -95.151055,
+    "precision": "locality",
+    "geo_source": "https://www.census.gov/geographies/reference-files/time-series/geo/gazetteer-files.html"
+  },
+  {
+    "producer": "enquest-plc",
+    "plant": "Magnus field",
+    "place": "UK North Sea",
+    "country": "GB",
+    "lat": 61.619604,
+    "lon": 1.305431,
+    "precision": "reported",
+    "geo_source": "https://itportal.energysecurity.gov.uk/irs/publications/pon1/2019/legacy-notification/28126"
+  },
+  {
+    "producer": "pt-agro-muko",
+    "plant": "Mukomuko palm oil mill",
+    "place": "Indonesia",
+    "country": "ID",
+    "lat": -2.6,
+    "lon": 101.266667,
+    "precision": "site",
+    "geo_source": "https://rspo.org/wp-content/uploads/Publik_Notifikasi_RC_PT_Agro_Muko_%28Mukomuko_POM%29_Pabrik_dan_Kebun_Pemasok_%28Bahasa%29_V4.pdf"
+  },
+  {
+    "producer": "pt-umbul-mas-wisesa",
+    "plant": "Umbul Mas Wisesa palm oil mill",
+    "place": "Indonesia",
+    "country": "ID",
+    "lat": 2.211389,
+    "lon": 100.272222,
+    "precision": "site",
+    "geo_source": "https://rspo.org/wp-content/uploads/PT_Umbul_Mas_Wisesa_RSPO_PC_Public_Summary_Report_ASA2_22032017.pdf"
+  },
+  {
+    "producer": "usa-distillers",
+    "plant": "Usuthu River distillery",
+    "place": "Eswatini",
+    "country": "SZ",
+    "lat": -26.7905,
+    "lon": 31.93736,
+    "precision": "locality",
+    "geo_source": "https://www.geonames.org/13645255"
+  }
+]

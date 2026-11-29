@@ -19,7 +19,7 @@ from .. import __version__, catalogs, settings
 from . import theme
 from .branding import asset, window_images
 from .controller import AppController, AppEvent, ExcelCloseRequest
-from .i18n import message, resolve_language, set_language
+from .i18n import LANGUAGE_NAMES, message, resolve_language, set_language
 from .i18n import tr as _t
 from .icons import photo, pixels
 from .job_progress import JobProgress
@@ -134,7 +134,7 @@ class DesktopWindow:
         if sys.platform == "win32":
             self.root.iconbitmap(str(asset("materia-compass.ico")))
         self.root.tk.call("package", "require", "msgcat")
-        self.root.tk.call("::msgcat::mclocale", "en" if self.language == "en" else "zh_tw")
+        self.root.tk.call("::msgcat::mclocale", {"en": "en", "zh-TW": "zh_tw", "ja": "ja", "ko": "ko"}[self.language])
         width = min(1440, self.root.winfo_screenwidth() - 80)
         height = min(900, self.root.winfo_screenheight() - 100)
         _center_window(self.root, width=width, height=height)
@@ -143,6 +143,10 @@ class DesktopWindow:
         font = "Microsoft JhengHei UI" if self.root.tk.call("tk", "windowingsystem") == "win32" else "PingFang TC"
         if self.language == "en":
             font = "Segoe UI" if sys.platform == "win32" else "Helvetica Neue"
+        if self.language in {"ja", "ko"}:
+            font = ({"ja": "Yu Gothic UI", "ko": "Malgun Gothic"} if sys.platform == "win32"
+                    else {"ja": "Hiragino Sans", "ko": "Apple SD Gothic Neo"})[self.language]
+        self.root.feedstock_ui_font = font if self.language in {"ja", "ko"} else ""
         self.root.option_add("*Font", theme.font(self.root, font, 10))
         style = ttk.Style(self.root)
         style.theme_use("clam")
@@ -837,7 +841,7 @@ class DesktopWindow:
         dialog.bind("<Destroy>", dismissed, add=True)
         folder = tk.StringVar(value=str(self.output_dir or initial_preferences.output_dir))
         daily = tk.BooleanVar(value=initial_preferences.daily)
-        language = tk.StringVar(value="English" if self.language == "en" else "繁體中文")
+        language = tk.StringVar(value=LANGUAGE_NAMES[self.language])
         initial_folder, initial_language = folder.get(), language.get()
         self.settings_folder = folder
         self.settings_daily = daily
@@ -885,7 +889,7 @@ class DesktopWindow:
         def selected_preferences() -> settings.Settings:
             values, enabled = self.settings_schedule_editor.values()
             output = folder.get().strip()
-            selected_language = "en" if language.get() == "English" else "zh-TW"
+            selected_language = next(code for code, name in LANGUAGE_NAMES.items() if name == language.get())
             return settings.Settings(
                 output_dir=initial_preferences.output_dir if output == initial_folder else output,
                 daily=daily.get(), schedule_times=values, schedule_enabled=enabled,
@@ -898,7 +902,7 @@ class DesktopWindow:
             initial_preferences = preferences
             folder.set(str(preferences.resolved_output_dir()))
             daily.set(preferences.daily)
-            language.set("English" if resolve_language(preferences.language) == "en" else "繁體中文")
+            language.set(LANGUAGE_NAMES[resolve_language(preferences.language)])
             mode.set(preferences.theme)
             font_size.set(preferences.font_size)
             self.settings_schedule_editor.set_values(preferences)
@@ -989,7 +993,7 @@ class DesktopWindow:
         dialog.bind("<Escape>", lambda _: commit())
 
         ttk.Label(frame, text=_t("介面語言（重新開啟後套用）")).grid(row=8, column=0, sticky="w")
-        ttk.Combobox(frame, textvariable=language, values=["繁體中文", "English"], state="readonly",
+        ttk.Combobox(frame, textvariable=language, values=list(LANGUAGE_NAMES.values()), state="readonly",
                      width=18).grid(row=8, column=1, sticky="e", pady=(0, 16))
         text_size_row = ttk.Frame(frame)
         text_size_row.grid(row=9, column=0, columnspan=2, sticky="ew", pady=(0, 14))
@@ -1237,11 +1241,9 @@ def run(*, smoke: bool = False, smoke_output: Path | None = None) -> int:
                     collect(child)
 
             collect(root)
-            expected_name = "MateriaRadar" if app.language == "en" else "原料海巡雷達"
-            expected_subtitle = ("Market Price Information Center" if app.language == "en"
-                                 else "市場價格資訊中心")
-            separator = " | " if app.language == "en" else "｜"
-            if app.app_name != expected_name or root.title() != f"{expected_name}{separator}{expected_subtitle}":
+            expected_name = _t("原料海巡雷達")
+            expected_subtitle = _t("市場價格資訊中心")
+            if app.app_name != expected_name or root.title() != _t("原料海巡雷達｜市場價格資訊中心"):
                 raise ValueError("Incorrect localized product name")
             if expected_subtitle not in texts:
                 raise ValueError("Localized market-center subtitle is missing")
@@ -1260,8 +1262,14 @@ def run(*, smoke: bool = False, smoke_output: Path | None = None) -> int:
                 raise ValueError("Removed page subtitles are visible")
             if [image.width() for image in app.brand_icons] != [16, 32, 48, 64, 128, 256]:
                 raise ValueError("Application icons are missing display sizes")
-            if app.language == "en" and any(re.search(r"[\u4e00-\u9fff]", text) for text in texts):
-                raise ValueError("Untranslated English interface text")
+            if app.language == "en":
+                # Official names and street addresses keep the spelling published by the producer.
+                supplier_values = {value for p in app.dashboard.supplier_page.directory.by_id.values()
+                                   for value in (p.address, " · ".join(p.aliases))}
+                untranslated = sorted({text for text in texts if text not in supplier_values
+                                       and re.search(r"[\u4e00-\u9fff]", text)})
+                if untranslated:
+                    raise ValueError(f"Untranslated English interface text: {untranslated[:5]}")
             result = {"ok": True, "version": __version__, "version_label": str(app.version_label.cget("text")),
                       "catalogs": [book.label for book in catalogs.BOOKS],
                       "dashboard_checked": dashboard_checks,

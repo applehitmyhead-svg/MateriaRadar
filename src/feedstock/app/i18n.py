@@ -7,7 +7,11 @@ import re
 import sys
 from pathlib import Path
 
+from .translations import EXTRA_EN, JA, KO
+
 LANGUAGE = "zh-TW"
+LANGUAGE_NAMES = {"zh-TW": "繁體中文", "en": "English", "ja": "日本語", "ko": "한국어"}
+SUPPORTED_LANGUAGES = tuple(LANGUAGE_NAMES)
 EN = {
     "字體大小": "Text size", "小": "Small", "中": "Medium", "大": "Large",
     '介面外觀': 'Appearance',
@@ -126,39 +130,45 @@ EN = {
 
 
 def resolve_language(preference="auto", *, install_dir=None, system_locale=None):
-    if preference in {"en", "zh-TW"}:
+    if preference in SUPPORTED_LANGUAGES:
         return preference
     env = os.environ.get("FEEDSTOCK_LANGUAGE")
-    if env in {"en", "zh-TW"}:
+    if env in SUPPORTED_LANGUAGES:
         return env
     folder = Path(install_dir) if install_dir else Path(sys.executable).parent
     if install_dir or getattr(sys, "frozen", False):
         try:
             chosen = (folder / "ui-language.txt").read_text(encoding="utf-8-sig").strip()
-            if chosen in {"en", "zh-TW"}:
+            if chosen in SUPPORTED_LANGUAGES:
                 return chosen
         except OSError:
             pass
     detected = system_locale if system_locale is not None else locale.getlocale()[0]
-    return "zh-TW" if not detected or detected.lower().startswith("zh") else "en"
+    code = (detected or "zh").lower().replace("-", "_").split("_")[0]
+    return {"zh": "zh-TW", "chinese": "zh-TW", "ja": "ja", "japanese": "ja",
+            "ko": "ko", "korean": "ko"}.get(code, "en")
+
+
+EN = {**EXTRA_EN, **EN}
+TRANSLATIONS = {"en": EN, "ja": JA, "ko": KO}
 
 
 def set_language(language):
     global LANGUAGE
-    LANGUAGE = language
+    LANGUAGE = language if language in SUPPORTED_LANGUAGES else "en"
 
 
-def tr(text):
-    return EN.get(text, text) if LANGUAGE == "en" else text
+def tr(text, language=None):
+    return TRANSLATIONS.get(language or LANGUAGE, {}).get(text, text)
 
 
-def message(text):
-    """Translate dynamic service messages without changing saved diagnostic logs."""
-    if LANGUAGE != "en":
-        return text
-    if text in EN:
-        return EN[text]
-    for template, english in EN.items():
+def message(text, language=None):
+    """Translate displayed messages; stored logs and embedded data stay unchanged."""
+    selected = language or LANGUAGE
+    translations = TRANSLATIONS.get(selected, {})
+    if text in translations:
+        return translations[text]
+    for template, translated in translations.items():
         if "{v" not in template:
             continue
         pattern = re.escape(template)
@@ -167,5 +177,18 @@ def message(text):
             pattern = pattern.replace(re.escape("{" + name + "}"), "(.+?)")
         match = re.fullmatch(pattern, text, re.DOTALL)
         if match:
-            return english.format(**{name: tr(value) for name, value in zip(names, match.groups(), strict=True)})
+            return translated.format(**{
+                name: tr(value, selected)
+                for name, value in zip(names, match.groups(), strict=True)
+            })
     return text
+
+
+def translate_pair(zh, en, language=None):
+    selected = language or LANGUAGE
+    if selected == "zh-TW":
+        return zh
+    if selected == "en":
+        return en
+    translated = message(zh, selected)
+    return translated if translated != zh or zh in TRANSLATIONS.get(selected, {}) else en

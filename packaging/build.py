@@ -38,6 +38,10 @@ def main() -> int:
     env["FEEDSTOCK_REQUIRE_SEED"] = "0" if args.no_seed else "1"
     env["PYTHONUTF8"] = "1"
     if sys.platform == "darwin":
+        # Bundle the spreadsheets as resources before PyInstaller signs the app.
+        env.pop("FEEDSTOCK_MAC_WORKBOOKS", None)
+        if args.workbooks:
+            env["FEEDSTOCK_MAC_WORKBOOKS"] = str(args.workbooks.resolve())
         env.setdefault("FEEDSTOCK_TARGET_ARCH", platform.machine())
 
     def run(*command: str) -> None:
@@ -50,7 +54,10 @@ def main() -> int:
         # App-contained reference copies do not replace a user's Excel output or
         # interfere with first-run exports from an existing local database.
         check_workbooks(args.workbooks, check_manifest(ROOT / "build/seed/manifest.json"))
-        shutil.copytree(args.workbooks, bundle / "Excel")
+        if sys.platform == "darwin":
+            check_workbooks(bundle / "Contents/Resources/Excel", check_manifest(ROOT / "build/seed/manifest.json"))
+        else:
+            shutil.copytree(args.workbooks, bundle / "Excel")
     output = ROOT / "dist/artifacts"
     output.mkdir(parents=True, exist_ok=True)
     system = "macos" if sys.platform == "darwin" else "windows"

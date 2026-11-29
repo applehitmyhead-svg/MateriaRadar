@@ -2,7 +2,7 @@
 
 # 原料海巡雷達（MateriaRadar）
 
-目前公開版本：**0.3.21**。[下載已公開的 Windows 完整資料版](https://github.com/applehitmyhead-svg/MateriaRadar-Updates/releases/latest)。
+目前公開版本：**0.3.23**。[下載已公開的 Windows 完整資料版](https://github.com/applehitmyhead-svg/MateriaRadar-Updates/releases/latest)。
 
 一套 local-first 的價格抓取管線，涵蓋石化、油脂化工，以及周邊的大宗商品與海關統計數字。各來源
 adapter 定時抓取免費公開資料，全部落地到一個雙時態（bitemporal）的 SQLite 資料庫；`feedstock why`
@@ -15,15 +15,23 @@ adapter 定時抓取免費公開資料，全部落地到一個雙時態（bitemp
 
 0.3.20 市場總覽提供四張等寬表格：上漲、下跌、持平及前期報價。單擊商品會在另一張表同步反白並捲動到對應報價；雙擊開啟商品查詢。日報價與前一個實際報價日比較，週／月報價比較相鄰完整期間的平均價。主程式與設定視窗開啟時置中。
 
-[0.3.21 公開下載頁](https://github.com/applehitmyhead-svg/MateriaRadar-Updates/releases/latest)提供 Windows x64 完整安裝檔、可攜包、完整資料庫與八份同快照 Excel。下載及程式內更新不需 GitHub 登入或權杖；設定按「檢查最新版本」即可檢查、下載、驗證並開啟安裝。升級保留既有資料庫、偏好與 Excel 輸出；核心套件、CLI、資料位置及排程識別沿用 feedstock。本次提供 Windows 套件，未附新版 macOS 安裝檔。
+[0.3.23 公開下載頁](https://github.com/applehitmyhead-svg/MateriaRadar-Updates/releases/latest)提供 Windows x64 完整安裝檔、可攜包、完整資料庫與八份同快照 Excel。下載及程式內更新不需 GitHub 登入或權杖；設定按「檢查最新版本」即可檢查、下載、驗證並開啟安裝。升級保留既有資料庫、偏好與 Excel 輸出；核心套件、CLI、資料位置及排程識別沿用 feedstock。另提供 macOS 本機製作套件（含同快照資料）；需要在 Mac 製作及驗證，並非已完成驗收的 DMG。
 
-商品查詢提供完整中英文商品名稱、英文品項、收藏、小日曆及圖表自動套用，表格顯示至漲跌百分比並保留手動拖曳調整。超過半年未更新的商品從查詢隱藏，Excel 與歷史仍保留。每日排程可設定一至五行，提供手動輸入、下拉時間及各行開關；儲存即套用。時間不得重複，包含跨午夜的間隔均至少一小時。
+商品查詢提供完整中英文商品名稱、英文品項、收藏、小日曆及圖表自動套用，表格顯示至漲跌百分比並保留手動拖曳調整。超過半年未更新的商品從查詢隱藏，Excel 與歷史仍保留。每日排程可設定一至五行，提供手動輸入、下拉時間及各行開關；關閉設定視窗時自動儲存並套用。時間不得重複，包含跨午夜的間隔均至少一小時。
 
 市場總覽只留日／週／月三個按鈕。日報價限定近三個日曆日；週均價使用上週一至週五，月均價使用上一個曆月，漲跌比較再前一期，不補缺價日或混合單位。
 
-繁中／英文介面最多比較四項商品，同幣別與單位預設原價走勢，口徑不同自動使用起點＝100。更新支援暫停／繼續、百分比進度與執行計時；立即更新會先處理待重建報表，Excel 被占用時提示手動儲存、關閉後重試。每次全套重建產生七本產業明細與一份價格總表，一般使用者不需安裝 Python 或啟用 Excel 巨集。
+繁中／英文／日文／韓文介面最多比較四項商品，同幣別與單位預設原價走勢，口徑不同自動使用起點＝100。更新支援暫停／繼續、百分比進度與執行計時；立即更新會先處理待重建報表，Excel 被占用時提示手動儲存、關閉後重試。每次全套重建產生七本產業明細與一份價格總表，一般使用者不需安裝 Python 或啟用 Excel 巨集。
 
 操作見[儀表板指南](docs/development/market-dashboard-guide.md)及[桌面使用說明](docs/development/desktop-user-guide.md)，建置方式見[桌面建置文件](docs/development/build-desktop.md)，完整驗證見[0.3.21 交付紀錄](docs/development/release-0.3.21.md)。來源管理提供開關與「檢查來源」；0.3.21 已移除美國 Census，其他市場來源保留。資料覆蓋與計算方式見[來源審核](docs/development/source-audit-2026-10-07.md)及[海關管道審核](docs/development/customs-pipeline-audit.md)。
+
+## 0.3.23 與開源授權
+
+新增供應商目錄、國家篩選及可縮放世界工廠地圖，共 893 家生產商、1,665 筆廠區關聯。地址、聯絡資料、產品與產能依來源逐筆保留；未核實資料不補猜測值。供應商沒有排名。
+
+程式碼採 [MIT](LICENSE) 授權。第三方價格、資料庫內容、圖資、套件及廠商資料仍受各自條款約束，詳見 [第三方聲明](THIRD_PARTY_NOTICES.md)。下載資料是有日期的歷史快照，不代表所有商品都有當日報價。
+
+安全回報方式見 [SECURITY.md](SECURITY.md)。Windows 安裝檔尚無程式碼簽章，可能顯示 SmartScreen 提示。最新安裝檔只在[公開更新通道](https://github.com/applehitmyhead-svg/MateriaRadar-Updates/releases/latest)保留一份，原始碼 Repo 的 Release 提供連結。大型跨平台封裝改為手動執行，暫存產物只留一天。
 
 ## 開發者快速上手
 
@@ -319,7 +327,7 @@ uv run feedstock-app               # 啟動桌面介面；使用既有資料位�
 - 只用免費、匿名可存取的來源。不爬付費 PRA 評估價（Platts、ICIS、MOPS）——原本要靠這些的
   基準，一律改走免費的政府或交易所管道（例如 `moea_oil` 抓杜拜原油、`mofcom_intl_price`
   抓新加坡 FOB）。
-- 資料不出本機。沒有雲端資料庫，沒有遙測。
+- 資料庫與設定保存在本機；更新來源、下載地圖及軟體更新會連線至對應服務。沒有雲端資料庫或使用行為遙測。
 - 金鑰（目前只有 `opinet_key`）只放在已 gitignore 的 `secrets.toml`；repo 附
   `secrets.example.toml` 示範格式。
 - 部分 adapter 是從網頁的自由文字評論裡抽價（`mysteel_hot`、`mysteel_quote`、

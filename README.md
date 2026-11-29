@@ -2,7 +2,7 @@ English | [繁體中文](README.zh-TW.md)
 
 # MateriaRadar · 原料海巡雷達
 
-Current release: **0.3.21**. [Download the latest published full-data Windows release](https://github.com/applehitmyhead-svg/MateriaRadar-Updates/releases/latest).
+Current release: **0.3.23**. [Download the latest published full-data Windows release](https://github.com/applehitmyhead-svg/MateriaRadar-Updates/releases/latest).
 
 A local-first price pipeline for petrochemicals, oleochemicals, and the commodity and
 customs data around them. Adapters fetch free public sources on a schedule, everything
@@ -17,15 +17,23 @@ free government and exchange channels instead.
 
 The 0.3.20 overview shows gainers, decliners, unchanged quotes and previous-period prices in four equally sized tables. Single-clicking a product highlights and scrolls to its matching quote in the other table; double-clicking opens commodity search. Daily changes compare the preceding actual quote, while weekly and monthly changes compare adjacent complete periods. The main window and settings open at the center of the screen.
 
-The public [full-data release](https://github.com/applehitmyhead-svg/MateriaRadar-Updates/releases/latest) includes a Windows x64 installer, portable package, complete database and eight Excel workbooks from the same snapshot. Downloads and in-app updates require no GitHub login or token. In Settings, Check for updates opens a progress window and automatically verifies and installs available updates. Existing databases, preferences and Excel output remain intact. Python package and scheduler identifiers remain feedstock for upgrade compatibility. Current macOS installers are not included.
+The public [full-data release](https://github.com/applehitmyhead-svg/MateriaRadar-Updates/releases/latest) includes a Windows x64 installer, portable package, complete database and eight Excel workbooks from the same snapshot. Downloads and in-app updates require no GitHub login or token. In Settings, Check for updates opens a progress window and automatically verifies and installs available updates. Existing databases, preferences and Excel output remain intact. Python package and scheduler identifiers remain feedstock for upgrade compatibility. A macOS local build kit contains the same data; it must be built and verified on a Mac and is not a tested native DMG.
 
-Commodity search provides full localized names, English item labels, favorites, bounded calendar inputs and automatic chart updates. Its table includes the change percentage and preserves manual resizing. Quotes older than six months are hidden in search and retained in Excel and history. Settings provide 1–5 daily time rows with editable dropdowns and individual switches; Save applies enabled times, with unique times at least one hour apart, including across midnight.
+Commodity search provides full localized names, English item labels, favorites, bounded calendar inputs and automatic chart updates. Its table includes the change percentage and preserves manual resizing. Quotes older than six months are hidden in search and retained in Excel and history. Settings provide 1–5 daily time rows with editable dropdowns and individual switches; Closing Settings saves and applies enabled times, with unique times at least one hour apart, including across midnight.
 
 The overview retains three daily/weekly/monthly buttons. Daily quotes must be no older than three calendar days. Weekly averages cover the previous Monday–Friday week; monthly averages cover the previous calendar month. Changes compare the matching preceding period, without filling missing dates or mixing units.
 
-The English / Traditional Chinese dashboard compares up to four series, using native prices when currencies and units match and automatically switching to an index otherwise. Updates support pause/resume, percentage progress and elapsed time. Pending Excel reports are rebuilt before an immediate update; locked workbooks prompt the user to save, close and retry. A full rebuild produces seven industry workbooks and a cross-industry summary. End users do not need Python or Excel macros.
+The English / Traditional Chinese / Japanese / Korean dashboard compares up to four series, using native prices when currencies and units match and automatically switching to an index otherwise. Updates support pause/resume, percentage progress and elapsed time. Pending Excel reports are rebuilt before an immediate update; locked workbooks prompt the user to save, close and retry. A full rebuild produces seven industry workbooks and a cross-industry summary. End users do not need Python or Excel macros.
 
 See the [dashboard guide](docs/development/market-dashboard-guide.md), [desktop user guide](docs/development/desktop-user-guide.md), [0.3.20 delivery record](docs/development/release-0.3.21.md) and [build instructions](docs/development/build-desktop.md). Source management provides switches and Check sources; Census was removed in 0.3.21; other market sources remain available. [Source auditing](docs/development/source-audit-2026-10-07.md) and the [customs pipeline audit](docs/development/customs-pipeline-audit.md) document data coverage and price calculations.
+
+## 0.3.23 and open-source licensing
+
+The supplier directory adds country filters and a zoomable world factory map: 893 producers and 1,665 plant relationships, with sourced contacts, products and capacity. Unverified fields remain explicit and suppliers are not ranked.
+
+The application code is [MIT licensed](LICENSE). Third-party prices, database content, maps, libraries and supplier information retain their own terms; see [third-party notices](THIRD_PARTY_NOTICES.md). Downloaded data is a dated historical snapshot, not a claim that every product has a quote for today. Databases and settings stay local; fetching prices, map tiles and software updates contacts the corresponding providers.
+
+See [SECURITY.md](SECURITY.md) for private reporting. Windows installers are unsigned and may trigger SmartScreen. Release binaries are stored once in the [public update channel](https://github.com/applehitmyhead-svg/MateriaRadar-Updates/releases/latest); source releases link there. Heavy cross-platform builds run manually and temporary build artifacts expire after one day.
 
 ## Developer quick start
 

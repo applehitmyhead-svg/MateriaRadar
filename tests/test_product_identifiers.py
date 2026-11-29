@@ -16,8 +16,9 @@ def test_registry_codes_have_evidence_and_valid_digits():
         for field, source in (("hs", "hs_sources"), ("ccc", "ccc_sources"),
                               ("cas", "identity_sources"), ("un", "identity_sources")):
             if record[field]:
-                assert record[source], (name, field)
-                assert all(url.startswith("https://") for url in record[source]), name
+                urls = record.get("transport_sources") if field == "un" else None
+                urls = urls or record[source]
+                assert urls and all(url.startswith("https://") for url in urls), (name, field)
         assert all(ids.valid_cas(code) for code in record["cas"]), name
         assert all(re.sub(r"\D", "", code)[:6] in record["hs"] for code in record["ccc"]), name
         assert record["transport_status"] != "not_listed", name
@@ -99,15 +100,15 @@ def test_summary_identifier_sheet_roundtrip_keeps_codes_text_and_original_prices
         assert len(sheet["O4"].value.splitlines()) == 3
 
 
-def test_non_dangerous_un_is_blank_but_pending_is_explained():
+def test_non_dangerous_and_pending_have_distinct_excel_values():
     wb = Workbook()
     market_export.identifier_sheet(wb.active, [
         dict(key="intl.spot.rubber_tsr20_sgx", industry="石油化學", chinese="天然橡膠",
              english="Natural Rubber", item="NR"),
         dict(key="cn.spot.unidentified", industry="石油化學", chinese="未知", english="Unknown", item=""),
     ])
-    assert wb.active["H4"].value == "" and "非危險品" in wb.active["I4"].value
-    assert wb.active["H5"].value == "" and "待" in wb.active["I5"].value
+    assert wb.active["H4"].value == "無" and "非危險品" in wb.active["I4"].value
+    assert wb.active["H5"].value == "待確認" and "待" in wb.active["I5"].value
     wb.close()
 
 
@@ -120,16 +121,16 @@ def test_compact_caption_retains_every_conditional_code():
     for field in ("hs8", "cas", "un"):
         assert all(value in text for value in getattr(codes, field))
     assert all(value not in text for value in codes.ccc)
-    assert "Pending verification" in codes.caption("en")
+    assert "UN: N/A" in codes.caption("en")
 
 
 def test_compact_empty_codes_do_not_claim_non_dangerous_status():
     pending = ids.lookup("cn.spot.unidentified")
     rubber = ids.lookup("intl.spot.rubber_tsr20_sgx")
-    assert "UN: —" in pending.caption("en", compact=True)
+    assert "UN: Pending verification" in pending.caption("en", compact=True)
     assert "UN: Pending verification" in pending.caption("en")
     assert rubber.transport_status == "non_dangerous"
-    assert "UN: —" in rubber.caption("en")
+    assert "UN: N/A" in rubber.caption("en")
 
 
 def test_hs_display_uses_eight_ccc_digits_and_deduplicates_tariff_suffixes():
@@ -155,3 +156,19 @@ def test_methyl_ethyl_ketone_display_matches_requested_identifiers():
     assert codes.caption(compact=True).splitlines() == [
         "HS CODE: 2914.12.00", "CAS: 78-93-3", "UN: 1193"]
     assert "CCC" not in codes.caption() and "HS6" not in codes.caption()
+
+def test_reviewed_transport_status_tracks_grade_and_public_evidence():
+    catalog = ids.registry()
+    eps, polystyrene = catalog["products"]["eps"], catalog["products"]["ps"]
+    assert eps["un"] == ["2211"] and polystyrene["transport_status"] == "non_dangerous"
+    assert catalog["products"]["dcpd"]["un"] == ["2048"]
+    assert catalog["products"]["formaldehyde"]["transport_status"] == "conditional"
+    phthalic = catalog["products"]["pa"]
+    assert phthalic["transport_status"] == "conditional" and "0.05%" in phthalic["transport_note"]
+    fibre = ids.lookup("cn.spot.carbon_fiber_t700_12k_guotai")
+    assert [fibre.transport_display(lang) for lang in ("zh-TW", "en", "ja", "ko")] == [
+        "無", "N/A", "該当なし", "해당 없음"]
+    assert fibre.transport_sources and fibre.transport_reviewed_on
+    crude = ids.lookup("grease.id.glycerin_crude_fob")
+    assert not crude.un and crude.transport_status == "conditional"
+    assert "methanol" in crude.description("en")

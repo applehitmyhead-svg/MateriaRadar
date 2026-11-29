@@ -20,7 +20,7 @@ BASE = "https://ec.europa.eu/eurostat/api/comext/dissemination/statistics/1.0/da
 
 class Comext:
     name = "comext"
-    parser_version = "2"
+    parser_version = "3"
 
     def __init__(self, series_key, cfg):
         self.series_key, self.cfg = series_key, cfg
@@ -33,7 +33,7 @@ class Comext:
                       "flow": "1" if cfg["flow"] == "import" else "2",
                       "indicators": ["VALUE_IN_EUROS", "QUANTITY_IN_100KG"],
                       "sinceTimePeriod": f"{year}-01", "untilTimePeriod": f"{year}-12"}
-            if cfg["flow"] not in {"import", "export"} or not re.fullmatch(r"\d{6}|\d{8}", str(cfg["hs"])):
+            if cfg.get("flow") not in ("import", "export") or not re.fullmatch(r"\d{6}|\d{8}", str(cfg["hs"])):
                 raise ParseError("Comext requires an import/export flow and HS6/CN8 commodity code")
             requests.append(Request(f"comext:{params['reporter']}:{params['partner']}:{cfg['hs']}:{params['flow']}:{year}",
                                     BASE + "?" + urlencode(params, doseq=True), cacheable=False))
@@ -46,13 +46,15 @@ class Comext:
             raise ParseError("Comext did not return JSON") from None
         if not isinstance(payload, dict) or payload.get("class") != "dataset" or payload.get("source") != "ESTAT":
             raise ParseError("Comext returned an error or asynchronous response, not a dataset")
-        if payload.get("extension", {}).get("id", "").upper() != "DS-045409":
+        extension = payload.get("extension")
+        if not isinstance(extension, dict) or str(extension.get("id", "")).upper() != "DS-045409":
             raise ParseError("Unexpected Comext dataset")
         dimensions = payload.get("id", [])
         sizes = payload.get("size", [])
         required = {"freq", "reporter", "partner", "product", "flow", "indicators", "time"}
-        if (set(dimensions) != required or len(sizes) != len(dimensions)
-                or len(dimensions) != len(required) or any(not isinstance(s, int) or s < 0 for s in sizes)):
+        if (not isinstance(dimensions, list) or not all(isinstance(d, str) for d in dimensions)
+                or not isinstance(sizes, list) or set(dimensions) != required or len(sizes) != len(dimensions)
+                or len(dimensions) != len(required) or any(type(s) is not int or s < 0 for s in sizes)):
             raise ParseError("Comext dimension schema changed")
         expected = {"freq": "M", "reporter": str(cfg.get("reporter", "EU27_2020")),
                     "partner": str(cfg.get("partner", "EXT_EU27_2020")), "product": str(cfg["hs"]),
@@ -61,19 +63,24 @@ class Comext:
         try:
             for d, size in zip(dimensions, sizes, strict=True):
                 index = payload["dimension"][d]["category"]["index"]
-                index = {key: i for i, key in enumerate(index)} if isinstance(index, list) else index
-                if len(index) != size or set(index.values()) != set(range(size)):
+                if isinstance(index, list) and all(isinstance(key, str) for key in index):
+                    index = {key: i for i, key in enumerate(index)}
+                if (not isinstance(index, dict) or len(index) != size
+                        or any(type(i) is not int or not 0 <= i < size for i in index.values())
+                        or len(set(index.values())) != size):
                     raise ParseError("Comext category indexes are inconsistent")
                 if d in expected and set(index) != {expected[d]}:
                     raise ParseError(f"Comext {d} does not match the requested trade scope")
                 if d == "indicators" and set(index) != {"VALUE_IN_EUROS", "QUANTITY_IN_100KG"}:
                     raise ParseError("Comext mass/value unit changed")
                 indexes.append({position: key for key, position in index.items()})
-        except KeyError:
+        except (KeyError, TypeError):
             raise ParseError("Comext category metadata missing") from None
         cells = defaultdict(dict)
         values = payload.get("value", {})
         status = payload.get("status", {})
+        if not isinstance(values, (list, dict)) or not isinstance(status, (list, dict)):
+            raise ParseError("Comext observation values/status have invalid types")
         entries = enumerate(values) if isinstance(values, list) else values.items()
         for flat, value in entries:
             if value is None:
@@ -93,12 +100,17 @@ class Comext:
             if index:
                 raise ParseError("Comext observation index outside dimensions")
             flag = (status[int(flat)] if int(flat) < len(status) else "") if isinstance(status, list) else status.get(str(flat), "")
+            if flag is not None and not isinstance(flag, str):
+                raise ParseError("Comext observation flag is not text")
             cells[coords["time"]][coords["indicators"]] = (value, flag or "")
         obs = []
         for period, measures in sorted(cells.items()):
             if not re.fullmatch(r"\d{4}-\d{2}", period):
                 raise ParseError("Comext period is not monthly")
-            day = date.fromisoformat(period + "-01")
+            try:
+                day = date.fromisoformat(period + "-01")
+            except ValueError:
+                raise ParseError("Comext invalid calendar month") from None
             if not window.start <= day <= window.end:
                 continue
             amount, aflag = measures.get("VALUE_IN_EUROS", (None, ""))

@@ -28,6 +28,10 @@ class ProductIdentifiers:
     hs_sources: tuple[str, ...] = ()
     ccc_sources: tuple[str, ...] = ()
     identity_sources: tuple[str, ...] = ()
+    transport_sources: tuple[str, ...] = ()
+    transport_note: str = ""
+    transport_note_en: str = ""
+    transport_reviewed_on: str = ""
     reviewed_on: str = ""
 
     def text(self, field: str) -> str:
@@ -39,19 +43,26 @@ class ProductIdentifiers:
         return tuple(dict.fromkeys(code[:10] for code in self.ccc))
 
     def description(self, language: str = "zh-TW") -> str:
-        return self.note_en if language == "en" else self.note
+        notes = (self.note, self.transport_note) if language == "zh-TW" else (self.note_en, self.transport_note_en)
+        return " ".join(n for n in notes if n)
+
+    def transport_display(self, language: str = "zh-TW") -> str:
+        if self.un:
+            return self.text("un")
+        if self.transport_status == "non_dangerous":
+            return {"zh-TW": "無", "ja": "該当なし", "ko": "해당 없음"}.get(language, "N/A")
+        if self.transport_status == "conditional":
+            return {"zh-TW": "依規格確認", "ja": "仕様による", "ko": "규격 확인 필요"}.get(language, "Depends on specification")
+        return {"zh-TW": "待確認", "ja": "要確認", "ko": "확인 필요"}.get(language, "Pending verification")
 
     def caption(self, language: str = "zh-TW", *, compact: bool = False) -> str:
-        english = language == "en"
+        english = language != "zh-TW"
         pending = "Pending verification" if english else "待確認"
         cas = self.text("cas") or ("Composition required" if english else "依成分確認")
-        un = self.text("un")
-        if not un:
-            un = ("Not listed" if english else "未列示") if self.transport_status == "not_listed" else (
-                "—" if self.transport_status == "non_dangerous" else pending)
+        un = self.transport_display(language)
         if compact:
             return (f"HS CODE: {self.text('hs8') or '—'}\n"
-                    f"CAS: {self.text('cas') or '—'}\nUN: {self.text('un') or '—'}")
+                    f"CAS: {self.text('cas') or '—'}\nUN: {un}")
         return (f"HS CODE: {self.text('hs8') or pending}\n"
                 f"CAS: {cas}\nUN: {un}")
 
@@ -80,6 +91,13 @@ def registry() -> dict:
             raise ValueError("Invalid CAS check digit")
         if any(not re.fullmatch(r"\d{4}", code) or code == "0000" for code in record.get("un", [])):
             raise ValueError("UN reference must contain four-digit identifiers")
+        if record.get("transport_reviewed_on"):
+            status = record["transport_status"]
+            if (status not in {"listed", "non_dangerous", "conditional", "unverified"}
+                    or bool(record.get("un")) != (status == "listed")
+                    or (status != "unverified" and not record.get("transport_sources"))
+                    or not record.get("transport_note") or not record.get("transport_note_en")):
+                raise ValueError("Reviewed transport classification lacks consistent evidence or scope")
     return data
 
 
@@ -102,6 +120,9 @@ def lookup(key: str, chinese: str = "", english: str = "") -> ProductIdentifiers
         hs_sources=tuple(record.get("hs_sources", [])),
         ccc_sources=tuple(record.get("ccc_sources", [])),
         identity_sources=tuple(record.get("identity_sources", [])),
+        transport_sources=tuple(record.get("transport_sources", [])),
+        transport_note=record.get("transport_note", ""), transport_note_en=record.get("transport_note_en", ""),
+        transport_reviewed_on=record.get("transport_reviewed_on", ""),
         reviewed_on=record.get("reviewed_on", data["reviewed_on"]))
 
 

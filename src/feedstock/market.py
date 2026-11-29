@@ -23,14 +23,27 @@ from .product_names import EN_NAMES, SHORT_NAMES, english_display_name, source_f
 INDUSTRY_ORDER = ("petrochem", "grease", "coalchem", "fertilizer", "chloralkali", "battery", "inorganic")
 
 
+def _basis_value(value):
+    """Hashable identity copy; keep container types/order and leave stored config intact."""
+    if isinstance(value, dict):
+        return ("dict", tuple(sorted((key, _basis_value(item)) for key, item in value.items())))
+    if isinstance(value, (list, tuple)):
+        return (type(value).__name__, tuple(_basis_value(item) for item in value))
+    return value
+
+
 def _quote_basis(p: Point, s: Series) -> tuple:
     """Economic identity, excluding parser/lookback and other technical settings."""
-    return (p.unit, p.currency,
-            trade_basis(p, s), p.config.get("grade", s.grade),
-            _quote_region(p, s),
-            *(p.config.get(k) for k in ("hs_code", "hs", "hsk", "flow", "reporter", "partner", "specification")),
-            *((p.config.get("supplier"), p.config.get("spec_brand"))
-              if (p.source_type or s.source) == "chemicalbook_quotes" else ()))
+    values = (p.unit, p.currency,
+              trade_basis(p, s), p.config.get("grade", s.grade),
+              _quote_region(p, s),
+              *(p.config.get(k) for k in ("hs_code", "hs", "hsk", "flow", "reporter", "partner", "specification")),
+              *((p.config.get("supplier"), p.config.get("spec_brand"))
+                if (p.source_type or s.source) == "chemicalbook_quotes" else ()))
+    # Customs HS groups and structured specifications are JSON arrays/objects.
+    # The dashboard and charts put this identity in sets, so freeze nested values
+    # rather than dropping fields or mutating the historical configuration.
+    return tuple(_basis_value(value) for value in values)
 
 
 def _quote_region(point: Point, series: Series) -> str:
@@ -51,7 +64,7 @@ def trade_basis(point: Point, series: Series) -> str:
         flow = point.config.get("flow")
         if flow == "auto":
             return "CIF" if point.value_raw.endswith(" imp") else "FOB" if point.value_raw.endswith(" exp") else "unknown"
-        if flow in {"import", "export"}:
+        if flow in ("import", "export"):
             return "CIF" if flow == "import" else "FOB"
     if source in {"comtrade", "comext", "census_trade", "estat_hinbetsu"}:
         flow = point.config.get("flow", "import")
@@ -112,6 +125,9 @@ SOURCE_NAMES = {
 
 
 def label(values: dict, key: str, language: str = "zh-TW") -> str:
+    if language in {"ja", "ko"}:
+        from .app.i18n import translate_pair
+        return translate_pair(*values.get(key, (key, key)), language)
     return values.get(key, (key, key))[language == "en"]
 
 
@@ -215,8 +231,13 @@ class Point:
             return date(day.year, month, calendar.monthrange(day.year, month)[1]).isoformat()
         if self.frequency == "M":
             return day.replace(day=calendar.monthrange(day.year, day.month)[1]).isoformat()
-        cap = int(self.config.get("cap_days", {"W": 7, "I": 11}.get(self.frequency, 1)))
-        return (day + timedelta(days=max(cap - 1, 0))).isoformat()
+        cap = self.config.get("cap_days", {"W": 7, "I": 11}.get(self.frequency, 1))
+        try:
+            cap = int(cap)
+            return (day + timedelta(days=max(cap - 1, 0))).isoformat()
+        except (TypeError, ValueError, OverflowError):
+            # An invalid override cannot establish validity beyond the quote date.
+            return self.day
 
 
 @dataclass(frozen=True)
@@ -345,8 +366,7 @@ class MarketData:
         rows = [r for r in rows if r["source_type"] != "census_trade"]
         meta, fills = catalog_metadata(rows) if metadata else ({}, {})
         from .config import load, load_secrets
-        from .market_settings import REMOVED_SOURCES
-        from .market_settings import load as load_preferences
+        from .market_settings import REMOVED_SOURCES, load_for_display
         configured = {s.key: s for s in load().series if s.source not in REMOVED_SOURCES}
         self.configured_keys = frozenset(configured)
         self.source_health = {}
@@ -359,7 +379,7 @@ class MarketData:
             health["failed"] += row["last_status"] == "failed"
             if row["last_status"] == "failed" and row["last_error"]:
                 health["errors"].append(row["last_error"])
-        self.preferences = load_preferences()
+        self.preferences = load_for_display()
         self.secret_names = {key for key, value in load_secrets().items() if value}
         from .market_settings import source_enabled
         self.configured_sources = frozenset(s.source for s in configured.values())
@@ -488,19 +508,16 @@ class MarketData:
         # An unchanged-price announcement is evidence of validity, never a new
         # observation. Keep the original quote date and lineage on the Point.
         if latest and key in {"tw.spot.propane_cpc", "tw.spot.butane_cpc", "tw.spot.lpg_mix_cpc"}:
-            from .export import _cpc_lpg_confirmed, _cpc_lpg_notices
+            from .export import _cpc_lpg_confirmed, _cpc_lpg_evidence
             if self._notices is None:
-                self._notices = {d: through for d, through in _cpc_lpg_notices(self.conn).items()
+                self._notices = {d: proof for d, proof in _cpc_lpg_evidence(self.conn).items()
                                  if d <= self.today.isoformat()}
-            _, confirmed = _cpc_lpg_confirmed({latest.day: latest.value}, self._notices)
+            _, confirmed = _cpc_lpg_confirmed({latest.day: latest.value}, {d: p[0] for d, p in self._notices.items()})
             if confirmed:
                 days = sorted(confirmed)
                 previous = replace(latest, confirmed_on=days[-2] if len(days) > 1 else None)
-                event = self.conn.execute("""SELECT o.row_locator FROM observation o JOIN series s USING(series_id)
-                    WHERE s.series_key='tw.event.lpg_industrial_cpc' AND o.obs_date=?
-                    AND o.status='ok' AND o.known_to_utc IS NULL ORDER BY o.revision DESC LIMIT 1""", (days[-1],)).fetchone()
                 latest = replace(latest, confirmed_on=days[-1], confirmed_through=confirmed[days[-1]],
-                                 confirmation_url=json.loads(event[0]).get("source_url") if event else None)
+                                 confirmation_url=self._notices[days[-1]][1])
         state = "unpublished"
         if latest:
             if latest.display_day == self.today.isoformat():
@@ -520,7 +537,8 @@ class MarketData:
         if (not s.active or not self.preferences.sources.get(s.source, s.source not in DEFAULT_DISABLED_SOURCES)
                 or (s.source in self.configured_sources and s.source not in self.enabled_sources)):
             state = "disabled"
-        if state != "disabled" and s.config.get("api_key_name") and s.config["api_key_name"] not in self.secret_names:
+        if state != "disabled" and s.config.get("api_key_name") and (not isinstance(s.config["api_key_name"], str)
+                or s.config["api_key_name"] not in self.secret_names):
             state = "key_required"
         return Quote(s, latest, previous, state)
 
@@ -679,10 +697,11 @@ def compare(data: MarketData, keys: list[str], start: str, end: str,
                           **metadata)
     # Display currency alone never establishes product or trade-term equivalence.
     signatures = {(_quote_basis(p, data.series[k]), p.frequency, p.price_type,
-                   data.series[k].quote_type, data.series[k].config.get("comparison_group", k))
+                   data.series[k].quote_type, _basis_value(data.series[k].config.get("comparison_group", k)))
                   for k, pp in history.items() for p in pp}
     spread = None
-    if len(history) == 2 and len(keys) == 2 and len(signatures) == 1:
+    if (len(history) == 2 and len(keys) == 2 and len(signatures) == 1
+            and all(data.series[k].config.get("comparison_group") for k in keys)):
         common = set.intersection(*(set(p.day for p in pp) for pp in history.values()))
         if common:
             day = max(common)

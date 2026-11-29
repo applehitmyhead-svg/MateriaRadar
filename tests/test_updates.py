@@ -331,3 +331,13 @@ def test_same_installed_build_id_never_repeats_update_after_reupload():
     service, _ = client(raw, extra)
     result = service.check(current=current, system="win32", machine="AMD64")
     assert result.state == "current" and result.release is None
+
+
+@pytest.mark.parametrize("language,name", [("ja", "japanese"), ("ko", "korean")])
+def test_update_installer_retains_new_language(tmp_path, monkeypatch, language, name):
+    monkeypatch.setattr(updates.sys, "platform", "win32")
+    file = tmp_path / "verified setup.exe"
+    file.write_bytes(EXE)
+    downloaded = updates.VerifiedDownload(file, candidate())
+    args = updates.installer_command(downloaded, language=language)
+    assert "/LANG=" + name in args

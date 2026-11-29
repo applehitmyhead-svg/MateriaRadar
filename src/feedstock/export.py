@@ -1067,7 +1067,7 @@ def _month_end(year: int, month: int) -> date:
     return date(year, 12, 31) if month == 12 else date(year, month + 1, 1) - timedelta(days=1)
 
 
-def _cpc_lpg_notices(conn: sqlite3.Connection) -> dict[str, str]:
+def _cpc_lpg_evidence(conn: sqlite3.Connection) -> dict[str, tuple[str, str]]:
     """Read proven zero-adjustment events; zero is an adjustment, never a LPG price."""
     notices = {}
     for row in conn.execute(
@@ -1081,14 +1081,20 @@ def _cpc_lpg_notices(conn: sqlite3.Connection) -> dict[str, str]:
             day = date.fromisoformat(row[0])
             proof = json.loads(row[2])
             through = proof["valid_through"]
+            if not isinstance(proof["source_url"], str):
+                continue
             url = urlsplit(proof["source_url"])
             if (proof["event"] == "unchanged" and row[1] == row[0][:7]
                     and through == _month_end(day.year, day.month).isoformat()
                     and url.scheme == "https" and url.hostname == "www.cpc.com.tw"):
-                notices[row[0]] = through
+                notices[row[0]] = (through, proof["source_url"])
         except (ValueError, TypeError, KeyError):
             continue
     return notices
+
+
+def _cpc_lpg_notices(conn: sqlite3.Connection) -> dict[str, str]:
+    return {day: through for day, (through, _) in _cpc_lpg_evidence(conn).items()}
 
 
 def _cpc_lpg_confirmed(prices: dict[str, float], notices: dict[str, str]

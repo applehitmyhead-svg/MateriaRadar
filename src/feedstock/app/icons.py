@@ -90,6 +90,11 @@ def raster(kind: str, size: tuple[int, int], color=None, *, selected=False, stat
             line([(x, 12), (x, 27)], width=1.6)
         for y in (17, 23):
             line([(6, y), (26, y)], width=1.6)
+    elif kind == "nav_suppliers":
+        line([(4, 26), (4, 14), (12, 9), (12, 15), (19, 11), (19, 16),
+              (24, 16), (24, 5), (28, 5), (28, 26), (4, 26)], width=2)
+        for x in (9, 15, 21):
+            line([(x, 21), (x + 2, 21)], width=2)
     elif kind == "nav_sources":
         for endpoint in ((7, 7), (25, 7), (16, 26)):
             line([(16, 16), endpoint], width=2)

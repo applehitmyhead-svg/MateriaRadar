@@ -279,7 +279,7 @@ def source_sheet(ws, data, quotes):
 
 
 def comparison_sheet(ws, data, *, allowed=None):
-    prefs = market_settings.load()
+    prefs = market_settings.load_for_display()
     presets = [p for p in prefs.comparisons if allowed is None or set(p.keys).issubset(allowed)]
     _header(ws, "走勢比較", ("比較組合", "顯示方式", "期間", "各序列起點日期", "狀態"),
             note="於桌面程式儲存比較組合後重建報表；每項首筆實際報價＝100，起點日期可能不同；不補成每日報價。")
@@ -357,7 +357,7 @@ def identifier_sheet(ws, entries):
         "HS CODE（國際 6 碼）", "CCC（台灣 11 碼）", "CAS", "UN 號碼",
         "適用條件／核對狀態", "HS 分類來源", "CCC 分類來源", "CAS／UN 來源",
         "查核日期", "序列代碼", "查核連結（完整）"),
-        note="依產品成分、濃度與形態對應；不同規格不共用未確認號碼。UN 空白原因列於核對狀態。")
+        note="依產品成分、濃度與形態對應；「無」為已核實無 UN 號；「依規格確認」與「待確認」請見適用條件及查核來源。")
     for entry in entries:
         if ".fx." in entry["key"]:
             continue
@@ -365,20 +365,21 @@ def identifier_sheet(ws, entries):
             entry["key"], entry["chinese"], entry["english"])
         hs_url = codes.hs_sources[0] if codes.hs_sources else ""
         ccc_url = codes.ccc_sources[0] if codes.ccc_sources else ""
-        identity_url = codes.identity_sources[0] if codes.identity_sources else ""
+        identity_urls = (*codes.transport_sources, *codes.identity_sources)
+        identity_url = next(iter(identity_urls), "")
         references = "\n".join(dict.fromkeys(
-            (*codes.hs_sources, *codes.ccc_sources, *codes.identity_sources)))
-        status = codes.note
-        if not codes.un and (codes.transport_status == "non_dangerous" or "UN" not in status):
-            reason = ("參考 SDS 屬非危險品運輸，UN 留空。" if codes.transport_status == "non_dangerous"
+            (*codes.hs_sources, *codes.ccc_sources, *identity_urls)))
+        status = codes.description()
+        if not codes.transport_reviewed_on and not codes.un:
+            reason = ("參考 SDS 列為非危險品運輸。" if codes.transport_status == "non_dangerous"
                       else "運輸 UN 待相應規格 SDS 確認。")
-            if reason not in status:
+            if reason not in status and (codes.transport_status == "non_dangerous" or "UN" not in status):
                 status = (status + " " + reason).strip()
         values = (
             entry["industry"], entry["chinese"], entry["english"], entry["item"],
-            codes.text("hs"), codes.text("ccc"), codes.text("cas"), codes.text("un"),
+            codes.text("hs"), codes.text("ccc"), codes.text("cas"), codes.transport_display(),
             status, "分類查核" if hs_url else "", "官方 CCC" if ccc_url else "",
-            "識別查核" if identity_url else "", codes.reviewed_on,
+            "識別查核" if identity_url else "", max(codes.reviewed_on, codes.transport_reviewed_on),
             entry["key"], references)
         row = ws.max_row + 1
         for column, value in enumerate(values, 1):
@@ -438,7 +439,7 @@ def build_summary(data: market.MarketData, path, *, window_days=400):
     movers = wb.create_sheet("關注與漲跌")
     _header(movers, "關注與漲跌", ("收藏", "頻率分組", "產品", "原幣價格", "單位", "報價日期", "較上次報價％（原幣）", "比較日期", "來源", "序列代碼"),
             note="先列收藏；其餘依同一頻率分組及漲跌排序，不混排月價與日價。")
-    favorite_keys = set(market_settings.load().favorites)
+    favorite_keys = set(market_settings.load_for_display().favorites)
     ranked = sorted(quotes, key=lambda q: (q.series.key not in favorite_keys, q.series.frequency,
                     q.change_pct is None, -(q.change_pct or 0)))
     for q in ranked:

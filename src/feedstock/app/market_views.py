@@ -23,7 +23,7 @@ def industry_options(tx) -> dict[str, str]:
 
 
 def quote_name(q, language) -> str:
-    return q.series.names.english if language == "en" else q.series.names.chinese
+    return q.series.names.english if language != "zh-TW" else q.series.names.chinese
 
 
 def series_label(q, language) -> str:

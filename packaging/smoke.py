@@ -80,8 +80,9 @@ def check_resources(bundle: Path, *, require_seed: bool) -> dict:
             raise ValueError("A no-seed test bundle cannot become an installer")
         manifest_path = resources / "seed/manifest.json"
         manifest = check_manifest(manifest_path)
-        if (bundle / "Excel").exists():
-            check_workbooks(bundle / "Excel", manifest)
+        books = (resources if bundle.suffix == ".app" else bundle) / "Excel"
+        if books.exists():
+            check_workbooks(books, manifest)
         if sha256(manifest_path) != info["seed_manifest_sha256"]:
             raise ValueError("Bundled seed differs from the seed pinned at build time")
     elif info["bundle_kind"] == "test-no-seed":
@@ -223,7 +224,7 @@ def smoke(bundle: Path, *, require_seed: bool, https: bool) -> dict:
         if not dashboard_required.issubset(gui_result.get("dashboard_checked", [])):
             raise ValueError("GUI smoke did not exercise the dashboard and TkAgg")
         reports.append({"gui": shareable(gui_result, work)})
-        for language in ("zh-TW", "en"):
+        for language in ("zh-TW", "en", "ja", "ko"):
             env["FEEDSTOCK_LANGUAGE"] = language
             env["FEEDSTOCK_SMOKE_REPORT"] = str(work / f"gui-{language}.json")
             run(gui, "--smoke", timeout=120)

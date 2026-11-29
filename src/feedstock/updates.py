@@ -322,7 +322,8 @@ def installer_command(download: VerifiedDownload, *, install_dir=None, language=
             digest.update(chunk)
     if digest.hexdigest() != download.release.asset.sha256:
         raise UpdateError("checksum")
-    args = [str(file), "/NORESTART", "/LANG=" + ("english" if language == "en" else "chinesetraditional")]
+    installer_language = {"en": "english", "ja": "japanese", "ko": "korean"}.get(language, "chinesetraditional")
+    args = [str(file), "/NORESTART", "/LANG=" + installer_language]
     if install_dir is not None:
         folder = Path(install_dir).resolve()
         if not folder.is_dir() or not (folder / "Feedstock.exe").is_file() or not (folder / "feedstock-cli.exe").is_file():

@@ -53,7 +53,7 @@ class Settings:
             raise SettingsError("Unsupported font size.")
         if not isinstance(self.theme, str) or self.theme not in {"light", "dark"}:
             raise SettingsError("Unsupported appearance.")
-        if not isinstance(self.language, str) or self.language not in {"auto", "zh-TW", "en"}:
+        if not isinstance(self.language, str) or self.language not in {"auto", "zh-TW", "en", "ja", "ko"}:
             raise SettingsError("Unsupported interface language.")
         if not isinstance(self.output_dir, str) or "\x00" in self.output_dir:
             raise SettingsError("Excel 資料夾必須是有效路徑。")

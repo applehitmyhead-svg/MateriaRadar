@@ -3,3 +3,7 @@ tests/fixtures/** binary
 *.txt binary
 *.dat binary
 *.xlsm binary
+
+# Preserve the byte-exact upstream Inno language files and documented hashes.
+packaging/windows/vendor/Japanese.isl -text
+packaging/windows/vendor/Korean.isl -text

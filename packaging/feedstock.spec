@@ -9,11 +9,15 @@ from PyInstaller.utils.hooks import collect_data_files, collect_submodules
 
 root = Path(SPECPATH).parent
 sys.path.insert(0, str(root / "packaging"))
-from build_support import build_assets, distributable_data, project_version, windows_version_file
+from build_support import build_assets, check_manifest, check_workbooks, distributable_data, project_version, windows_version_file
 
 # Production is the default. The only bypass produces a clearly marked TEST ZIP.
 require_seed = os.environ.get("FEEDSTOCK_REQUIRE_SEED", "1") != "0"
 datas = build_assets(require_seed=require_seed)
+if sys.platform == "darwin" and (folder := os.environ.get("FEEDSTOCK_MAC_WORKBOOKS")):
+    books = Path(folder)
+    check_workbooks(books, check_manifest(root / "build/seed/manifest.json"))
+    datas.extend((str(book), "Excel") for book in sorted(books.iterdir()))
 datas += collect_data_files("tzdata")
 datas += collect_data_files("certifi")
 hiddenimports = collect_submodules("feedstock") + [

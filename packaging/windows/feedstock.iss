@@ -50,6 +50,8 @@ SetupLogging=yes
 [Languages]
 Name: "chinesetraditional"; MessagesFile: "vendor\ChineseTraditional.isl"
 Name: "english"; MessagesFile: "compiler:Default.isl"
+Name: "japanese"; MessagesFile: "vendor\Japanese.isl"
+Name: "korean"; MessagesFile: "vendor\Korean.isl"
 
 [Tasks]
 Name: "desktopicon"; Description: "{cm:DesktopShortcut}"; Flags: unchecked
@@ -65,6 +67,17 @@ chinesetraditional.LaunchApp=開啟原料海巡雷達
 english.LaunchApp=Open MateriaRadar
 chinesetraditional.UpdateStillRunning=原料海巡雷達仍在執行。請關閉程式後再重試更新。
 english.UpdateStillRunning=MateriaRadar is still running. Close it and retry the update.
+
+japanese.AppTitle=MateriaRadar｜市場価格情報センター
+korean.AppTitle=MateriaRadar｜시장 가격 정보 센터
+japanese.ShortcutName=MateriaRadar
+korean.ShortcutName=MateriaRadar
+japanese.DesktopShortcut=デスクトップにショートカットを作成
+korean.DesktopShortcut=바탕 화면 바로 가기 만들기
+japanese.LaunchApp=MateriaRadarを開く
+korean.LaunchApp=MateriaRadar 열기
+japanese.UpdateStillRunning=MateriaRadarが実行中です。終了してから更新を再試行してください。
+korean.UpdateStillRunning=MateriaRadar가 실행 중입니다. 닫은 후 업데이트를 다시 시도하세요.
 
 [Files]
 Source: "{#BundleDir}\*"; DestDir: "{app}"; Excludes: "_internal\seed\*"; Flags: ignoreversion recursesubdirs createallsubdirs
@@ -322,6 +335,10 @@ begin
     RemoveObsoleteAppMetadata;
     if ActiveLanguage = 'english' then
       LanguageCode := 'en'
+    else if ActiveLanguage = 'japanese' then
+      LanguageCode := 'ja'
+    else if ActiveLanguage = 'korean' then
+      LanguageCode := 'ko'
     else
       LanguageCode := 'zh-TW';
     if not SaveStringToFile(ExpandConstant('{app}\ui-language.txt'), LanguageCode, False) then

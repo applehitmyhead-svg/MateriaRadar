@@ -258,3 +258,13 @@ def test_main_window_close_waits_for_settings_save_without_callback_error(app, m
     pump(owner, root, lambda: bool(closed))
     assert settings.load(target).font_size == "large"
     assert not owner.settings_dialog.winfo_exists()
+
+
+@pytest.mark.parametrize("name,code", [("日本語", "ja"), ("한국어", "ko")])
+def test_close_saves_new_languages_without_changing_schedule(app, name, code):
+    owner, root, target = app
+    owner._settings()
+    owner.settings_language.set(name)
+    close(owner, root)
+    assert settings.load(target).language == code
+    assert settings.load(target).schedule_times == ("07:00", "11:00", "15:00")

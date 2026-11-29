@@ -11,3 +11,9 @@
 - 授權檔 SHA-256：`2e5346868c2a18434489824e11d65c3031620f792fefc415d05f19cd441abf5c`
 
 語言檔自述適用 Inno Setup 6.5.0+。本專案的 CI 編譯器固定為 6.7.3，使用這份本機翻譯，避免不同安裝器套件未附繁中語言而造成建置失敗。
+
+
+## 0.3.22 日文與韓文
+取自專案既有 Inno Setup 6.7.3 安裝目錄 build/tools/InnoSetup6/Languages，逐位元保留翻譯者與原文授權。
+- Japanese.isl SHA-256: d5450537bb128112347bf86a4bdc3a4be0605414df0bc4fc90f55aaef1ba369b
+- Korean.isl SHA-256: cb56d6ea5c082bcf6b4acc1ae4c303ba91f662b1d0bfe05e4d3902c38c41e02a

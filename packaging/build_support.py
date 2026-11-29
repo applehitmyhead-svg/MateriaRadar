@@ -179,6 +179,11 @@ def build_assets(*, require_seed: bool) -> list[tuple[str, str]]:
     if importlib.metadata.version("feedstock") != version:
         raise ValueError("Installed feedstock metadata is stale; run uv sync before building")
     result = []
+    for notice in ("LICENSE", "THIRD_PARTY_NOTICES.md"):
+        source = ROOT / notice
+        if not source.is_file():
+            raise ValueError(f"Required distribution notice is missing: {notice}")
+        result.append((str(source), "."))
     for name in CONFIG_NAMES:
         source = ROOT / name
         if not source.is_file():

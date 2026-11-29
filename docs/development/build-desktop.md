@@ -82,7 +82,7 @@ Mac ZIP 由 ditto 建立後才交給 artifacts，以保留 symbolic links、執�
 
 ## 手動 GitHub Actions
 
-`.github/workflows/desktop-build.yml` 支援 `workflow_dispatch`，並以 `codex/desktop-app` 這個指定開發分支的 push 啟動首次跨平台驗證。新 workflow 尚未進入預設分支時，GitHub 不能由預設分支找到手動入口，因此使用這個限定分支觸發；不因其他分支 push 或 tag 自動執行。push 沒有手動輸入，明確預設 `require_seed=false`、`live_https=false`，只產無種子測試 ZIP，不讀取或上傳價格資料。
+`.github/workflows/desktop-build.yml` 僅由 `workflow_dispatch` 手動執行，避免一般 push 反覆消耗三平台封裝額度。原始碼檢查另由輕量工作流執行，沒有大型上傳產物。
 
 三個建置工作使用 `contents: read`，分別為 Windows x64、`macos-15` arm64、`macos-15-intel` x86_64；失敗互不取消。完整種子建置先執行單一 `seed` 工作，以 ID 下載並核對種子後，透過本次 run 的短期 artifact 交給三平台。
 
@@ -94,7 +94,7 @@ GitHub 草稿需要 push 存取權，因此只有手動完整建置的 `seed` �
 - 種子下載使用該步驟暫時提供的 GitHub token。token 不寫入 manifest、不隨 bundle 發送；安裝後使用者不需 GitHub token。
 - 選用 `live_https=true` 作真實來源連線檢查。
 
-目前工作流只讀取已存在、可存取的 seed Release，不建立或上傳 Release 資產，也不建立應用程式 Release。種子中繼 artifact 留存 1 天，平台 ZIP／安裝檔、驗證記錄與 SHA-256 留存 14 天。正式發布前仍需下載後的乾淨帳號／同事 Mac 驗收。
+目前工作流只讀取已存在、可存取的 seed Release，不建立或上傳 Release 資產，也不建立應用程式 Release。種子中繼 artifact 留存 1 天，平台 ZIP／安裝檔、驗證記錄與 SHA-256 留存 1 天。正式發布前仍需下載後的乾淨帳號／同事 Mac 驗收。
 
 ## 依據
 

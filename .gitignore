@@ -4,7 +4,7 @@ source-keys.json
 market-settings.json
 feedstock-export-status.json
 .env
-.codex/legacy/
+.codex/
 data/
 logs/
 *.db
@@ -45,3 +45,7 @@ docs/.*.lock
 /exports/
 /output/
 /tmp/
+
+# Local tool caches
+.pytest_cache/
+.ruff_cache/

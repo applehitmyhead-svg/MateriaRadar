@@ -288,6 +288,9 @@ def font(master, family: str, size: int, *options):
     root = master._root()
     if not hasattr(root, "feedstock_named_fonts"):
         initialize_fonts(root, "medium")
+    # Use the selected language's glyph coverage for all UI text, including
+    # controls that formerly requested a Latin-only font.
+    family = getattr(root, "feedstock_ui_font", None) or family
     base = {"family": family or root.feedstock_font_bases["TkDefaultFont"]["family"], "size": size,
             "weight": "bold" if "bold" in options else "normal",
             "slant": "italic" if "italic" in options else "roman",
