@@ -66,13 +66,13 @@ def old_spain(conn, monkeypatch):
     return spec, sid
 
 
-def test_committed_empty_months_reduce_112_requests_to_seven(conn, monkeypatch):
+def test_bounded_empty_month_checks_reduce_24_requests_to_seven(conn, monkeypatch):
     from feedstock.sources.comtrade import Comtrade
 
     spec, sid = old_spain(conn, monkeypatch)
     before = plan_window(conn, spec, sid)
     adapter = Comtrade(spec.key, spec.source_config())
-    assert len(adapter.plan(before, spec.source_config())) == 112
+    assert len(adapter.plan(before, spec.source_config())) == 24
     checked_run(conn, spec, lower="2017-05-15", upper="2026-09-14")
     after = plan_window(conn, spec, sid)
     # February through August; do not invent a September customs quotation.
@@ -149,7 +149,7 @@ def test_cancel_between_month_requests_leaves_no_partial_folds_or_validators(con
     engine = Engine(conn, Config([spec], {}), transport=transport, request_delay_ms=0)
     result = engine.ingest([spec], cancel=lambda: bool(transport.calls), activity=seen.append)
     assert result.cancelled and result.status == "partial" and not result.failed
-    assert seen and seen[0].key == spec.key and seen[0].request_total == 112
+    assert seen and seen[0].key == spec.key and seen[0].request_total == 24
     for table in ("fetch", "source_cursor", "observation", "blob"):
         assert conn.execute(f"SELECT count(*) FROM {table}").fetchone()[0] == 0
     assert conn.execute("SELECT last_success_utc FROM series WHERE series_id=?", (sid,)).fetchone()[0] is None
@@ -175,8 +175,8 @@ def test_pause_between_requests_extends_timeout_without_replaying_or_holding_wri
                     transport=transport, request_delay_ms=0)
     result = engine.ingest([spec], checkpoint=checkpoint)
     assert result.status == "ok" and not result.cancelled and not result.failed
-    assert paused and len(transport.calls) == len(set(transport.calls)) == 112
-    assert conn.execute("SELECT count(*) FROM fetch").fetchone()[0] == 112
+    assert paused and len(transport.calls) == len(set(transport.calls)) == 24
+    assert conn.execute("SELECT count(*) FROM fetch").fetchone()[0] == 24
     assert conn.execute("SELECT count(*) FROM observation").fetchone()[0] == 0
 
 
@@ -465,3 +465,25 @@ def test_shared_page_timeout_is_not_repeated_for_every_commodity_in_each_pass(co
     assert len(result.failed) == (0 if recovers else 2)
     assert result.series[2].stats.new == 1
     assert result.series[0].status == result.series[1].status == ("ok" if recovers else "failed")
+
+
+def test_bounded_monthly_checks_eventually_cover_old_gap_without_inventing_prices(conn, monkeypatch):
+    from datetime import date
+    spec, sid = old_spain(conn, monkeypatch)
+    windows = []
+    for _ in range(20):
+        window = plan_window(conn, spec, sid)
+        assert (window.end - window.start).days <= 732
+        if windows:
+            assert window.start <= windows[-1].end
+            assert window.end > windows[-1].end
+        windows.append(window)
+        checked_run(conn, spec, lower=window.start.isoformat(), upper=window.end.isoformat())
+        if window.end == date(2026, 9, 14):
+            break
+    assert windows[-1].end == date(2026, 9, 14)
+    assert len(windows) < 10
+    assert conn.execute("SELECT cursor_obs_date FROM series WHERE series_id=?", (sid,)).fetchone()[0] == "2017-12-01"
+    assert plan_window(conn, spec, sid, checked_cache=False).end == date(2026, 9, 14)
+    explicit = plan_window(conn, spec, sid, since=date(2017, 1, 1), until=date(2026, 9, 14))
+    assert explicit.start == date(2017, 1, 1) and explicit.end == date(2026, 9, 14)

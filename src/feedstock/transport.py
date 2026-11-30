@@ -43,10 +43,29 @@ DEFAULT_UA = (
     "(KHTML, like Gecko) Chrome/126.0 Safari/537.36"
 )
 RETRYABLE_STATUS = {408, 425, 429, 500, 502, 503, 504}
-_HW_CHECK_TOKEN = re.compile(rb"[0-9a-f]{32}")
+_HW_CHECK_TOKEN = re.compile(rb"(?<![0-9a-f])[0-9a-f]{32}(?![0-9a-f])")
 _WAIT_UPDATE_SECONDS = 10.0
 MAX_WIRE_BYTES = 32 * 1024 * 1024
 MAX_DECODED_BYTES = 64 * 1024 * 1024
+# Comtrade free requests are limited to one per second, across products/periods.
+_MIN_REQUEST_INTERVALS = {"comtradeapi.un.org": 1.1}
+
+
+def _add_public_roots(context: ssl.SSLContext) -> None:
+    """Use installed public roots in source runs as well as frozen desktop runs.
+
+    The core CLI can still use the OS store without the optional desktop packages.
+    Never replace that store or disable chain/hostname verification.
+    """
+    try:
+        import certifi
+    except ImportError:
+        from .paths import is_frozen
+
+        if is_frozen():
+            raise
+        return
+    context.load_verify_locations(cafile=certifi.where())
 
 
 class Headers(Mapping[str, str]):
@@ -114,14 +133,9 @@ class Transport:
         self.relaxed_tls_hosts = {h.lower() for h in relaxed_tls_hosts}
         self._cookies: dict[str, dict[str, str]] = {}  # host -> {name: value}
         self._backoff: dict[str, float] = {}
+        self._next_request: dict[str, float] = {}
         self._strict_ctx = ssl.create_default_context()
-        from .paths import is_frozen
-
-        if is_frozen():
-            import certifi
-
-            # Add bundled roots without dropping the OS trust store (corporate CAs).
-            self._strict_ctx.load_verify_locations(cafile=certifi.where())
+        _add_public_roots(self._strict_ctx)
         self._relaxed_ctx: ssl.SSLContext | None = None
 
     def _ssl_context(self, host: str) -> ssl.SSLContext:
@@ -137,12 +151,7 @@ class Transport:
             return self._strict_ctx
         if self._relaxed_ctx is None:
             ctx = ssl.create_default_context()
-            from .paths import is_frozen
-
-            if is_frozen():
-                import certifi
-
-                ctx.load_verify_locations(cafile=certifi.where())
+            _add_public_roots(ctx)
             ctx.verify_flags &= ~ssl.VERIFY_X509_STRICT
             assert ctx.verify_mode == ssl.CERT_REQUIRED and ctx.check_hostname
             self._relaxed_ctx = ctx
@@ -191,6 +200,15 @@ class Transport:
                     raise FetchError("來源仍在限流等待，稍後重試。", kind="http_429", retryable=True)
                 report("重試等待")
                 self._pause(wait, cancel, deadline, checkpoint=pause_between_attempts if checkpoint else None)
+            interval = _MIN_REQUEST_INTERVALS.get(host, 0.0)
+            if interval:
+                wait = self._next_request.get(host, 0.0) - time.monotonic()
+                if wait > 0:
+                    report("重試等待")
+                    self._pause(wait, cancel, deadline,
+                                checkpoint=pause_between_attempts if checkpoint else None)
+                self._check_work(cancel, deadline)
+                self._next_request[host] = time.monotonic() + interval
             report("連線中")
             started = clock.now()
             try:
@@ -355,11 +373,15 @@ class Transport:
         payload, headers, status = body
 
         # 100ppi (and similar) JS interstitials: extract the token, replay it as a cookie.
-        if b"\xe5\xae\x89\xe5\x85\xa8\xe6\xa3\x80\xe6\x9f\xa5" in payload and len(payload) < 4096:
-            match = _HW_CHECK_TOKEN.search(payload)
-            if match:
-                host = urllib.request.urlparse(request.url).hostname or ""
-                self._cookies.setdefault(host, {})["HW_CHECK"] = match.group(0).decode("ascii")
+        host = (urllib.request.urlparse(request.url).hostname or "").lower()
+        is_ppi = host == "100ppi.com" or host.endswith(".100ppi.com")
+        if (is_ppi and len(payload) < 4096 and b"HW_CHECK" in payload
+                and b"document.cookie" in payload):
+            tokens = set(_HW_CHECK_TOKEN.findall(payload))
+            if len(tokens) == 1:
+                # The public interstitial changed its visible text in November 2026.
+                # Read its single static cookie; never evaluate provider JavaScript.
+                self._cookies.setdefault(host, {})["HW_CHECK"] = tokens.pop().decode("ascii")
                 retried = self._raw(request, etag=None, last_modified=None)
                 if retried is not None:
                     payload, headers, status = retried

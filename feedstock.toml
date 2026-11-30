@@ -248,22 +248,15 @@ initial_days = 10
 # MOFCOM seqno=195/196 提供 180/380 兩檔（見上 intl.spot.fuel_oil_180/380_singapore）。sgx_settle
 # adapter 保留備用（DB 內 intl.fut.sgx.fuel_oil_180 舊資料保留，不再排程抓取）。
 
-# 純苯 FOB韓國（現貨日盤·USD/MT）。forward 自動抓：上海鋼聯手機 hot 頁 m.mysteel.com/hot/1592871.html
-# 每日「纯苯早间提示」的外盘句「FOB韩国…美元/吨」（mysteel_hot 先剝標籤再比對）。**注意：桌面 listing
-# 端點 nenghua.mysteel.com/list 已被「安全验证」bot-gate 擋（排程/真實 context 抓到 4.9KB 空頁），故改用
-# 未被擋的手機 hot 頁。**prev_session=true**：早間提示(D) 報的是 D-1 交易日外盘收盤，obs_date 往前推一個
-# 商日（2026-09-02 對照使用者 oilchem 匯出發現此 off-by-one 已修正）。hot 頁僅存近數日、每日排程向前累積；
-# 更早深史（2025-07-28→）由使用者訂閱正常匯出的隆众/oilchem「国际价格」以 scripts/inject_oilchem_export.py
-# fold 補入（授權私用、不抓不繞牆），bitemporal 疊加、重疊處判 unchanged 不互蓋。海關深史另存
-# kr.customs.benzene_export（韓海關月均）。（未被擋時可改回 mysteel_tip 兩跳 listing 取更深歷史。）
+# 純苯 FOB韓國（現貨日盤·USD/MT）：隆眾公開晨報／週一前瞻的價格表。
+# 讀取表格實際日期與 FOB韓國列，且必須有明示美元/噸的表註；不採正文「元/噸」誤植。
+# 2026-12-01 與原序列核對 27 筆重疊，差異中位數 0%；月度韓國海關序列仍獨立保留。
+# 公開列表按日期分段並驗證完整頁數；不存取訂閱內容或推算休市日價格。
 [[series]]
 key = "intl.spot.benzene_fob_korea"
-source = "mysteel_hot"
-display_name = "純苯 FOB韓國現貨 (上海鋼聯純苯早間提示外盤·日度·USD/MT)"
-hot_id = 1592871
-title_regex = '纯苯早间提示[（(](?P<y>\d{4})(?P<m>\d{2})(?P<d>\d{2})[）)]'
-value_regex = 'FOB韩国(?:[涨跌][\d.]+至|持平|平)?\s*([\d.]+)\s*美元/吨'
-prev_session = true
+source = "oilchem_public_daily"
+market = "benzene_fob_korea"
+display_name = "純苯（韓國 · FOB）"
 unit = "USD/MT"
 currency = "USD"
 tz = "Asia/Shanghai"
@@ -854,6 +847,7 @@ display_name = "轻蜡 潞安化工液体石蜡2#(轻蜡) — C10-13費托蜡"
 hot_id = 1602108
 title_regex = '隆众资讯(?P<m>\d{1,2})月(?P<d>\d{1,2})日报道：潞安化工液蜡价格快讯'
 value_regex = '液体石蜡2#（轻蜡）[^0-9]{0,4}(\d{4,5})'
+no_quote_regex = '液体石蜡2#[（(]轻蜡[）)]\s*(?:[-—－–]+|暂无报价|不挂拍)\s*(?=[；;。]|$)'
 unit = "CNY/MT"
 currency = "CNY"
 tz = "Asia/Shanghai"
@@ -3618,7 +3612,7 @@ source = "sci99_infolist"
 display_name = "甲酸 魯西化工99%水溶液報價 (卓創 ochem 廠家日報, CNY/MT)"
 host = "https://ochem.sci99.com"
 product_id = 78006
-tag = "T56232d72406e490e84822d23c3e9fe5e"
+tag = "T4d917efe16324602b0b8ad0944a506b0"
 search_key = "鲁西化工甲酸"
 title_regex = '鲁西化工甲酸价格'
 value_regex = '99%水溶液甲酸报价.{0,4}参考(\d{3,5})元/吨'
@@ -3955,7 +3949,7 @@ source = "sci99_infolist"
 display_name = "PBAT 華東市場主流成交中點 (卓創 plast 行情快訊, CNY/MT)"
 host = "https://plast.sci99.com"
 product_id = 57996
-tag = "T7e56836eb59c43e58f84bb8080b38d4b"
+tag = "Tfc6ed71dd71243b7b2a9a5432338834a"
 search_key = "华东市场PBAT市场行情快讯"
 title_regex = '华东市场PBAT市场行情快讯[（(](?P<ymd>\d{8})[）)]'
 value_regex = '华东市场PBAT主流成交区间在(\d{4,5})-(\d{4,5})元/吨'
@@ -4538,6 +4532,7 @@ initial_days = 400
 [[series]]
 key = "cn.spot.dcpd_98_chuanheyuan_cb"
 source = "chemicalbook_quotes"
+index_optional = true  # Supplier may omit a daily offer; archive matching remains strict.
 display_name = "雙環戊二烯（98%，山東川禾源）"
 product_code = "cb3854309"
 product = "双环戊二烯"

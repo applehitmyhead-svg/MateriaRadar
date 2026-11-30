@@ -200,6 +200,14 @@ def plan_window(conn: sqlite3.Connection, spec: SeriesSpec, series_id: int,
             # year. Keep that completed year plus the configured revision span.
             anchor = date(max(1, checked.year - 1), 1, 1)
         start = max(start, anchor - timedelta(days=spec.lookback_days))
+        if str(spec.adapter_config.get("freq", "M")).upper() == "M":
+            # A fresh/changed series may have years without eligible shipments.
+            # Commit bounded, contiguous checks so retries can make progress;
+            # never record an unchecked tail as successful or move the price date.
+            # Keep at least a year of forward progress beyond the revision span.
+            months = max(24, (spec.lookback_days + 30) // 28 + 12)
+            year, month = divmod(start.year * 12 + start.month - 1 + months, 12)
+            end = min(end, date(year, month + 1, 1))
     return Window(min(start, end), end)
 
 

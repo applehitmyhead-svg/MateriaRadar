@@ -185,3 +185,18 @@ def test_legacy_background_default_is_due_and_full_check_is_explicit(data_dir, m
     monkeypatch.setattr(cli, "cmd_refresh", lambda args: captured.append(args.daily) or 0)
     assert cli.main(argv) == 0
     assert captured == [expected]
+
+
+@pytest.mark.parametrize("end,due", [("2020-10-01", True), ("2026-09-14", False), (None, True)])
+def test_bounded_customs_backlog_is_due_without_daily_cooldown(data_dir, end, due):
+    # Seed a real successful row, then match the customs metadata. No HTTP.
+    spec = _spec(frequency="M")
+    successful_series(spec)
+    spec = replace(spec, source="comtrade")
+    with closing(db.connect()) as conn:
+        conn.execute("UPDATE series SET source_type='comtrade'")
+        conn.execute("UPDATE series_version SET parser_version=?", (get_source("comtrade").parser_version,))
+        conn.execute("UPDATE run_series SET window_end=?", (end,))
+    with clock.freeze(CHECKED + timedelta(minutes=1)):
+        planned = refresh_policy.plan(config.Config([spec], {}))
+        assert bool(planned.specs) is due

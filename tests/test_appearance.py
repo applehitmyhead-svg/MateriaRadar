@@ -56,8 +56,10 @@ def test_day_night_and_gear_are_crisp_transparent_artwork(kind, size):
 
 
 def test_day_night_palette_does_not_alter_default_version():
+    from importlib.metadata import version
+
     from feedstock import __version__
 
-    assert __version__ == "0.3.23"
+    assert __version__ == version("feedstock")
     assert theme.palette("dark")["WHITE"] == "#313338"
     assert theme.palette("light")["WHITE"] == "#FFFFFF"

@@ -58,7 +58,7 @@ class MysteelHot:
     """One assessed average out of a Mysteel hot page's daily summary texts."""
 
     name = "mysteel_hot"
-    parser_version = "3"      # v3: optional prev_session dates a 外盘 tip to the prior bday
+    parser_version = "4"      # v4: explicit, exact-product no-quote notices
 
     def __init__(self, series_key: str, cfg: SourceConfig) -> None:
         self.series_key = series_key
@@ -83,6 +83,7 @@ class MysteelHot:
             "title_regex",
             r"(?P<y>\d{4})年(?P<m>\d{1,2})月(?P<d>\d{1,2})日全国主要城市液蜡价格汇总")))
         value_re = re.compile(str(cfg["value_regex"]))
+        no_quote_re = re.compile(str(cfg["no_quote_regex"])) if cfg.get("no_quote_regex") else None
 
         titles = list(title_re.finditer(text))
         if not titles:
@@ -94,13 +95,19 @@ class MysteelHot:
                 f"{self.series_key}: no summary titles match on the hot page — layout "
                 f"or phrasing changed ({len(text)} chars scanned)")
 
-        seen: dict[date, Decimal] = {}
+        seen: dict[date, Decimal | None] = {}
+        raw_values: dict[date, str] = {}
         for index, match in enumerate(titles):
             block_end = titles[index + 1].start() if index + 1 < len(titles) else \
                 min(len(text), match.end() + 600)
             block = text[match.end():block_end]
             value_match = value_re.search(block)
-            if value_match is None:
+            no_quote = no_quote_re.search(block) if no_quote_re else None
+            if no_quote and (value_match is None or no_quote.start() < value_match.start()):
+                value_match = None
+            elif value_match:
+                no_quote = None
+            if value_match is None and no_quote is None:
                 continue        # a title without commentary (bare link in a sidebar)
             try:
                 groups = match.groupdict()
@@ -122,7 +129,7 @@ class MysteelHot:
                 # 外盘 早间提示(D) reports the D-1 session's close — date it a business day back.
                 obs_date = _prev_business_day(obs_date)
             try:
-                value = Decimal(value_match.group(1).replace(",", ""))
+                value = Decimal(value_match.group(1).replace(",", "")) if value_match else None
             except InvalidOperation:
                 raise ParseError(f"{self.series_key}: unparseable value "
                                  f"{value_match.group(1)!r} on {obs_date}") from None
@@ -134,6 +141,7 @@ class MysteelHot:
                                      f"{obs_date}: {seen[obs_date]} vs {value}")
                 continue
             seen[obs_date] = value
+            raw_values[obs_date] = value_match.group(1) if value_match else no_quote.group(0)
 
         if not seen:
             raise ParseError(
@@ -141,7 +149,8 @@ class MysteelHot:
                 f"{value_re.pattern!r} hit nothing — phrasing changed")
 
         observations = tuple(
-            Obs(day, seen[day], str(seen[day]), locator=f"hot:{day.isoformat()}")
+            Obs(day, seen[day], raw_values[day], status="ok" if seen[day] is not None else "no_quote",
+                locator=f"hot:{day.isoformat()}")
             for day in sorted(seen))
         days = [o.obs_date for o in observations]
         return ParsedBatch(observations,

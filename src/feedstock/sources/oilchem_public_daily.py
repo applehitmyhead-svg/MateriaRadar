@@ -67,10 +67,22 @@ class _Tables(HTMLParser):
 
 class OilchemPublicDaily:
     name = "oilchem_public_daily"
-    parser_version = "3"
+    parser_version = "4"
 
     def __init__(self, series_key: str, cfg: SourceConfig) -> None:
         self.series_key, self.cfg = series_key, cfg
+        market = cfg.get("market", "ethylene_nea")
+        if market == "benzene_fob_korea":
+            self.title = re.compile(r"纯苯(?:早间提示|一周前瞻)[（(](\d{8})[）)]")
+            self.search_title, self.channel = "纯苯", "1"
+            self.row_prefix, self.product_marker = ["FOB韩国"], "FOB韩国"
+            self.unit_pattern = r"FOB韩国(?:、CFR中国)?纯苯[：:]美元[/／]吨"
+        elif market == "ethylene_nea":
+            self.title, self.search_title, self.channel = _TITLE, "苯乙烯市场早间提示", "135"
+            self.row_prefix, self.product_marker = ["乙烯", "CFR东北亚"], "乙烯"
+            self.unit_pattern = r"CFR东北(?:亚)?乙烯[：:]美元[/／]吨"
+        else:
+            raise ParseError(f"{series_key}: unsupported public bulletin market")
 
     def plan(self, window: Window, cfg: SourceConfig) -> list[Request]:
         requests = []
@@ -80,15 +92,15 @@ class OilchemPublicDaily:
         while start <= end:
             stop = min(start + timedelta(days=12), end)
             params = {
-                "pageNum": 1, "pageSize": 20, "title": "苯乙烯市场早间提示",
-                "siteId": "1", "channelId": "135", "columnId": "9", "recommendColumnId": "9",
+                "pageNum": 1, "pageSize": 20, "title": self.search_title,
+                "siteId": "1", "channelId": self.channel, "columnId": "9", "recommendColumnId": "9",
                 "startPublishTime": int(datetime.combine(start, time.min, _ZONE).timestamp() * 1000),
                 "endPublishTime": int(datetime.combine(stop, time.max, _ZONE).timestamp() * 1000),
             }
             requests.append(Request(
                 f"oilchem-daily:list:{start}:{stop}",
                 "https://list.oilchem.net/column-list/articles?" + urlencode(params),
-                headers={**_HEADERS, "Referer": "https://list.oilchem.net/135/9/"},
+                headers={**_HEADERS, "Referer": f"https://list.oilchem.net/{self.channel}/9/"},
                 label=f"oilchem-daily-list-{start}", cacheable=False,
             ))
             start = stop + timedelta(days=1)
@@ -114,7 +126,7 @@ class OilchemPublicDaily:
         for row in self._listing(response):
             if not isinstance(row, dict):
                 raise ParseError(f"{self.series_key}: malformed article row")
-            match = _TITLE.search(str(row.get("title", "")))
+            match = self.title.search(str(row.get("title", "")))
             if not match:
                 raise ParseError(f"{self.series_key}: unexpected bulletin title")
             try:
@@ -146,7 +158,7 @@ class OilchemPublicDaily:
             raw = response.body.decode("utf-8")
         except (ValueError, IndexError, UnicodeError) as exc:
             raise ParseError(f"{self.series_key}: invalid bulletin response") from exc
-        title = _TITLE.search(raw)
+        title = self.title.search(raw)
         if title is None or title[1] != published.strftime("%Y%m%d"):
             raise ParseError(f"{self.series_key}: public bulletin identity changed")
         tables = _Tables()
@@ -154,17 +166,17 @@ class OilchemPublicDaily:
         text = re.sub(r"\s+", "", "".join(tables.text))
         public_bulletin = all(marker in text for marker in
                               ("一、关注点", "二、价格表单", "三、行情展望"))
-        exact_row = any(row[:2] == ["乙烯", "CFR东北亚"]
+        exact_row = any(row[:len(self.row_prefix)] == self.row_prefix
                         for rows in tables.tables for row in rows)
         if not exact_row:
-            omitted = public_bulletin and not any(row and row[0] == "乙烯"
+            omitted = public_bulletin and not any(row and row[0] == self.product_marker
                                                   for rows in tables.tables for row in rows)
             if omitted:
-                return ParsedBatch((), warnings=(f"{key}: bulletin did not publish an ethylene row",))
-            raise ParseError(f"{self.series_key}: exact ethylene CFR Northeast Asia row missing")
-        if not re.search(r"CFR东北(?:亚)?乙烯[：:]美元[/／]吨", text):
-            if public_bulletin and not re.search(r"CFR东北(?:亚)?乙烯[：:]元[/／]吨", text):
-                return ParsedBatch((), warnings=(f"{key}: ethylene unit is not explicitly published",))
+                return ParsedBatch((), warnings=(f"{key}: bulletin did not publish the configured market row",))
+            raise ParseError(f"{self.series_key}: exact configured market row missing")
+        if not re.search(self.unit_pattern, text):
+            if public_bulletin and not re.search(self.unit_pattern.replace("美元", "元"), text):
+                return ParsedBatch((), warnings=(f"{key}: market unit is not explicitly published",))
             raise ParseError(f"{self.series_key}: public USD/MT quote is missing or locked")
         observations = {}
         warnings = []
@@ -178,7 +190,7 @@ class OilchemPublicDaily:
                 for price_row in rows[row_index + 1:]:
                     if price_row[:2] == ["产品", "区域"]:
                         break
-                    if len(price_row) < 2 or price_row[:2] != ["乙烯", "CFR东北亚"]:
+                    if len(price_row) < len(self.row_prefix) or price_row[:len(self.row_prefix)] != self.row_prefix:
                         continue
                     found_row = True
                     for column, day_match in dated:
@@ -199,14 +211,14 @@ class OilchemPublicDaily:
                             continue
                         value, low, high = self._price(value_raw)
                         if obs_date in observations:
-                            raise ParseError(f"{self.series_key}: duplicate dated ethylene row")
+                            raise ParseError(f"{self.series_key}: duplicate dated market row")
                         observations[obs_date] = Obs(
                             obs_date, value, value_raw, low=low, high=high,
                             unit="USD/MT", currency="USD",
                             locator=f"{key}:table={table_index}:row={row_index+1}:column={column}",
                         )
         if not found_row:
-            raise ParseError(f"{self.series_key}: exact ethylene CFR Northeast Asia row missing")
+            raise ParseError(f"{self.series_key}: exact configured market row missing")
         points = tuple(observations[day] for day in sorted(observations))
         return ParsedBatch(points, tuple(Coverage(point.obs_date, point.obs_date) for point in points),
                            tuple(warnings))

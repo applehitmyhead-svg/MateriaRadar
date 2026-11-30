@@ -2,7 +2,7 @@
 
 # 原料海巡雷達（MateriaRadar）
 
-目前公開版本：**0.3.23**。[下載已公開的 Windows 完整資料版](https://github.com/applehitmyhead-svg/MateriaRadar-Updates/releases/latest)。
+目前公開版本：**0.3.24**。[下載已公開的 Windows 完整資料版](https://github.com/applehitmyhead-svg/MateriaRadar-Updates/releases/latest)。
 
 一套 local-first 的價格抓取管線，涵蓋石化、油脂化工，以及周邊的大宗商品與海關統計數字。各來源
 adapter 定時抓取免費公開資料，全部落地到一個雙時態（bitemporal）的 SQLite 資料庫；`feedstock why`
@@ -15,7 +15,7 @@ adapter 定時抓取免費公開資料，全部落地到一個雙時態（bitemp
 
 0.3.20 市場總覽提供四張等寬表格：上漲、下跌、持平及前期報價。單擊商品會在另一張表同步反白並捲動到對應報價；雙擊開啟商品查詢。日報價與前一個實際報價日比較，週／月報價比較相鄰完整期間的平均價。主程式與設定視窗開啟時置中。
 
-[0.3.23 公開下載頁](https://github.com/applehitmyhead-svg/MateriaRadar-Updates/releases/latest)提供 Windows x64 完整安裝檔、可攜包、完整資料庫與八份同快照 Excel。下載及程式內更新不需 GitHub 登入或權杖；設定按「檢查最新版本」即可檢查、下載、驗證並開啟安裝。升級保留既有資料庫、偏好與 Excel 輸出；核心套件、CLI、資料位置及排程識別沿用 feedstock。另提供 macOS 本機製作套件（含同快照資料）；需要在 Mac 製作及驗證，並非已完成驗收的 DMG。
+[0.3.24 公開下載頁](https://github.com/applehitmyhead-svg/MateriaRadar-Updates/releases/latest)提供 Windows x64 完整安裝檔、可攜包、完整資料庫與八份同快照 Excel。下載及程式內更新不需 GitHub 登入或權杖；設定按「檢查最新版本」即可檢查、下載、驗證並開啟安裝。升級保留既有資料庫、偏好與 Excel 輸出；核心套件、CLI、資料位置及排程識別沿用 feedstock。另提供 macOS 本機製作套件（含同快照資料）；需要在 Mac 製作及驗證，並非已完成驗收的 DMG。
 
 商品查詢提供完整中英文商品名稱、英文品項、收藏、小日曆及圖表自動套用，表格顯示至漲跌百分比並保留手動拖曳調整。超過半年未更新的商品從查詢隱藏，Excel 與歷史仍保留。每日排程可設定一至五行，提供手動輸入、下拉時間及各行開關；關閉設定視窗時自動儲存並套用。時間不得重複，包含跨午夜的間隔均至少一小時。
 
@@ -25,7 +25,9 @@ adapter 定時抓取免費公開資料，全部落地到一個雙時態（bitemp
 
 操作見[儀表板指南](docs/development/market-dashboard-guide.md)及[桌面使用說明](docs/development/desktop-user-guide.md)，建置方式見[桌面建置文件](docs/development/build-desktop.md)，完整驗證見[0.3.21 交付紀錄](docs/development/release-0.3.21.md)。來源管理提供開關與「檢查來源」；0.3.21 已移除美國 Census，其他市場來源保留。資料覆蓋與計算方式見[來源審核](docs/development/source-audit-2026-10-07.md)及[海關管道審核](docs/development/customs-pipeline-audit.md)。
 
-## 0.3.23 與開源授權
+## 0.3.24 來源修復與開源授權
+
+修正生意社公開頁面與憑證信任、卓創欄目、甲醇公告日期、苯的原始單位與日期，以及海關分段查詢和續跑。仍受網站存取限制的來源會保留失敗狀態與既有資料，詳見[查核與未恢復來源紀錄](docs/development/source-repair-20261201.md)。
 
 新增供應商目錄、國家篩選及可縮放世界工廠地圖，共 893 家生產商、1,665 筆廠區關聯。地址、聯絡資料、產品與產能依來源逐筆保留；未核實資料不補猜測值。供應商沒有排名。
 

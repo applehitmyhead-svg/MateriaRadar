@@ -3,7 +3,8 @@ from __future__ import annotations
 
 from contextlib import closing
 from dataclasses import dataclass
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
+from zoneinfo import ZoneInfo
 
 from . import catalogs, clock, config, db, market_settings
 from .config import SeriesSpec
@@ -41,6 +42,14 @@ def _due(spec: SeriesSpec, row, moment: datetime) -> bool:
         return True
     if checked > moment or checked < version_started:
         return True
+    # A bounded customs catch-up checked only an old interval. Let the next
+    # scheduled run continue it; do not present an unexamined tail as current.
+    if spec.source == "comtrade" and spec.frequency == "M":
+        try:
+            if date.fromisoformat(row["last_window_end"]) < moment.astimezone(ZoneInfo(spec.tz)).date():
+                return True
+        except (TypeError, ValueError):
+            return True
     # Short checks catch late publications and revisions without assuming exact
     # publication dates or waiting an entire week/month/quarter for another try.
     interval = timedelta(hours=1 if spec.frequency in {"B", "D"} else 24)
@@ -65,7 +74,8 @@ def plan(cfg, catalog: str | None = None, *, full: bool = False) -> RefreshPlan:
         rows = {row["series_key"]: row for row in conn.execute("""
             SELECT s.*, v.config_hash, v.parser_version, v.unit, v.currency,
                    v.quantity_unit, v.tz, v.frequency, v.decimals, v.price_type,
-                   v.valid_from_utc, rs.status last_status, r.mode last_mode
+                   v.valid_from_utc, rs.status last_status, r.mode last_mode,
+                   rs.window_end last_window_end
             FROM series s
             JOIN series_version v ON v.sv_id=(
                 SELECT sv_id FROM series_version WHERE series_id=s.series_id

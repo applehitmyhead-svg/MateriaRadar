@@ -31,7 +31,7 @@ def _text(value):
 
 class Methanex:
     name = "methanex"
-    parser_version = "2"
+    parser_version = "3"
 
     def __init__(self, series_key, cfg):
         self.series_key, self.cfg = series_key, cfg
@@ -63,7 +63,7 @@ class Methanex:
         rows = [r for r in rows if r.startswith(REGIONS[region][0] + " ")]
         if len(rows) != 1:
             raise ParseError(f"Methanex {region}: expected one regional price row")
-        row = rows[0]
+        row = re.sub(r"\s+,", ",", rows[0])
         validity = re.search(r"Valid (\w+ \d{1,2}, \d{4})\s*[–—-]\s*(\w+ \d{1,2}, \d{4})", row)
         posted = re.search(r"Posted (\w+ \d{1,2}, \d{4})", row)
         token = "Euro" if region == "eu" else "USD"

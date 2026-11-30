@@ -2,7 +2,7 @@ English | [繁體中文](README.zh-TW.md)
 
 # MateriaRadar · 原料海巡雷達
 
-Current release: **0.3.23**. [Download the latest published full-data Windows release](https://github.com/applehitmyhead-svg/MateriaRadar-Updates/releases/latest).
+Current release: **0.3.24**. [Download the latest published full-data Windows release](https://github.com/applehitmyhead-svg/MateriaRadar-Updates/releases/latest).
 
 A local-first price pipeline for petrochemicals, oleochemicals, and the commodity and
 customs data around them. Adapters fetch free public sources on a schedule, everything
@@ -27,7 +27,9 @@ The English / Traditional Chinese / Japanese / Korean dashboard compares up to f
 
 See the [dashboard guide](docs/development/market-dashboard-guide.md), [desktop user guide](docs/development/desktop-user-guide.md), [0.3.20 delivery record](docs/development/release-0.3.21.md) and [build instructions](docs/development/build-desktop.md). Source management provides switches and Check sources; Census was removed in 0.3.21; other market sources remain available. [Source auditing](docs/development/source-audit-2026-10-07.md) and the [customs pipeline audit](docs/development/customs-pipeline-audit.md) document data coverage and price calculations.
 
-## 0.3.23 and open-source licensing
+## 0.3.24 source recovery and open-source licensing
+
+Version 0.3.24 repairs public-source cookies and certificate trust, SCI column mappings, posted methanol dates, native-unit benzene bulletins, and resumable customs checks. Source-side access restrictions remain visible; see the [verification and outstanding-source report](docs/development/source-repair-20261201.md).
 
 The supplier directory adds country filters and a zoomable world factory map: 893 producers and 1,665 plant relationships, with sourced contacts, products and capacity. Unverified fields remain explicit and suppliers are not ranked.
 
